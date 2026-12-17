@@ -184,6 +184,19 @@ function createAdminConsole({
       );
       return true;
     }
+    if (route === "/logs" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      if (req.method === "POST") {
+        const { config: input } = await body(req, MAX_BODY);
+        await backend.setLogs(current.guildId, input, current.userId);
+        logger?.info(
+          { guildId: current.guildId, userId: current.userId },
+          "admin updated server log settings",
+        );
+      }
+      json(res, 200, await backend.getLogs(current.guildId));
+      return true;
+    }
     if (route === "/permissions" && ["GET", "POST"].includes(req.method)) {
       const current = await session(req, cookieValue);
       if (req.method === "POST") {

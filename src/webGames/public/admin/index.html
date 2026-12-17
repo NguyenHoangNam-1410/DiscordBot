@@ -50,6 +50,12 @@
           </svg>
           <span>Kiểm duyệt</span>
         </button>
+        <button type="button" class="nav-item" data-tab="logs">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
+          </svg>
+          <span>Nhật ký</span>
+        </button>
         <p class="nav-label">Sắp có</p>
         <button type="button" class="nav-item soon" disabled title="Sắp có">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -70,12 +76,6 @@
             <path d="M6 3h12l4 6-10 12L2 9zM2 9h20M12 21 8 9l4-6 4 6" />
           </svg>
           <span>Booster</span>
-        </button>
-        <button type="button" class="nav-item soon" disabled title="Sắp có">
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
-          </svg>
-          <span>Nhật ký</span>
         </button>
       </nav>
 
@@ -143,6 +143,16 @@
             Chỉ đọc — chỉ chủ bot hoặc Administrator được sửa.
           </div>
           <div id="mod-body"></div>
+        </section>
+        <section id="log-panel" hidden>
+          <div class="intro">
+            <h2>Nhật ký server</h2>
+            <p class="muted">
+              Bot gửi log vào kênh đã chọn, gom 2–3 giây một lần; kênh log luôn
+              được gửi kể cả khi đang chặn bot.
+            </p>
+          </div>
+          <div id="log-body"></div>
         </section>
       </main>
     </div>

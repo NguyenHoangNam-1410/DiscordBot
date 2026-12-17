@@ -1,0 +1,399 @@
+"use strict";
+
+// Nhật ký server kiểu Dyno: chat, kiểm duyệt, role, kênh thoại, thành viên.
+// Mod/role/biệt danh đọc từ sự kiện audit log (không tốn thêm lượt gọi API);
+// vào/rời server cần Server Members Intent nên chỉ chạy khi MODERATION_MEMBER_EVENTS bật.
+const { AuditLogEvent, Events } = require("discord.js");
+const { serverLogStore } = require("./store");
+const { createDispatcher } = require("./dispatcher");
+const format = require("./format");
+
+const PRUNE_MS = 60 * 60_000;
+
+function createServerLog({
+  client,
+  store = serverLogStore(),
+  logger = null,
+  now = Date.now,
+  memberEvents = false,
+  dispatcher = null,
+}) {
+  const runUnblocked = (fn) =>
+    require("../services/permissionService").runUnblocked(fn);
+  const out =
+    dispatcher ||
+    createDispatcher({
+      logger,
+      resolveChannel: async (id) => {
+        const channel = client.channels.cache.get(id);
+        return channel && typeof channel.send === "function" ? channel : null;
+      },
+      // Kênh nhận log luôn được gửi, kể cả khi nằm trong danh sách kênh chặn bot.
+      send: (channel, payload) => runUnblocked(() => channel.send(payload)),
+    });
+  let pruneTimer = null;
+
+  const target = (guildId, type) => {
+    const config = store.config(guildId)[type];
+    return config?.enabled && config.channelId ? config.channelId : null;
+  };
+  function emit(guildId, type, embed, file = null) {
+    const channelId = target(guildId, type);
+    if (!channelId) return false;
+    return out.enqueue(channelId, file ? { embed, file } : { embed });
+  }
+  function watched(guildId, channel) {
+    if (!guildId || !channel) return false;
+    const chat = store.config(guildId).chat;
+    if (!chat.enabled || !chat.channelId) return false;
+    const id = channel.id;
+    if (id === chat.channelId) return false;
+    return (
+      chat.watch.includes(id) ||
+      Boolean(channel.parentId && chat.watch.includes(channel.parentId))
+    );
+  }
+  const userOf = (id, fallback = null) =>
+    fallback?.id
+      ? fallback
+      : client.users?.cache?.get(String(id)) ||
+        (id ? { id: String(id) } : null);
+
+  // ---- Chat log ----
+  const channelOf = (message) =>
+    message.channel || { id: message.channelId, parentId: null };
+  function rowOf(message) {
+    return {
+      id: message.id,
+      guildId: message.guildId,
+      channelId: message.channelId,
+      authorId: message.author.id,
+      authorName:
+        message.member?.displayName ||
+        message.author.globalName ||
+        message.author.username,
+      authorAvatar: message.author.displayAvatarURL?.({ size: 128 }) || null,
+      content: message.content || "",
+      attachments: [...(message.attachments?.values?.() || [])].map(
+        (file) => file.name,
+      ),
+      createdAt: message.createdTimestamp || now(),
+    };
+  }
+  function onMessageCreate(message) {
+    if (!message.guildId || message.author?.bot) return;
+    if (!watched(message.guildId, channelOf(message))) return;
+    store.saveMessage(rowOf(message));
+  }
+  function onMessageUpdate(before, after) {
+    if (!after.guildId || after.author?.bot) return;
+    if (!watched(after.guildId, channelOf(after))) return;
+    const row = store.getMessage(after.id);
+    const previous = row
+      ? row.content
+      : before && !before.partial
+        ? before.content
+        : null;
+    const next = rowOf(after);
+    if (row) next.createdAt = row.createdAt;
+    store.saveMessage(next);
+    // Không có bản cũ (tin gửi trước khi theo dõi): chỉ lưu, không log để tránh báo nhầm khi Discord tải preview link.
+    if (previous == null || previous === next.content) return;
+    emit(
+      after.guildId,
+      "chat",
+      format.messageEdited(
+        { row: next, before: previous, after: next.content, url: after.url },
+        now(),
+      ),
+    );
+  }
+  function onMessageDelete(message) {
+    if (!message.guildId) return;
+    if (!watched(message.guildId, channelOf(message))) return;
+    const row = store.getMessage(message.id);
+    if (row) store.removeMessage(message.id);
+    const data =
+      row ||
+      (!message.partial && message.author && !message.author.bot
+        ? rowOf(message)
+        : null);
+    // Không biết nội dung (tin cũ hoặc tin bot): bỏ qua.
+    if (!data) return;
+    emit(message.guildId, "chat", format.messageDeleted(data, now()));
+  }
+  function onBulkDelete(messages, channel) {
+    const guildId = channel?.guildId || channel?.guild?.id;
+    if (!watched(guildId, channel)) return;
+    const ids = [...messages.keys()];
+    const rows = store.getMessages(ids);
+    const known = new Set(rows.map((row) => row.id));
+    for (const message of messages.values())
+      if (
+        !known.has(message.id) &&
+        !message.partial &&
+        message.author &&
+        !message.author.bot
+      )
+        rows.push(rowOf(message));
+    store.removeMessages(ids);
+    const { embed, file } = format.bulkDeleted(
+      { channelId: channel.id, count: messages.size, rows },
+      now(),
+    );
+    emit(guildId, "chat", embed, file);
+  }
+
+  // ---- Audit log: kiểm duyệt, role, biệt danh ----
+  function onAuditLogEntry(entry, guild) {
+    const botId = client.user?.id;
+    const byBot = entry.executorId && entry.executorId === botId;
+    const executor = userOf(entry.executorId, entry.executor);
+    const targetUser = userOf(
+      entry.targetId,
+      entry.target?.username !== undefined ? entry.target : null,
+    );
+    const at = entry.createdTimestamp || now();
+    const changes = entry.changes || [];
+    const change = (key) => changes.find((item) => item.key === key);
+    const mod = (action, extra = {}) =>
+      emit(
+        guild.id,
+        "mod",
+        format.modAction(
+          {
+            action,
+            target: targetUser,
+            moderator: executor,
+            reason: entry.reason,
+            ...extra,
+          },
+          at,
+        ),
+      );
+    switch (entry.action) {
+      // Lệnh !ban/!kick… của bot đã được ghi kèm người ra lệnh thật, nên bỏ bản audit của bot.
+      case AuditLogEvent.MemberKick:
+        if (!byBot) mod("kick");
+        return;
+      case AuditLogEvent.MemberBanAdd:
+        if (!byBot) mod("ban");
+        return;
+      case AuditLogEvent.MemberBanRemove:
+        if (!byBot) mod("unban");
+        return;
+      case AuditLogEvent.MemberUpdate: {
+        const timeout = change("communication_disabled_until");
+        if (timeout && !byBot) {
+          const until = timeout.new ? Date.parse(timeout.new) : null;
+          mod(until ? "timeout" : "untimeout", { expiresAt: until });
+        }
+        const nick = change("nick");
+        if (nick)
+          emit(
+            guild.id,
+            "member",
+            format.nicknameChanged(
+              {
+                target: targetUser,
+                executor,
+                before: nick.old,
+                after: nick.new,
+              },
+              at,
+            ),
+          );
+        return;
+      }
+      case AuditLogEvent.MemberRoleUpdate: {
+        if (byBot) return;
+        const added = change("$add")?.new || [];
+        const removed = change("$remove")?.new || [];
+        if (!added.length && !removed.length) return;
+        emit(
+          guild.id,
+          "role",
+          format.memberRoles(
+            {
+              target: targetUser,
+              executor,
+              added,
+              removed,
+              reason: entry.reason,
+            },
+            at,
+          ),
+        );
+        return;
+      }
+      case AuditLogEvent.RoleCreate:
+      case AuditLogEvent.RoleUpdate:
+      case AuditLogEvent.RoleDelete: {
+        const kind =
+          entry.action === AuditLogEvent.RoleCreate
+            ? "create"
+            : entry.action === AuditLogEvent.RoleDelete
+              ? "delete"
+              : "update";
+        if (kind === "update" && !format.roleChanges(changes).length) return;
+        const name = change("name");
+        const role = {
+          id: String(entry.targetId),
+          name:
+            guild.roles?.cache?.get(String(entry.targetId))?.name ||
+            name?.new ||
+            name?.old ||
+            entry.target?.name ||
+            String(entry.targetId),
+        };
+        emit(
+          guild.id,
+          "role",
+          format.roleEvent(
+            { kind, role, executor, changes, reason: entry.reason },
+            at,
+          ),
+        );
+        return;
+      }
+      default:
+    }
+  }
+
+  // ---- Voice log ----
+  function onVoiceState(before, after) {
+    const guildId = after.guild?.id || before.guild?.id;
+    if (!guildId || before.channelId === after.channelId) return;
+    const member = after.member || before.member;
+    if (member?.user?.bot) return;
+    const user = member?.user
+      ? {
+          id: member.id,
+          name: member.displayName || member.user.username,
+          avatar: member.user.displayAvatarURL?.({ size: 128 }),
+        }
+      : { id: after.id || before.id };
+    const kind = !before.channelId
+      ? "join"
+      : !after.channelId
+        ? "leave"
+        : "move";
+    emit(
+      guildId,
+      "voice",
+      format.voiceEvent(
+        { kind, user, from: before.channelId, to: after.channelId },
+        now(),
+      ),
+    );
+  }
+
+  // ---- Member log ----
+  function onMemberAdd(member) {
+    emit(
+      member.guild.id,
+      "member",
+      format.memberJoined(
+        {
+          user: member.user,
+          createdAt: member.user.createdTimestamp,
+          memberCount: member.guild.memberCount,
+        },
+        now(),
+      ),
+    );
+  }
+  function onMemberRemove(member) {
+    const roles = member.roles?.cache
+      ? [...member.roles.cache.keys()].filter((id) => id !== member.guild.id)
+      : [];
+    emit(
+      member.guild.id,
+      "member",
+      format.memberLeft(
+        { user: member.user, joinedAt: member.joinedTimestamp, roles },
+        now(),
+      ),
+    );
+  }
+
+  // Lệnh kiểm duyệt của bot (!ban, !mute…, tự gỡ mute khi hết giờ).
+  function onModAction({
+    guildId,
+    action,
+    targetId,
+    moderatorId,
+    reason,
+    expiresAt,
+  }) {
+    emit(
+      guildId,
+      "mod",
+      format.modAction(
+        {
+          action,
+          target: userOf(targetId),
+          moderator: userOf(moderatorId),
+          reason,
+          expiresAt,
+        },
+        now(),
+      ),
+    );
+  }
+
+  function attach() {
+    const safe = (name, fn) =>
+      client.on(name, (...args) => {
+        try {
+          fn(...args);
+        } catch (error) {
+          logger?.warn(
+            { event: name, err: error.message },
+            "server log handler failed",
+          );
+        }
+      });
+    safe(Events.MessageCreate, onMessageCreate);
+    safe(Events.MessageUpdate, onMessageUpdate);
+    safe(Events.MessageDelete, onMessageDelete);
+    safe(Events.MessageBulkDelete, onBulkDelete);
+    safe(Events.GuildAuditLogEntryCreate, onAuditLogEntry);
+    safe(Events.VoiceStateUpdate, onVoiceState);
+    if (memberEvents) {
+      safe(Events.GuildMemberAdd, onMemberAdd);
+      safe(Events.GuildMemberRemove, onMemberRemove);
+    }
+    const prune = () => {
+      try {
+        store.prune(now());
+      } catch (error) {
+        logger?.warn({ err: error.message }, "server log prune failed");
+      }
+    };
+    prune();
+    pruneTimer = setInterval(prune, PRUNE_MS);
+    pruneTimer.unref?.();
+  }
+  async function stop() {
+    clearInterval(pruneTimer);
+    await out.flushAll().catch(() => {});
+    out.stop();
+  }
+  return {
+    attach,
+    stop,
+    onMessageCreate,
+    onMessageUpdate,
+    onMessageDelete,
+    onBulkDelete,
+    onAuditLogEntry,
+    onVoiceState,
+    onMemberAdd,
+    onMemberRemove,
+    onModAction,
+    dispatcher: out,
+  };
+}
+
+module.exports = { createServerLog };

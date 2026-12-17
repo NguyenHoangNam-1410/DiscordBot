@@ -7,6 +7,7 @@ const {
   Events,
   RESTEvents,
   GatewayIntentBits,
+  Partials,
   MessageFlags,
 } = require("discord.js");
 const pino = require("pino");
@@ -86,12 +87,27 @@ const intents = [
   GatewayIntentBits.Guilds,
   GatewayIntentBits.GuildMessages,
   GatewayIntentBits.MessageContent,
+  // Nhật ký server: audit log (ban/kick/role…) và kênh thoại; đều không phải intent đặc quyền.
+  GatewayIntentBits.GuildModeration,
+  GatewayIntentBits.GuildVoiceStates,
 ];
 const { moderationRuntime, memberEventsEnabled } = require("./moderation");
+const { createServerLog } = require("./serverLog");
 // Intent đặc quyền: chỉ bật khi đã bật Server Members Intent trong Developer Portal, nếu không bot không đăng nhập được.
 if (memberEventsEnabled()) intents.push(GatewayIntentBits.GuildMembers);
 const moderation = moderationRuntime(logger);
-const client = new Client({ intents });
+// Partial để nhận sự kiện sửa/xóa tin không còn trong cache (nội dung cũ lấy từ SQLite).
+const client = new Client({
+  intents,
+  partials: [Partials.Message, Partials.GuildMember],
+});
+const serverLog = createServerLog({
+  client,
+  logger,
+  memberEvents: memberEventsEnabled(),
+});
+serverLog.attach();
+moderation.service.onAction(serverLog.onModAction);
 installSendGuard(client, { logger });
 client.rest.on(RESTEvents.RateLimited, (limit) => {
   // Never log the request URL: interaction webhook URLs contain private tokens.
@@ -121,6 +137,7 @@ async function shutdown(signal, exitCode = 0) {
   logger.info({ signal }, "game bot shutting down");
   for (const timer of maintenanceTimers) clearInterval(timer);
   moderation.service.stop();
+  await serverLog.stop();
   rateLimiter.stop();
   await bankPayments.stop();
   await webGameRuntime.stop();
