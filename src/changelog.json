@@ -1,5 +1,16 @@
 [
   {
+    "id": "999c153e-f0a0-4228-a363-173d571fb88f",
+    "updatedAt": "2026-12-17T10:06:27.230Z",
+    "auditedAt": "2026-12-17T10:06:27.230Z",
+    "title": "Chat log gạch chân phần tin bị sửa",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Log sửa tin gạch chân đúng chữ bị bỏ (Trước) và chữ được thêm (Sau), giống Dyno; tin rất dài vẫn hiện bản thường."
+    ]
+  },
+  {
     "id": "467330ef-18a3-4738-adec-a17903a4f73e",
     "updatedAt": "2026-12-17T10:02:57.714Z",
     "auditedAt": "2026-12-17T10:02:57.714Z",

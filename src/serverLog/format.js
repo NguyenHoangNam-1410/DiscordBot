@@ -106,15 +106,107 @@ function messageDeleted(row, at) {
     at,
   });
 }
+// ---- Diff sửa tin: gạch chân phần bị bỏ (Trước) và phần thêm vào (Sau), giống Dyno ----
+const graphemes = (text) =>
+  [...new Intl.Segmenter("vi", { granularity: "grapheme" }).segment(text)].map(
+    (part) => part.segment,
+  );
+const escapeMd = (text) =>
+  text.replace(/[\\*_~`|]/g, "\\$&").replace(/^([#>-])/gm, "\\$1");
+// Ký tự với tin ngắn; tin dài thì so theo từ để bảng LCS không quá lớn.
+function tokens(before, after) {
+  const a = graphemes(before),
+    b = graphemes(after);
+  if (a.length * b.length <= 400_000) return [a, b];
+  const words = (text) => text.split(/(\s+)/).filter(Boolean);
+  return [words(before), words(after)];
+}
+function diffMarkup(before, after) {
+  // Cắt phần đầu/cuối giống nhau trước, chỉ chạy LCS trên đoạn ở giữa.
+  const ga = graphemes(before),
+    gb = graphemes(after);
+  let start = 0;
+  while (start < ga.length && start < gb.length && ga[start] === gb[start])
+    start++;
+  let end = 0;
+  while (
+    end < ga.length - start &&
+    end < gb.length - start &&
+    ga[ga.length - 1 - end] === gb[gb.length - 1 - end]
+  )
+    end++;
+  const head = ga.slice(0, start).join("");
+  const tail = end ? ga.slice(ga.length - end).join("") : "";
+  const [a, b] = tokens(
+    ga.slice(start, ga.length - end).join(""),
+    gb.slice(start, gb.length - end).join(""),
+  );
+  if (a.length * b.length > 1_000_000) return null;
+  const n = a.length,
+    m = b.length,
+    w = m + 1;
+  const lcs = new Uint16Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      lcs[i * w + j] =
+        a[i] === b[j]
+          ? lcs[(i + 1) * w + j + 1] + 1
+          : Math.max(lcs[(i + 1) * w + j], lcs[i * w + j + 1]);
+  const left = [{ text: head, changed: false }],
+    right = [{ text: head, changed: false }];
+  const push = (list, text, changed) => {
+    const last = list[list.length - 1];
+    if (last && last.changed === changed) last.text += text;
+    else list.push({ text, changed });
+  };
+  let i = 0,
+    j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) {
+      push(left, a[i++], false);
+      push(right, b[j++], false);
+    } else if (j < m && (i === n || lcs[i * w + j + 1] >= lcs[(i + 1) * w + j]))
+      push(right, b[j++], true);
+    else push(left, a[i++], true);
+  }
+  const render = (list) =>
+    list
+      .map(({ text, changed }) => {
+        const safe = escapeMd(text);
+        if (!changed || !text.trim()) return safe;
+        // Giữ khoảng trắng đầu/cuối ngoài dấu __ để Discord vẫn hiểu là gạch chân.
+        const [, lead, core, tail] = safe.match(/^(\s*)([\s\S]*?)(\s*)$/);
+        return `${lead}__${core}__${tail}`;
+      })
+      .join("");
+  push(left, tail, false);
+  push(right, tail, false);
+  return { before: render(left), after: render(right) };
+}
+function editFields(before, after) {
+  if (before == null)
+    return [
+      { name: "Trước", value: "*(không rõ)*" },
+      { name: "Sau", value: quote(after) },
+    ];
+  const marked = before && after ? diffMarkup(before, after) : null;
+  // Diff quá dài sẽ bị cắt giữa dấu __, nên khi đó hiện bản thường.
+  if (marked && marked.before.length <= 1024 && marked.after.length <= 1024)
+    return [
+      { name: "Trước", value: marked.before },
+      { name: "Sau", value: marked.after },
+    ];
+  return [
+    { name: "Trước", value: quote(before) },
+    { name: "Sau", value: quote(after) },
+  ];
+}
 function messageEdited({ row, before, after, url }, at) {
   return embed({
     color: COLOR.update,
     user: { id: row.authorId, name: row.authorName, avatar: row.authorAvatar },
     description: `**<@${row.authorId}> đã sửa tin ở <#${row.channelId}>** · [Xem tin](${url})`,
-    fields: [
-      { name: "Trước", value: before == null ? "*(không rõ)*" : quote(before) },
-      { name: "Sau", value: quote(after) },
-    ],
+    fields: editFields(before, after),
     footer: `Tác giả: ${row.authorId} · Tin: ${row.id}`,
     at,
   });
@@ -361,4 +453,5 @@ module.exports = {
   nicknameChanged,
   permissionDiff,
   roleChanges,
+  diffMarkup,
 };
