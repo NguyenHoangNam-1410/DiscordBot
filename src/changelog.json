@@ -1,5 +1,18 @@
 [
   {
+    "id": "f3c39ef8-f663-4cba-8563-cac93d9b2988",
+    "updatedAt": "2026-12-17T10:40:07.433Z",
+    "auditedAt": "2026-12-17T10:40:07.433Z",
+    "title": "Automod: nhiều luật từ cấm",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Từ cấm giờ tạo được tới 20 luật, mỗi luật có tên, danh sách từ và hành động riêng (ví dụ: chửi tục thì cảnh cáo, link quảng cáo thì ban).",
+      "Tin khớp nhiều luật thì áp dụng hình phạt nặng nhất; Automod log ghi rõ tên luật.",
+      "Danh sách từ cấm cũ tự chuyển thành luật đầu tiên, không cần nhập lại."
+    ]
+  },
+  {
     "id": "cc7c18c8-341c-4eda-ba38-66ad0439ecef",
     "updatedAt": "2026-12-17T10:33:55.613Z",
     "auditedAt": "2026-12-17T10:33:55.613Z",

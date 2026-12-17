@@ -705,3 +705,21 @@ main {
 .am-action {
   flex: 0 1 220px;
 }
+
+.am-name {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 15px;
+}
+.perm-head .am-name + .small {
+  margin-left: auto;
+}
+.am-add {
+  margin: 4px 0 18px;
+}

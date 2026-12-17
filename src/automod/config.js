@@ -6,12 +6,16 @@ const { parseDuration } = require("../utils/duration");
 const SETTING_KEY = "automod";
 const SNOWFLAKE = /^\d{17,20}$/;
 const ACTIONS = ["delete", "warn", "mute", "kick", "ban"];
-const MAX_WORDS = 500;
+const MAX_WORDS = 1000; // tổng mọi luật
+const MAX_RULES = 20;
+const MAX_NAME = 40;
+const RULE_ID = /^[a-z0-9]{1,12}$/;
+const RULE_DEFAULT = Object.freeze({ action: "warn", duration: "10m" });
 const MAX_WORD_LENGTH = 64;
 const MAX_IDS = 200;
 
 const DEFAULTS = Object.freeze({
-  words: { enabled: false, list: [], action: "warn", duration: "10m" },
+  wordRules: [],
   spam: {
     enabled: false,
     channels: [],
@@ -67,28 +71,64 @@ function normalizeConfig(input, { strict = false } = {}) {
       return fallback;
     }
   };
-  const words = input.words || {};
-  let list = Array.isArray(words.list)
-    ? words.list.map((word) => String(word).trim()).filter(Boolean)
-    : [];
-  if (list.length > MAX_WORDS) {
-    if (strict) throw bad(`Tối đa ${MAX_WORDS} từ cấm.`);
-    list = list.slice(0, MAX_WORDS);
+  // Nhiều luật từ cấm, mỗi luật có danh sách và hành động riêng.
+  // Cấu hình cũ (một luật "words") tự chuyển thành luật đầu tiên.
+  let rules = Array.isArray(input.wordRules)
+    ? input.wordRules
+    : input.words && typeof input.words === "object"
+      ? [{ ...input.words, id: "1", name: "Từ cấm" }]
+      : [];
+  if (rules.length > MAX_RULES) {
+    if (strict) throw bad(`Tối đa ${MAX_RULES} luật từ cấm.`);
+    rules = rules.slice(0, MAX_RULES);
   }
-  const tooLong = list.find((word) => word.length > MAX_WORD_LENGTH);
-  if (tooLong && strict)
-    throw bad(
-      `Từ cấm dài tối đa ${MAX_WORD_LENGTH} ký tự: "${tooLong.slice(0, 20)}…"`,
-    );
-  list = list.filter((word) => word.length <= MAX_WORD_LENGTH);
-  config.words = {
-    enabled: Boolean(words.enabled),
-    list: [...new Set(list)],
-    action: action(words.action, DEFAULTS.words.action, "từ cấm"),
-    duration: duration(words.duration, DEFAULTS.words.duration, "từ cấm"),
-  };
-  if (strict && config.words.enabled && !config.words.list.length)
-    throw bad("Nhập ít nhất một từ cấm trước khi bật.");
+  const usedIds = new Set();
+  let total = 0;
+  config.wordRules = [];
+  rules.forEach((rule, index) => {
+    if (!rule || typeof rule !== "object") {
+      if (strict) throw bad("Luật từ cấm không hợp lệ.");
+      return;
+    }
+    const name =
+      String(rule.name ?? "")
+        .trim()
+        .slice(0, MAX_NAME) || `Luật ${index + 1}`;
+    let id = String(rule.id ?? "");
+    if (!RULE_ID.test(id) || usedIds.has(id)) {
+      let next = index + 1;
+      while (usedIds.has(String(next))) next++;
+      id = String(next);
+    }
+    usedIds.add(id);
+    let list = Array.isArray(rule.list)
+      ? rule.list.map((word) => String(word).trim()).filter(Boolean)
+      : [];
+    const tooLong = list.find((word) => word.length > MAX_WORD_LENGTH);
+    if (tooLong && strict)
+      throw bad(
+        `Luật "${name}": từ cấm dài tối đa ${MAX_WORD_LENGTH} ký tự ("${tooLong.slice(0, 20)}…").`,
+      );
+    list = [...new Set(list.filter((word) => word.length <= MAX_WORD_LENGTH))];
+    total += list.length;
+    if (total > MAX_WORDS) {
+      if (strict) throw bad(`Tổng số từ cấm tối đa ${MAX_WORDS}.`);
+      list = list.slice(0, Math.max(0, list.length - (total - MAX_WORDS)));
+      total = MAX_WORDS;
+    }
+    const label = `luật "${name}"`;
+    const enabled = Boolean(rule.enabled);
+    if (strict && enabled && !list.length)
+      throw bad(`Luật "${name}": nhập ít nhất một từ trước khi bật.`);
+    config.wordRules.push({
+      id,
+      name,
+      enabled: enabled && list.length > 0,
+      list,
+      action: action(rule.action, RULE_DEFAULT.action, label),
+      duration: duration(rule.duration, RULE_DEFAULT.duration, label),
+    });
+  });
 
   const spam = input.spam || {};
   const integer = (value, fallback, min, max, label) => {
@@ -178,6 +218,7 @@ module.exports = {
   ACTIONS,
   DEFAULTS,
   MAX_WORDS,
+  MAX_RULES,
   emptyConfig,
   normalizeConfig,
   createAutomodConfig,

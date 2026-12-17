@@ -187,8 +187,8 @@ function createAdminConsole({
     if (route === "/automod" && ["GET", "POST"].includes(req.method)) {
       const current = await session(req, cookieValue);
       if (req.method === "POST") {
-        // Danh sách từ cấm có thể dài (500 từ × 64 ký tự).
-        const { config: input } = await body(req, 64 * 1024);
+        // Danh sách từ cấm có thể dài (tổng 1000 từ × 64 ký tự, có thể có dấu).
+        const { config: input } = await body(req, 192 * 1024);
         await backend.setAutomod(current.guildId, input, current.userId);
         logger?.info(
           { guildId: current.guildId, userId: current.userId },
