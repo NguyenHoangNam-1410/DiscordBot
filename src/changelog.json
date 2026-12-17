@@ -1,5 +1,17 @@
 [
   {
+    "id": "d7b8fe00-4b60-4690-81cc-badae6ecea18",
+    "updatedAt": "2026-12-17T07:22:29.695Z",
+    "auditedAt": "2026-12-17T07:22:29.695Z",
+    "title": "Thanh điều hướng có icon cho trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Trang /admin web có thanh điều hướng kèm icon cho từng chức năng: Kênh chặn bot, Phân quyền; trên máy tính là cột bên trái, trên điện thoại là thanh icon cuộn ngang.",
+      "Đã có sẵn chỗ (đánh dấu Sắp có) cho các chức năng sắp ra mắt: Giveaway, Thống kê, Booster, Nhật ký."
+    ]
+  },
+  {
     "id": "ec5c0d19-5c7c-421c-9371-98be6fa1c4cc",
     "updatedAt": "2026-12-17T07:17:48.857Z",
     "auditedAt": "2026-12-17T07:17:48.857Z",

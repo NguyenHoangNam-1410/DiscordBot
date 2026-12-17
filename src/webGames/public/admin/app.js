@@ -362,7 +362,8 @@
     for (const button of document.querySelectorAll("[data-tab]")) {
       const active = button.dataset.tab === name;
       button.classList.toggle("active", active);
-      button.setAttribute("aria-selected", String(active));
+      if (active) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
     }
     $("panel").hidden = name !== "channels";
     $("perm-panel").hidden = name !== "perms";

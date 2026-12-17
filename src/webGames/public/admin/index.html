@@ -20,89 +20,120 @@
       <button type="button" class="ghost" id="logout" hidden>Đăng xuất</button>
     </header>
 
-    <main>
-      <section class="notice" id="status" role="status" aria-live="polite">
-        Đang kiểm tra quyền admin…
-      </section>
-
-      <nav class="tabs" id="tabs" role="tablist" hidden>
+    <div class="layout">
+      <nav class="sidenav" id="tabs" aria-label="Chức năng quản trị" hidden>
+        <p class="nav-label">Máy chủ</p>
         <button
           type="button"
-          class="tab active"
+          class="nav-item active"
           data-tab="channels"
-          role="tab"
-          aria-selected="true"
+          aria-current="page"
         >
-          Kênh chặn bot
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM3 3l18 18"
+            />
+          </svg>
+          <span>Kênh chặn bot</span>
         </button>
-        <button
-          type="button"
-          class="tab"
-          data-tab="perms"
-          role="tab"
-          aria-selected="false"
-        >
-          Phân quyền lệnh
+        <button type="button" class="nav-item" data-tab="perms">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" />
+          </svg>
+          <span>Phân quyền</span>
+        </button>
+        <p class="nav-label">Sắp có</p>
+        <button type="button" class="nav-item soon" disabled title="Sắp có">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"
+            />
+          </svg>
+          <span>Giveaway</span>
+        </button>
+        <button type="button" class="nav-item soon" disabled title="Sắp có">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9" />
+          </svg>
+          <span>Thống kê</span>
+        </button>
+        <button type="button" class="nav-item soon" disabled title="Sắp có">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 3h12l4 6-10 12L2 9zM2 9h20M12 21 8 9l4-6 4 6" />
+          </svg>
+          <span>Booster</span>
+        </button>
+        <button type="button" class="nav-item soon" disabled title="Sắp có">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
+          </svg>
+          <span>Nhật ký</span>
         </button>
       </nav>
 
-      <section id="panel" hidden>
-        <div class="intro">
-          <h2>Kênh bot không được chat</h2>
-          <p class="muted">
-            Bot có quyền Administrator nên quyền theo kênh của Discord không
-            chặn được bot. Kênh bị chặn ở đây sẽ được chặn trong code: bot không
-            gửi tin, không trả lời lệnh chữ, không tự đổi link và từ chối slash
-            command của người không phải admin. Luồng (thread) và bài forum theo
-            kênh cha.
-          </p>
-        </div>
+      <main>
+        <section class="notice" id="status" role="status" aria-live="polite">
+          Đang kiểm tra quyền admin…
+        </section>
 
-        <div class="toolbar">
-          <input
-            type="search"
-            id="search"
-            placeholder="Tìm kênh…"
-            aria-label="Tìm kênh"
-            autocomplete="off"
-          />
-          <div class="filters" role="group" aria-label="Lọc kênh">
-            <button type="button" class="chip active" data-filter="all">
-              Tất cả
-            </button>
-            <button type="button" class="chip" data-filter="blocked">
-              Đang chặn
-            </button>
-            <button type="button" class="chip" data-filter="allowed">
-              Bot được chat
-            </button>
+        <section id="panel" hidden>
+          <div class="intro">
+            <h2>Kênh bot không được chat</h2>
+            <p class="muted">
+              Bot có quyền Administrator nên quyền theo kênh của Discord không
+              chặn được bot. Kênh bị chặn ở đây sẽ được chặn trong code: bot
+              không gửi tin, không trả lời lệnh chữ, không tự đổi link và từ
+              chối slash command của người không phải admin. Luồng (thread) và
+              bài forum theo kênh cha.
+            </p>
           </div>
-          <p class="counts" id="counts"></p>
-        </div>
 
-        <div id="missing" class="warn" hidden></div>
-        <div id="groups"></div>
-      </section>
-      <section id="perm-panel" hidden>
-        <div class="intro">
-          <h2>Phân quyền lệnh theo role</h2>
-          <p class="muted">
-            Chọn role được dùng từng nhóm lệnh. Thứ tự ưu tiên: chủ bot
-            (ADMIN_USER_ID) có mọi quyền ở mọi server → nhóm admin (người có
-            quyền Administrator hoặc role được cấp “Nhóm admin bot”) có mọi
-            quyền và bỏ qua kênh bot bị chặn → người còn lại chỉ dùng được lệnh
-            khi có role được cấp đúng quyền.
-          </p>
-        </div>
-        <div id="perm-readonly" class="warn" hidden>
-          Bạn đang xem ở chế độ chỉ đọc. Chỉ chủ bot hoặc người có quyền
-          Administrator của Discord mới được sửa phân quyền, để role admin không
-          tự nâng quyền cho role khác.
-        </div>
-        <div id="perm-missing" class="warn" hidden></div>
-        <div id="perm-list"></div>
-      </section>
-    </main>
+          <div class="toolbar">
+            <input
+              type="search"
+              id="search"
+              placeholder="Tìm kênh…"
+              aria-label="Tìm kênh"
+              autocomplete="off"
+            />
+            <div class="filters" role="group" aria-label="Lọc kênh">
+              <button type="button" class="chip active" data-filter="all">
+                Tất cả
+              </button>
+              <button type="button" class="chip" data-filter="blocked">
+                Đang chặn
+              </button>
+              <button type="button" class="chip" data-filter="allowed">
+                Bot được chat
+              </button>
+            </div>
+            <p class="counts" id="counts"></p>
+          </div>
+
+          <div id="missing" class="warn" hidden></div>
+          <div id="groups"></div>
+        </section>
+        <section id="perm-panel" hidden>
+          <div class="intro">
+            <h2>Phân quyền lệnh theo role</h2>
+            <p class="muted">
+              Chọn role được dùng từng nhóm lệnh. Thứ tự ưu tiên: chủ bot
+              (ADMIN_USER_ID) có mọi quyền ở mọi server → nhóm admin (người có
+              quyền Administrator hoặc role được cấp “Nhóm admin bot”) có mọi
+              quyền và bỏ qua kênh bot bị chặn → người còn lại chỉ dùng được
+              lệnh khi có role được cấp đúng quyền.
+            </p>
+          </div>
+          <div id="perm-readonly" class="warn" hidden>
+            Bạn đang xem ở chế độ chỉ đọc. Chỉ chủ bot hoặc người có quyền
+            Administrator của Discord mới được sửa phân quyền, để role admin
+            không tự nâng quyền cho role khác.
+          </div>
+          <div id="perm-missing" class="warn" hidden></div>
+          <div id="perm-list"></div>
+        </section>
+      </main>
+    </div>
 
     <div class="savebar" id="savebar" hidden>
       <span id="dirty-text"></span>
