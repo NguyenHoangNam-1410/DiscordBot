@@ -42,6 +42,14 @@
           </svg>
           <span>Phân quyền</span>
         </button>
+        <button type="button" class="nav-item" data-tab="mod">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M14 13l-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10M16 16l6-6M8 8l6-6M9 7l8 8M21 11l-8-8"
+            />
+          </svg>
+          <span>Kiểm duyệt</span>
+        </button>
         <p class="nav-label">Sắp có</p>
         <button type="button" class="nav-item soon" disabled title="Sắp có">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -122,6 +130,19 @@
           </div>
           <div id="perm-missing" class="warn" hidden></div>
           <div id="perm-list"></div>
+        </section>
+        <section id="mod-panel" hidden>
+          <div class="intro">
+            <h2>Kiểm duyệt</h2>
+            <p class="muted">
+              !ban · !hardban · !softban · !unban · !kick · !mute · !hardmute ·
+              !unmute
+            </p>
+          </div>
+          <div id="mod-readonly" class="warn" hidden>
+            Chỉ đọc — chỉ chủ bot hoặc Administrator được sửa.
+          </div>
+          <div id="mod-body"></div>
         </section>
       </main>
     </div>

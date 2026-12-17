@@ -21,34 +21,40 @@ const PERMISSIONS = Object.freeze([
     description: "Mọi lệnh quản trị và kiểm duyệt, bỏ qua kênh chặn.",
   },
   {
-    key: "mod.kick",
-    group: "Kiểm duyệt",
-    label: "Kick",
-    description: "Đuổi thành viên khỏi server.",
-  },
-  {
     key: "mod.ban",
     group: "Kiểm duyệt",
     label: "Ban / Unban",
-    description: "Cấm và gỡ cấm thành viên.",
+    description: "!ban: xóa tin 7 ngày, giữ role · !unban.",
+  },
+  {
+    key: "mod.hardban",
+    group: "Kiểm duyệt",
+    label: "Hardban",
+    description: "!hardban: xóa tin 7 ngày, bỏ toàn bộ role.",
   },
   {
     key: "mod.softban",
     group: "Kiểm duyệt",
     label: "Softban",
-    description: "Ban rồi gỡ ngay để xóa tin nhắn.",
+    description: "!softban: chỉ ban, giữ tin và role.",
+  },
+  {
+    key: "mod.kick",
+    group: "Kiểm duyệt",
+    label: "Kick",
+    description: "!kick: đuổi khỏi server, có thể vào lại.",
   },
   {
     key: "mod.mute",
     group: "Kiểm duyệt",
     label: "Mute / Unmute",
-    description: "Khóa chat tạm thời (timeout).",
+    description: "!mute: gắn role mute có thời hạn · !unmute.",
   },
   {
     key: "mod.hardmute",
     group: "Kiểm duyệt",
     label: "Hardmute",
-    description: "Gỡ role và gắn role phạt.",
+    description: "!hardmute: gỡ role, gắn role mute, hết giờ trả lại.",
   },
 ]);
 const KEYS = new Set(PERMISSIONS.map((permission) => permission.key));

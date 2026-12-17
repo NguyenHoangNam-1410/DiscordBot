@@ -1,5 +1,19 @@
 [
   {
+    "id": "46d3e946-febe-4157-b35a-3cfd07201df0",
+    "updatedAt": "2026-12-17T08:04:44.226Z",
+    "auditedAt": "2026-12-17T08:04:44.226Z",
+    "title": "Lệnh kiểm duyệt: ban, kick, mute",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Thêm !ban, !hardban, !softban, !unban, !kick, !mute, !hardmute, !unmute; người dùng nhập bằng mention hoặc ID, lý do tùy chọn tối đa 255 ký tự.",
+      "!ban xóa tin nhắn 7 ngày gần nhất và giữ role; !hardban xóa tin và bỏ role; !softban chỉ ban; !kick cho phép vào lại.",
+      "!mute gắn role mute, !hardmute cất toàn bộ role rồi gắn role mute; mặc định 2 giờ, nhập thời gian kiểu 2h10m hoặc 2h 10m, hết giờ tự gỡ và trả role.",
+      "Quyền dùng từng lệnh cấu hình trong /admin web → Phân quyền (thêm quyền Hardban); role mute chọn ở mục Kiểm duyệt mới."
+    ]
+  },
+  {
     "id": "348d8751-a87b-426b-8ea8-34041a215c52",
     "updatedAt": "2026-12-17T07:23:43.051Z",
     "auditedAt": "2026-12-17T07:23:43.051Z",

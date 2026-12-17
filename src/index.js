@@ -87,6 +87,10 @@ const intents = [
   GatewayIntentBits.GuildMessages,
   GatewayIntentBits.MessageContent,
 ];
+const { moderationRuntime, memberEventsEnabled } = require("./moderation");
+// Intent đặc quyền: chỉ bật khi đã bật Server Members Intent trong Developer Portal, nếu không bot không đăng nhập được.
+if (memberEventsEnabled()) intents.push(GatewayIntentBits.GuildMembers);
+const moderation = moderationRuntime(logger);
 const client = new Client({ intents });
 installSendGuard(client, { logger });
 client.rest.on(RESTEvents.RateLimited, (limit) => {
@@ -116,6 +120,7 @@ async function shutdown(signal, exitCode = 0) {
   shuttingDown = true;
   logger.info({ signal }, "game bot shutting down");
   for (const timer of maintenanceTimers) clearInterval(timer);
+  moderation.service.stop();
   rateLimiter.stop();
   await bankPayments.stop();
   await webGameRuntime.stop();
@@ -220,6 +225,7 @@ client.once(Events.ClientReady, async () => {
   } catch (error) {
     logger.error({ err: error }, "revive ticket refund failed");
   }
+  moderation.service.start(client);
   maintenanceTimers.push(startTimedChallengeMaintenance(client, logger));
   maintenanceTimers.push(startCommerceMaintenance(client, logger));
   maintenanceTimers.push(startBlackjackDuelMaintenance(client, logger));
@@ -258,6 +264,8 @@ client.on(Events.MessageCreate, (message) => {
   if (!rate.allowed) return;
   const run = admin ? runAsAdmin : (fn) => fn();
   const task = run(async () => {
+    // Lệnh kiểm duyệt luôn bật, không phụ thuộc ENABLE_MESSAGE_COMMANDS; quyền do phân quyền quyết định.
+    if (await moderation.handleMessage(message)) return;
     if (messageCommandsEnabled) {
       if (await handlePrefixMessage(message, logger)) return;
       if (await handleStickerMessage(message, logger)) return;
@@ -275,6 +283,18 @@ client.on(Events.MessageCreate, (message) => {
     () => activeMessageTasks.delete(task),
   );
 });
+if (memberEventsEnabled())
+  client.on(Events.GuildMemberAdd, (member) => {
+    if (shuttingDown) return;
+    moderation.service
+      .onMemberJoin(member)
+      .catch((error) =>
+        logger.warn(
+          { code: error.code || error.name, guildId: member.guild.id },
+          "could not restore moderation state for rejoining member",
+        ),
+      );
+  });
 client.on(Events.InteractionCreate, (interaction) => {
   if (shuttingDown) return;
   const admin = Boolean(interaction.guildId) && isAdminInteraction(interaction);

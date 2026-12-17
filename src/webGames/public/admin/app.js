@@ -72,7 +72,12 @@
     return count;
   }
   function updateBars() {
-    const count = tab === "perms" ? permChangedCount() : changedCount();
+    const count =
+      tab === "perms"
+        ? permChangedCount()
+        : tab === "mod"
+          ? modChangedCount()
+          : changedCount();
     $("savebar").hidden = count === 0;
     $("dirty-text").textContent = `${count} thay đổi chưa lưu`;
     const total = data ? data.channels.length : 0;
@@ -190,7 +195,7 @@
     if (role.color) node.style.setProperty("--role", role.color);
     else node.classList.add("plain");
   }
-  function roleChip(role, key, editable) {
+  function roleChip(role, key, editable, onRemove) {
     const chip = el("span", "role-chip");
     paintRole(chip, role);
     chip.append(el("span", "dot"), el("span", "role-name", role.name));
@@ -198,20 +203,27 @@
       const remove = el("button", "remove", "×");
       remove.type = "button";
       remove.setAttribute("aria-label", `Bỏ role ${role.name}`);
-      remove.addEventListener("click", () => {
-        permDraft[key].delete(role.id);
-        renderPerms();
-      });
+      remove.addEventListener(
+        "click",
+        onRemove ||
+          (() => {
+            permDraft[key].delete(role.id);
+            renderPerms();
+          }),
+      );
       chip.append(remove);
     }
     return chip;
   }
   let pickerFocus = null;
-  function rolePicker(key, label) {
+  // options: { roles, taken(role), onChoose(role), placeholder, emptyAll }
+  function rolePicker(key, label, options = null) {
+    const roles = options?.roles || perms.roles;
+    const taken = options?.taken || ((role) => permDraft[key].has(role.id));
     const box = el("div", "role-picker");
     const input = el("input", "picker");
     input.type = "search";
-    input.placeholder = "＋ Tìm role để thêm…";
+    input.placeholder = options?.placeholder || "＋ Tìm role để thêm…";
     input.autocomplete = "off";
     input.setAttribute("role", "combobox");
     input.setAttribute("aria-expanded", "false");
@@ -220,15 +232,16 @@
     list.setAttribute("role", "listbox");
     list.hidden = true;
     box.append(input, list);
-    let options = [],
+    let matches = [],
       active = 0;
     const choose = (role) => {
-      permDraft[key].add(role.id);
       pickerFocus = key;
+      if (options?.onChoose) return options.onChoose(role);
+      permDraft[key].add(role.id);
       renderPerms();
     };
     const highlight = (index) => {
-      active = Math.max(0, Math.min(options.length - 1, index));
+      active = Math.max(0, Math.min(matches.length - 1, index));
       [...list.children].forEach((item, i) => {
         item.classList.toggle("active", i === active);
         item.setAttribute("aria-selected", String(i === active));
@@ -237,28 +250,28 @@
     };
     const open = () => {
       const query = fold(input.value.trim());
-      options = perms.roles.filter(
-        (role) =>
-          !permDraft[key].has(role.id) && fold(role.name).includes(query),
+      matches = roles.filter(
+        (role) => !taken(role) && fold(role.name).includes(query),
       );
       list.replaceChildren();
-      if (!options.length)
+      if (!matches.length)
         list.append(
           el(
             "li",
             "role-empty",
-            perms.roles.every((role) => permDraft[key].has(role.id))
-              ? "Đã thêm mọi role."
+            roles.every(taken)
+              ? options?.emptyAll || "Đã thêm mọi role."
               : "Không có role nào khớp.",
           ),
         );
-      options.forEach((role, index) => {
+      matches.forEach((role, index) => {
         const item = el("li", "role-option");
         item.setAttribute("role", "option");
         paintRole(item, role);
         item.append(el("span", "dot"), el("span", "role-name", role.name));
         if (role.administrator)
           item.append(el("span", "badge", "Administrator"));
+        if (role.note) item.append(el("span", "badge", role.note));
         // mousedown để chọn trước khi ô tìm kiếm mất focus.
         item.addEventListener("mousedown", (event) => {
           event.preventDefault();
@@ -285,7 +298,7 @@
         else highlight(active + (event.key === "ArrowDown" ? 1 : -1));
       } else if (event.key === "Enter") {
         event.preventDefault();
-        if (!list.hidden && options[active]) choose(options[active]);
+        if (!list.hidden && matches[active]) choose(matches[active]);
       } else if (event.key === "Escape") {
         close();
         input.value = "";
@@ -349,6 +362,70 @@
       : "";
     renderPerms();
   }
+  let mod = null,
+    modSaved = null,
+    modDraft = null;
+  const modChangedCount = () => (mod && modDraft !== modSaved ? 1 : 0);
+  function renderMod() {
+    if (!mod) return;
+    const body = $("mod-body");
+    body.replaceChildren();
+    const card = el("section", "perm");
+    const head = el("div", "perm-head");
+    head.append(el("div", "perm-title", "Role mute"));
+    card.append(head);
+    card.append(
+      el(
+        "p",
+        "muted",
+        "Gắn khi !mute / !hardmute; nhớ chặn Send Messages của role này ở các kênh.",
+      ),
+    );
+    const chips = el("div", "chips");
+    const role = mod.roles.find((item) => item.id === modDraft);
+    if (role)
+      chips.append(
+        roleChip(role, "mute-role", mod.canEdit, () => {
+          modDraft = null;
+          renderMod();
+        }),
+      );
+    else chips.append(el("span", "muted", "Chưa chọn role."));
+    card.append(chips);
+    if (mod.canEdit)
+      card.append(
+        rolePicker("mute-role", "Role mute", {
+          roles: mod.roles.filter((item) => item.eligible),
+          taken: (item) => item.id === modDraft,
+          onChoose: (item) => {
+            modDraft = item.id;
+            renderMod();
+          },
+          placeholder: role ? "Tìm role khác…" : "＋ Tìm role để chọn…",
+          emptyAll: "Không còn role nào dùng được.",
+        }),
+      );
+    if (modChanged()) card.classList.add("changed");
+    body.append(card);
+    const events = el(
+      "p",
+      "muted",
+      mod.memberEvents
+        ? "Trả role / áp lại mute khi vào lại server: đang bật."
+        : "Trả role / áp lại mute khi vào lại server: tắt (cần MODERATION_MEMBER_EVENTS).",
+    );
+    body.append(events);
+    pickerFocus = null;
+    updateBars();
+  }
+  const modChanged = () => modDraft !== modSaved;
+  function loadMod(view) {
+    mod = view;
+    modSaved = view.muteRoleId || null;
+    modDraft = modSaved;
+    $("mod-readonly").hidden = view.canEdit;
+    renderMod();
+  }
   async function showTab(name) {
     tab = name;
     for (const button of document.querySelectorAll("[data-tab]")) {
@@ -359,6 +436,14 @@
     }
     $("panel").hidden = name !== "channels";
     $("perm-panel").hidden = name !== "perms";
+    $("mod-panel").hidden = name !== "mod";
+    if (name === "mod" && !mod) {
+      try {
+        loadMod(await api("/moderation"));
+      } catch (error) {
+        status(error.message, "error");
+      }
+    }
     if (name === "perms" && !perms) {
       try {
         loadPerms(await api("/permissions"));
@@ -379,6 +464,16 @@
     const button = $("save");
     button.disabled = true;
     try {
+      if (tab === "mod") {
+        loadMod(
+          await api("/moderation", {
+            method: "POST",
+            body: JSON.stringify({ muteRoleId: modDraft }),
+          }),
+        );
+        status("✅ Đã lưu cấu hình kiểm duyệt.", "ok");
+        return;
+      }
       if (tab === "perms") {
         const grants = {};
         for (const key of Object.keys(permDraft))
@@ -430,6 +525,11 @@
       render();
     });
   $("reset").addEventListener("click", () => {
+    if (tab === "mod") {
+      modDraft = modSaved;
+      renderMod();
+      return;
+    }
     if (tab === "perms") {
       for (const key of Object.keys(permSaved))
         permDraft[key] = new Set(permSaved[key]);
@@ -448,6 +548,8 @@
     perms = null;
     $("panel").hidden = true;
     $("perm-panel").hidden = true;
+    $("mod-panel").hidden = true;
+    mod = null;
     $("tabs").hidden = true;
     $("savebar").hidden = true;
     $("logout").hidden = true;
@@ -455,7 +557,11 @@
     status("Đã đăng xuất. Dùng /admin web trong Discord để mở lại.");
   });
   window.addEventListener("beforeunload", (event) => {
-    if ((data && changedCount()) || (perms && permChangedCount()))
+    if (
+      (data && changedCount()) ||
+      (perms && permChangedCount()) ||
+      modChangedCount()
+    )
       event.preventDefault();
   });
   setInterval(tickSession, 30_000);
