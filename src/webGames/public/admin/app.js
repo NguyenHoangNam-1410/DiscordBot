@@ -458,14 +458,25 @@
     for (const section of sections) {
       const options = logs.channels.filter(
         (channel) =>
-          channel.canLog && (channel.parentId || null) === section.id,
+          channel.logTarget && (channel.parentId || null) === section.id,
       );
       if (!options.length) continue;
       const group = el("optgroup");
       group.label = section.name;
       for (const channel of options) {
-        const option = el("option", "", "#" + channel.name);
+        const option = el(
+          "option",
+          "",
+          "#" +
+            channel.name +
+            (channel.missing.length
+              ? ` — bot thiếu: ${channel.missing.join(", ")}`
+              : ""),
+        );
         option.value = channel.id;
+        // Kênh thiếu quyền vẫn hiện để biết, nhưng không chọn mới được.
+        option.disabled =
+          !channel.canLog && channel.id !== logDraft[type].channelId;
         group.append(option);
       }
       select.append(group);
@@ -551,6 +562,17 @@
       const row = el("div", "log-row");
       row.append(el("span", "", "Gửi vào"), channelSelect(type));
       card.append(row);
+      const target = logs.channels.find(
+        (channel) => channel.id === value.channelId,
+      );
+      if (target?.missing.length)
+        card.append(
+          el(
+            "p",
+            "log-note",
+            `Bot thiếu quyền ở #${target.name}: ${target.missing.join(", ")}. Log sẽ không gửi được.`,
+          ),
+        );
       if (type === "chat") card.append(watchEditor());
       if (type === "member" && !logs.memberEvents)
         card.append(

@@ -19,6 +19,7 @@ Vào/rời server chỉ chạy khi `MODERATION_MEMBER_EVENTS=true` (đã bật S
 - Log gom theo kênh nhận, gửi 2,5 giây một lần: tối đa 10 embed và dưới 6000 ký tự mỗi tin, tối đa 3 tin mỗi lần. Hàng chờ quá 100 sự kiện thì bỏ bớt và báo số sự kiện bị bỏ.
 - Xóa hàng loạt gửi một embed tóm tắt kèm file `.txt`.
 - Mod/role/biệt danh lấy từ sự kiện audit log Discord đẩy về, không gọi thêm API. Bot cần quyền **View Audit Log**.
+- Ở kênh nhận log, bot cần Xem kênh, Gửi tin nhắn, **Embed Links** và **Attach Files**. Trang web không cho chọn kênh thiếu quyền và ghi rõ quyền thiếu; khi Discord trả `50013`, log máy chủ ghi kèm trường `missing`.
 - Thao tác do chính bot làm (lệnh `!ban`, gắn role mute) không lấy từ audit log để tránh trùng; lệnh của bot được ghi kèm người ra lệnh thật.
 
 Kiểm tra bằng `node scripts/test-server-log.js`.
