@@ -465,8 +465,9 @@
       card.classList.add("changed");
     return card;
   }
-  function amAction(section) {
-    const value = amDraft[section];
+  // target: tên mục ("spam", "honeypot") hoặc chính đối tượng luật.
+  function amAction(target) {
+    const value = typeof target === "string" ? amDraft[target] : target;
     const row = el("div", "log-row");
     row.append(el("span", "", "Hành động"));
     const select = el("select", "log-select am-action");
@@ -561,24 +562,87 @@
         ),
       );
 
-    const words = amCard(
-      "Từ cấm",
-      "Mỗi dòng một từ. từ* = bắt đầu bằng, *từ = kết thúc bằng, *từ* = chứa. Từ không dấu bắt cả chữ có dấu.",
-      "words",
+    body.append(el("h3", "perm-group", "Từ cấm"));
+    body.append(
+      el(
+        "p",
+        "muted",
+        "Mỗi luật có danh sách và hành động riêng; tin khớp nhiều luật thì áp dụng hình phạt nặng nhất. Mỗi dòng một từ: từ* = bắt đầu bằng, *từ = kết thúc bằng, *từ* = chứa. Từ không dấu bắt cả chữ có dấu.",
+      ),
     );
-    const area = el("textarea", "am-words");
-    area.value = amDraft.words.list.join("\n");
-    area.placeholder = "vd:\ndit\nđịt mẹ\n*discord.gg*";
-    area.setAttribute("aria-label", "Danh sách từ cấm");
-    area.addEventListener("input", () => {
-      amDraft.words.list = area.value
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean);
-      updateBars();
+    const savedRules = new Map(
+      JSON.parse(amSaved).wordRules.map((rule) => [rule.id, rule]),
+    );
+    amDraft.wordRules.forEach((rule, index) => {
+      const card = el("section", "perm");
+      const head = el("div", "perm-head");
+      const name = el("input", "am-name");
+      name.value = rule.name;
+      name.maxLength = 40;
+      name.placeholder = `Luật ${index + 1}`;
+      name.setAttribute("aria-label", "Tên luật");
+      name.addEventListener("input", () => {
+        rule.name = name.value;
+        updateBars();
+      });
+      const toggle = el("label", "switch toggle");
+      const input = el("input");
+      input.type = "checkbox";
+      input.checked = rule.enabled;
+      input.setAttribute("aria-label", `Bật luật ${rule.name}`);
+      input.addEventListener("change", () => {
+        rule.enabled = input.checked;
+        renderAutomod();
+      });
+      toggle.append(input, el("span"));
+      const remove = el("button", "small", "Xóa luật");
+      remove.type = "button";
+      remove.addEventListener("click", () => {
+        amDraft.wordRules.splice(index, 1);
+        renderAutomod();
+      });
+      head.append(name, remove, toggle);
+      card.append(head);
+      const area = el("textarea", "am-words");
+      area.value = rule.list.join("\n");
+      area.placeholder = "vd:\ndit\nđịt mẹ\n*discord.gg*";
+      area.setAttribute("aria-label", `Danh sách từ của luật ${rule.name}`);
+      area.addEventListener("input", () => {
+        rule.list = area.value
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean);
+        updateBars();
+      });
+      card.append(area, amAction(rule));
+      if (JSON.stringify(rule) !== JSON.stringify(savedRules.get(rule.id)))
+        card.classList.add("changed");
+      body.append(card);
     });
-    words.append(area, amAction("words"));
-    body.append(words);
+    if (!amDraft.wordRules.length)
+      body.append(el("p", "muted", "Chưa có luật nào."));
+    if (amDraft.wordRules.length < 20) {
+      const add = el("button", "ghost am-add", "＋ Thêm luật");
+      add.type = "button";
+      add.addEventListener("click", () => {
+        const next =
+          Math.max(
+            0,
+            ...amDraft.wordRules.map((rule) => Number(rule.id) || 0),
+          ) + 1;
+        amDraft.wordRules.push({
+          id: String(next),
+          name: `Luật ${amDraft.wordRules.length + 1}`,
+          enabled: false,
+          list: [],
+          action: "warn",
+          duration: "10m",
+        });
+        renderAutomod();
+      });
+      body.append(add);
+    }
+    body.append(el("h3", "perm-group", "Chống spam & kênh bẫy"));
 
     const spam = amCard(
       "Chống spam",

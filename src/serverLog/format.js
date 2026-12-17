@@ -509,7 +509,7 @@ function automodEvent(event, at) {
   return embed({
     color: event.result?.ok ? COLOR.update : COLOR.remove,
     user: event.user,
-    description: `**${AUTOMOD_RULES[event.rule] || event.rule}** · ${mention(event.user)} ở <#${event.channelId}>`,
+    description: `**${AUTOMOD_RULES[event.rule] || event.rule}${event.ruleName ? `: ${cut(event.ruleName, 40)}` : ""}** · ${mention(event.user)} ở <#${event.channelId}>`,
     fields: [
       {
         name: "Từ khớp",

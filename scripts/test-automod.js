@@ -86,15 +86,19 @@ function testSpamTracker() {
 function testConfig() {
   const store = createAutomodConfig(db, { now });
   const config = store.config(GUILD);
-  assert.equal(config.words.enabled, false);
+  assert.deepEqual(config.wordRules, []);
   assert.equal(config.honeypot.action, "ban");
   assert.throws(
     () =>
-      normalizeConfig({ words: { enabled: true, list: [] } }, { strict: true }),
-    /ít nhất một từ cấm/,
+      normalizeConfig(
+        { wordRules: [{ name: "Tục", enabled: true, list: [] }] },
+        { strict: true },
+      ),
+    /Luật "Tục": nhập ít nhất một từ/,
   );
   assert.throws(
-    () => normalizeConfig({ words: { action: "nuke" } }, { strict: true }),
+    () =>
+      normalizeConfig({ wordRules: [{ action: "nuke" }] }, { strict: true }),
     /Hành động/,
   );
   assert.throws(
@@ -113,13 +117,56 @@ function testConfig() {
     () => normalizeConfig({ honeypot: { enabled: true } }, { strict: true }),
     /Chọn kênh bẫy/,
   );
+  assert.throws(
+    () =>
+      normalizeConfig(
+        { wordRules: Array.from({ length: 21 }, () => ({})) },
+        { strict: true },
+      ),
+    /Tối đa 20 luật/,
+  );
+  assert.throws(
+    () =>
+      normalizeConfig(
+        {
+          wordRules: [
+            { list: Array.from({ length: 600 }, (_, i) => "a" + i) },
+            { list: Array.from({ length: 600 }, (_, i) => "b" + i) },
+          ],
+        },
+        { strict: true },
+      ),
+    /Tổng số từ cấm tối đa 1000/,
+  );
+  // Cấu hình cũ một luật tự chuyển thành luật đầu tiên.
+  const migrated = normalizeConfig({
+    words: { enabled: true, list: ["x"], action: "ban" },
+  });
+  assert.deepEqual(migrated.wordRules, [
+    {
+      id: "1",
+      name: "Từ cấm",
+      enabled: true,
+      list: ["x"],
+      action: "ban",
+      duration: "10m",
+    },
+  ]);
   const saved = store.setConfig(
     GUILD,
-    { words: { enabled: true, list: [" dit ", "dit", ""], action: "mute" } },
+    {
+      wordRules: [
+        { id: "1", enabled: true, list: [" dit ", "dit", ""], action: "mute" },
+        { id: "1", name: "Quảng cáo", list: ["*discord.gg*"] },
+      ],
+    },
     ADMIN,
   );
-  assert.deepEqual(saved.words.list, ["dit"]);
-  assert.equal(saved.words.duration, "10m");
+  assert.deepEqual(saved.wordRules[0].list, ["dit"]);
+  assert.equal(saved.wordRules[0].name, "Luật 1");
+  assert.equal(saved.wordRules[0].duration, "10m");
+  // Trùng mã luật: tự đổi mã.
+  assert.equal(saved.wordRules[1].id, "2");
 }
 
 function fakeWorld() {
@@ -187,7 +234,17 @@ async function testRuntime() {
   store.setConfig(
     GUILD,
     {
-      words: { enabled: true, list: ["dit"], action: "warn" },
+      wordRules: [
+        { id: "1", name: "Tục", enabled: true, list: ["dit"], action: "warn" },
+        {
+          id: "2",
+          name: "Quảng cáo",
+          enabled: true,
+          list: ["*discord.gg*", "*free nitro*"],
+          action: "kick",
+        },
+        { id: "3", name: "Tắt", enabled: false, list: ["chao"], action: "ban" },
+      ],
       spam: {
         enabled: true,
         channels: [C.general, C.memes, C.games],
@@ -228,6 +285,7 @@ async function testRuntime() {
   assert.equal(world.runs.length, 0);
   assert.equal(reports[0].rule, "words");
   assert.equal(reports[0].matched, "dit");
+  assert.equal(reports[0].ruleName, "Tục");
   // Vi phạm tiếp trong 10 giây: vẫn xóa, không cảnh cáo lặp.
   automod.inspect(world.message(C.general, "dit"));
   await flush();
@@ -235,6 +293,29 @@ async function testRuntime() {
   assert.equal(world.deleted.length, 2);
   assert.equal(world.sent.length, 1);
   assert.match(reports[1].result.note, /10 giây/);
+
+  // Luật đang tắt không xử lý.
+  assert.equal(automod.inspect(world.message(C.general, "chao ban")), false);
+  // Khớp hai luật: áp dụng hình phạt nặng nhất (kick > cảnh cáo).
+  const both = world.message(C.general, "dit, vào discord.gg/abc", {
+    author: "200000000000000066",
+  });
+  assert.equal(automod.inspect(both), true);
+  await flush();
+  await flush();
+  assert.equal(world.runs.at(-1).action, "kick");
+  assert.equal(world.runs.at(-1).reason, "Automod: từ cấm (Quảng cáo)");
+  assert.equal(reports.at(-1).ruleName, "Quảng cáo");
+  assert.match(
+    format.automodEvent(reports.at(-1), clock).description,
+    /Từ cấm: Quảng cáo/,
+  );
+  // Cooldown tính riêng theo luật: người đã bị cảnh cáo (luật Tục) vẫn bị kick (luật Quảng cáo).
+  automod.inspect(world.message(C.general, "free nitro đây"));
+  await flush();
+  await flush();
+  assert.equal(world.runs.at(-1).targetId, USER);
+  assert.equal(world.runs.at(-1).action, "kick");
 
   // Miễn trừ: admin và role được miễn.
   assert.equal(
@@ -249,7 +330,7 @@ async function testRuntime() {
   // Spam 3 kênh: xóa cả 3 bản, mute 1h; chưa có role mute thì dùng timeout.
   world.moderation.noMuteRole = true;
   const spam = [C.general, C.memes, C.games].map((id) =>
-    world.message(id, "Free nitro tại link này"),
+    world.message(id, "Mua acc giá rẻ tại đây"),
   );
   assert.equal(automod.inspect(spam[0]), false);
   assert.equal(automod.inspect(spam[1]), false);
@@ -363,7 +444,7 @@ function testBackend() {
     ADMIN,
   );
   assert.equal(saved.config.spam.threshold, 4);
-  assert.equal(saved.config.words.enabled, false);
+  assert.equal(saved.config.wordRules.length, 0);
 }
 
 (async () => {

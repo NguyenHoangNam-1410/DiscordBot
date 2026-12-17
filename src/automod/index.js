@@ -8,6 +8,7 @@ const { parseDuration, addDuration } = require("../utils/duration");
 const permissions = require("../services/permissionService");
 
 const COOLDOWN_MS = 10_000;
+const SEVERITY = { delete: 0, warn: 1, mute: 2, kick: 3, ban: 4 };
 const WARN_TTL_MS = 8_000;
 const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60_000;
 const RULE_TEXT = {
@@ -62,20 +63,32 @@ function createAutomod({
     if (!message.guildId || message.author?.bot || message.webhookId)
       return false;
     const config = store.config(message.guildId);
-    const { words, spam, honeypot } = config;
-    if (!words.enabled && !spam.enabled && !honeypot.enabled) return false;
+    const { wordRules, spam, honeypot } = config;
+    const rules = wordRules.filter((rule) => rule.enabled);
+    if (!rules.length && !spam.enabled && !honeypot.enabled) return false;
     if (exempt(message, config)) return false;
 
     if (honeypot.enabled && inChannels(message, [honeypot.channelId])) {
       enforce(message, "honeypot", honeypot, [message]);
       return true;
     }
-    if (words.enabled) {
-      const matched = matcherOf(words.list)(message.content);
-      if (matched) {
-        enforce(message, "words", words, [message], { matched });
-        return true;
-      }
+    // Khớp nhiều luật: áp dụng luật có hình phạt nặng nhất.
+    let hit = null;
+    for (const rule of rules) {
+      const matched = matcherOf(rule.list)(message.content);
+      if (
+        matched &&
+        (!hit || SEVERITY[rule.action] > SEVERITY[hit.rule.action])
+      )
+        hit = { rule, matched };
+    }
+    if (hit) {
+      enforce(message, "words", hit.rule, [message], {
+        matched: hit.matched,
+        ruleName: hit.rule.name,
+        cooldownKey: `words:${hit.rule.id}`,
+      });
+      return true;
     }
     if (
       spam.enabled &&
@@ -129,7 +142,7 @@ function createAutomod({
     return failed;
   }
 
-  async function punish(message, rule, settings) {
+  async function punish(message, rule, settings, detail = {}) {
     const guild = message.guild;
     const action = settings.action;
     if (action === "delete") return { ok: true };
@@ -152,7 +165,7 @@ function createAutomod({
         error: warning ? null : "Không gửi được cảnh cáo",
       };
     }
-    const reason = `Automod: ${RULE_TEXT[rule]}`;
+    const reason = `Automod: ${RULE_TEXT[rule]}${detail.ruleName ? ` (${detail.ruleName})` : ""}`;
     const ctx = {
       guild,
       moderator: guild.members.me,
@@ -190,11 +203,11 @@ function createAutomod({
   async function run(message, rule, settings, messages, detail) {
     const failedDeletes = await removeMessages(messages);
     // Một người vi phạm liên tục: xóa mọi tin nhưng chỉ phạt một lần mỗi 10 giây.
-    const key = `${message.guildId}:${message.author.id}:${rule}`;
+    const key = `${message.guildId}:${message.author.id}:${detail.cooldownKey || rule}`;
     let result = { ok: true, note: "đã phạt trong 10 giây trước" };
     if (!cooldowns.has(key) || now() - cooldowns.get(key) > COOLDOWN_MS) {
       cooldowns.set(key, now());
-      result = await punish(message, rule, settings);
+      result = await punish(message, rule, settings, detail);
     }
     report({
       guildId: message.guildId,
@@ -205,6 +218,7 @@ function createAutomod({
       channelId: message.channelId,
       content: message.content,
       matched: detail.matched || null,
+      ruleName: detail.ruleName || null,
       channels: detail.channels || null,
       deleted: messages.length - failedDeletes,
       result,
