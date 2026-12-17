@@ -80,11 +80,8 @@
           <div class="intro">
             <h2>Kênh bot không được chat</h2>
             <p class="muted">
-              Bot có quyền Administrator nên quyền theo kênh của Discord không
-              chặn được bot. Kênh bị chặn ở đây sẽ được chặn trong code: bot
-              không gửi tin, không trả lời lệnh chữ, không tự đổi link và từ
-              chối slash command của người không phải admin. Luồng (thread) và
-              bài forum theo kênh cha.
+              Bot sẽ không chat ở kênh bị chặn (gồm cả luồng); nhóm admin vẫn
+              dùng bình thường.
             </p>
           </div>
 
@@ -117,17 +114,11 @@
           <div class="intro">
             <h2>Phân quyền lệnh theo role</h2>
             <p class="muted">
-              Chọn role được dùng từng nhóm lệnh. Thứ tự ưu tiên: chủ bot
-              (ADMIN_USER_ID) có mọi quyền ở mọi server → nhóm admin (người có
-              quyền Administrator hoặc role được cấp “Nhóm admin bot”) có mọi
-              quyền và bỏ qua kênh bot bị chặn → người còn lại chỉ dùng được
-              lệnh khi có role được cấp đúng quyền.
+              Chủ bot và nhóm admin có mọi quyền; người khác cần role được cấp.
             </p>
           </div>
           <div id="perm-readonly" class="warn" hidden>
-            Bạn đang xem ở chế độ chỉ đọc. Chỉ chủ bot hoặc người có quyền
-            Administrator của Discord mới được sửa phân quyền, để role admin
-            không tự nâng quyền cho role khác.
+            Chỉ đọc — chỉ chủ bot hoặc Administrator được sửa.
           </div>
           <div id="perm-missing" class="warn" hidden></div>
           <div id="perm-list"></div>

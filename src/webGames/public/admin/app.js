@@ -170,7 +170,7 @@
     const missing = $("missing");
     missing.hidden = !view.missing?.length;
     missing.textContent = view.missing?.length
-      ? `${view.missing.length} kênh trong danh sách chặn đã bị xóa khỏi server; lần lưu kế tiếp sẽ bỏ chúng khỏi danh sách.`
+      ? `${view.missing.length} kênh đã bị xóa, sẽ bỏ khi lưu.`
       : "";
     $("panel").hidden = tab !== "channels";
     $("tabs").hidden = false;
@@ -320,15 +320,7 @@
       for (const role of selected)
         chips.append(roleChip(role, key, perms.canEdit));
       if (!selected.length)
-        chips.append(
-          el(
-            "span",
-            "muted",
-            key === "admin"
-              ? "Chưa cấp role nào — chỉ người có quyền Administrator."
-              : "Chưa cấp role nào — chỉ nhóm admin dùng được.",
-          ),
-        );
+        chips.append(el("span", "muted", "Chưa cấp role nào."));
       card.append(chips);
       if (perms.canEdit) card.append(rolePicker(key, permission.label));
       if (permChanged(key)) card.classList.add("changed");
@@ -353,7 +345,7 @@
     $("perm-readonly").hidden = view.canEdit;
     $("perm-missing").hidden = !view.missingRoles;
     $("perm-missing").textContent = view.missingRoles
-      ? `${view.missingRoles} role đã cấp quyền không còn trong server (đã xóa hoặc thành role của bot); lần lưu kế tiếp sẽ bỏ chúng.`
+      ? `${view.missingRoles} role đã bị xóa, sẽ bỏ khi lưu.`
       : "";
     renderPerms();
   }
