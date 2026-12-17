@@ -166,6 +166,9 @@ async function testChannelBypass() {
     await client.rest.post(route, {});
   });
   assert.equal(sent.length, 1);
+  // Slash command / nút bấm của người thường cũng gửi được vào kênh chặn.
+  await perms.runUnblocked(() => client.rest.post(route, {}));
+  assert.equal(sent.length, 2);
   // Ngữ cảnh không rò ra ngoài.
   assert.equal(perms.bypassesChannelBlock(), false);
   await assert.rejects(client.rest.post(route, {}), { code: 50013 });
