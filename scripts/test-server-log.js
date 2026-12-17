@@ -1,0 +1,475 @@
+"use strict";
+
+process.env.DB_PATH = ":memory:";
+const assert = require("node:assert/strict");
+const {
+  AuditLogEvent,
+  ChannelType,
+  PermissionFlagsBits,
+} = require("discord.js");
+const { db } = require("../src/db");
+const {
+  createServerLogStore,
+  RETENTION_MS,
+} = require("../src/serverLog/store");
+const { createDispatcher, embedSize } = require("../src/serverLog/dispatcher");
+const { createServerLog } = require("../src/serverLog");
+const format = require("../src/serverLog/format");
+const { createAdminBackend } = require("../src/webGames/adminBackend");
+
+const GUILD = "100000000000000001";
+const BOT = "200000000000000097";
+const USER = "200000000000000001";
+const MOD = "200000000000000002";
+const C = {
+  log: "300000000000000001",
+  general: "300000000000000002",
+  quiet: "300000000000000003",
+  voice: "300000000000000004",
+  thread: "300000000000000005",
+  modlog: "300000000000000006",
+};
+let clock = Date.UTC(2026, 11, 17, 8, 0, 0);
+const now = () => clock;
+
+function fakeDispatcher() {
+  const sent = [];
+  return {
+    sent,
+    enqueue: (channelId, item) => sent.push({ channelId, ...item }) > 0,
+    flushAll: async () => {},
+    stop() {},
+  };
+}
+const user = (id, name) => ({
+  id,
+  username: name,
+  displayAvatarURL: () => `https://cdn.example/${id}.png`,
+});
+function message(id, channelId, content, extra = {}) {
+  return {
+    id,
+    guildId: GUILD,
+    channelId,
+    channel: { id: channelId, parentId: extra.parentId || null },
+    author: { ...user(USER, "nam"), bot: false },
+    member: { displayName: "Nam" },
+    content,
+    attachments: new Map(),
+    createdTimestamp: clock,
+    url: `https://discord.com/channels/${GUILD}/${channelId}/${id}`,
+    ...extra,
+  };
+}
+
+async function testDispatcher() {
+  const sends = [];
+  const timers = [];
+  const dispatcher = createDispatcher({
+    resolveChannel: async (id) => ({ id }),
+    send: async (channel, payload) =>
+      sends.push({ channel: channel.id, payload }),
+    flushMs: 10,
+    maxQueue: 25,
+    setTimer: (fn) => timers.push(fn) && { unref() {} },
+    clearTimer() {},
+  });
+  for (let i = 0; i < 30; i++)
+    dispatcher.enqueue(C.log, { embed: { description: `sự kiện ${i}` } });
+  assert.equal(dispatcher.pending(), 25);
+  await dispatcher.flush(C.log);
+  // 25 sự kiện → 3 tin (10 + 10 + 5) và một dòng báo bỏ 5 sự kiện.
+  assert.equal(sends.length, 3);
+  assert.deepEqual(
+    sends.map((item) => item.payload.embeds.length),
+    [10, 10, 6],
+  );
+  assert.match(sends[2].payload.embeds[5].description, /bỏ qua 5 sự kiện/);
+  assert.deepEqual(sends[0].payload.allowedMentions, { parse: [] });
+  // Embed lớn được tách để mỗi tin dưới 6000 ký tự.
+  sends.length = 0;
+  for (let i = 0; i < 4; i++)
+    dispatcher.enqueue(C.log, { embed: { description: "x".repeat(2500) } });
+  await dispatcher.flush(C.log);
+  assert.equal(sends.length, 2);
+  for (const send of sends)
+    assert.ok(
+      send.payload.embeds.reduce((sum, e) => sum + embedSize(e), 0) <= 6000,
+    );
+  // File (xóa hàng loạt) đi riêng một tin.
+  sends.length = 0;
+  dispatcher.enqueue(C.log, { embed: { description: "a" } });
+  dispatcher.enqueue(C.log, {
+    embed: { description: "bulk" },
+    file: { name: "x.txt", data: "nội dung" },
+  });
+  await dispatcher.flush(C.log);
+  assert.equal(sends.length, 2);
+  assert.equal(sends[1].payload.files[0].name, "x.txt");
+  assert.equal(sends[1].payload.files[0].attachment.toString(), "nội dung");
+}
+
+function testStore() {
+  const store = createServerLogStore(db, { now });
+  assert.equal(store.config(GUILD).chat.enabled, false);
+  assert.throws(
+    () => store.setConfig(GUILD, { chat: { channelId: "abc" } }, MOD),
+    /không hợp lệ/,
+  );
+  // Bật mà không có kênh nhận thì tự tắt.
+  const saved = store.setConfig(
+    GUILD,
+    {
+      mod: { enabled: true },
+      chat: { enabled: true, channelId: C.log, watch: [C.general, C.general] },
+    },
+    MOD,
+  );
+  assert.equal(saved.mod.enabled, false);
+  assert.deepEqual(saved.chat.watch, [C.general]);
+  store.saveMessage({
+    id: "900000000000000001",
+    guildId: GUILD,
+    channelId: C.general,
+    authorId: USER,
+    content: "y".repeat(5000),
+    createdAt: clock - RETENTION_MS - 1,
+  });
+  assert.equal(store.getMessage("900000000000000001").content.length, 4000);
+  assert.equal(store.prune(clock), 1);
+  assert.equal(store.getMessage("900000000000000001"), null);
+}
+
+function setupLog() {
+  const store = createServerLogStore(db, { now });
+  store.clearCache();
+  store.setConfig(
+    GUILD,
+    {
+      chat: { enabled: true, channelId: C.log, watch: [C.general] },
+      mod: { enabled: true, channelId: C.modlog },
+      role: { enabled: true, channelId: C.modlog },
+      voice: { enabled: true, channelId: C.log },
+      member: { enabled: true, channelId: C.log },
+    },
+    MOD,
+  );
+  const dispatcher = fakeDispatcher();
+  const users = new Map([
+    [USER, user(USER, "nam")],
+    [MOD, user(MOD, "mod")],
+  ]);
+  const client = { user: { id: BOT }, users: { cache: users } };
+  const log = createServerLog({ client, store, dispatcher, now });
+  return { log, store, sent: dispatcher.sent };
+}
+
+function testChatLog() {
+  const { log, store, sent } = setupLog();
+  // Kênh không theo dõi và tin bot: không lưu.
+  log.onMessageCreate(message("900000000000000010", C.quiet, "ở kênh khác"));
+  log.onMessageCreate(
+    message("900000000000000011", C.general, "bot", {
+      author: { ...user(BOT, "bot"), bot: true },
+    }),
+  );
+  assert.equal(store.getMessage("900000000000000010"), null);
+  assert.equal(store.getMessage("900000000000000011"), null);
+  // Luồng theo kênh cha.
+  log.onMessageCreate(
+    message("900000000000000012", C.thread, "trong luồng", {
+      parentId: C.general,
+    }),
+  );
+  assert.ok(store.getMessage("900000000000000012"));
+
+  const original = message("900000000000000013", C.general, "xin chào");
+  original.attachments = new Map([["1", { name: "anh.png" }]]);
+  log.onMessageCreate(original);
+  // Sửa: lấy bản cũ từ SQLite dù tin đã rời cache (partial).
+  log.onMessageUpdate(
+    { id: original.id, partial: true },
+    message(original.id, C.general, "xin chào mọi người"),
+  );
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].channelId, C.log);
+  assert.equal(sent[0].embed.fields[0].value, "xin chào");
+  assert.equal(sent[0].embed.fields[1].value, "xin chào mọi người");
+  // Discord gửi update khi tải preview link: nội dung không đổi thì không log.
+  log.onMessageUpdate(
+    { partial: true },
+    message(original.id, C.general, "xin chào mọi người"),
+  );
+  assert.equal(sent.length, 1);
+  // Tin cũ không có trong SQLite: chỉ lưu, không log.
+  log.onMessageUpdate(
+    { partial: true },
+    message("900000000000000014", C.general, "mới"),
+  );
+  assert.equal(sent.length, 1);
+  assert.ok(store.getMessage("900000000000000014"));
+
+  log.onMessageDelete({
+    id: original.id,
+    guildId: GUILD,
+    channelId: C.general,
+    partial: true,
+  });
+  assert.equal(sent.length, 2);
+  assert.match(sent[1].embed.description, /xin chào mọi người/);
+  assert.equal(store.getMessage(original.id), null);
+  // Không rõ nội dung: bỏ qua.
+  log.onMessageDelete({
+    id: "900000000000000099",
+    guildId: GUILD,
+    channelId: C.general,
+    partial: true,
+  });
+  assert.equal(sent.length, 2);
+
+  const bulk = new Map([
+    ["900000000000000012", { id: "900000000000000012", partial: true }],
+    ["900000000000000014", { id: "900000000000000014", partial: true }],
+    ["900000000000000098", { id: "900000000000000098", partial: true }],
+  ]);
+  log.onBulkDelete(bulk, { id: C.general, guildId: GUILD });
+  assert.equal(sent.length, 3);
+  assert.match(sent[2].embed.description, /3 tin nhắn bị xóa hàng loạt/);
+  assert.match(sent[2].file.data, /trong luồng/);
+  assert.match(sent[2].file.data, /mới/);
+  // Kênh nhận log không tự theo dõi chính nó.
+  store.setConfig(
+    GUILD,
+    {
+      ...store.config(GUILD),
+      chat: { enabled: true, channelId: C.log, watch: [C.log] },
+    },
+    MOD,
+  );
+  log.onMessageCreate(message("900000000000000020", C.log, "log"));
+  assert.equal(store.getMessage("900000000000000020"), null);
+}
+
+function testAuditAndVoice() {
+  const { log, sent } = setupLog();
+  const guild = { id: GUILD, roles: { cache: new Map() } };
+  const entry = (action, extra = {}) => ({
+    action,
+    executorId: MOD,
+    executor: user(MOD, "mod"),
+    targetId: USER,
+    target: user(USER, "nam"),
+    reason: "spam",
+    changes: [],
+    createdTimestamp: clock,
+    ...extra,
+  });
+  log.onAuditLogEntry(entry(AuditLogEvent.MemberBanAdd), guild);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].channelId, C.modlog);
+  assert.match(sent[0].embed.description, /bị ban/);
+  assert.match(
+    sent[0].embed.fields.find((f) => f.name === "Lý do").value,
+    /spam/,
+  );
+  // Ban do lệnh của bot: đã ghi qua onModAction nên bỏ bản audit.
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.MemberBanAdd, { executorId: BOT }),
+    guild,
+  );
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.MemberRoleUpdate, { executorId: BOT }),
+    guild,
+  );
+  assert.equal(sent.length, 1);
+  const until = new Date(clock + 3600_000).toISOString();
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.MemberUpdate, {
+      changes: [
+        { key: "communication_disabled_until", old: null, new: until },
+        { key: "nick", old: "a", new: "b" },
+      ],
+    }),
+    guild,
+  );
+  assert.equal(sent.length, 3);
+  assert.match(sent[1].embed.description, /timeout/);
+  assert.match(sent[2].embed.description, /đổi biệt danh/);
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.MemberRoleUpdate, {
+      changes: [
+        { key: "$add", new: [{ id: "400000000000000001", name: "VIP" }] },
+      ],
+    }),
+    guild,
+  );
+  assert.match(sent[3].embed.fields[0].value, /<@&400000000000000001>/);
+  // Kéo đổi vị trí role không có thay đổi đáng kể: không log.
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.RoleUpdate, {
+      targetId: "400000000000000002",
+      changes: [{ key: "position", old: 1, new: 2 }],
+    }),
+    guild,
+  );
+  assert.equal(sent.length, 4);
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.RoleUpdate, {
+      targetId: "400000000000000002",
+      changes: [
+        {
+          key: "permissions",
+          old: "0",
+          new: String(PermissionFlagsBits.BanMembers),
+        },
+      ],
+    }),
+    guild,
+  );
+  assert.match(sent[4].embed.fields[0].value, /＋ BanMembers/);
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.RoleDelete, {
+      targetId: "400000000000000003",
+      changes: [{ key: "name", old: "Cũ", new: undefined }],
+    }),
+    guild,
+  );
+  assert.match(sent[5].embed.description, /Role bị xóa.*Cũ/);
+
+  log.onModAction({
+    guildId: GUILD,
+    action: "mute",
+    targetId: USER,
+    moderatorId: MOD,
+    reason: null,
+    expiresAt: clock + 60_000,
+  });
+  assert.match(sent[6].embed.description, /bị mute/);
+  assert.ok(sent[6].embed.fields.some((f) => f.name === "Thời hạn"));
+
+  const member = { id: USER, displayName: "Nam", user: user(USER, "nam") };
+  const voice = (channelId) => ({ id: USER, guild, channelId, member });
+  log.onVoiceState(voice(null), voice(C.voice));
+  log.onVoiceState(voice(C.voice), voice(C.voice));
+  log.onVoiceState(voice(C.voice), voice(null));
+  assert.equal(sent.length, 9);
+  assert.match(sent[7].embed.description, /vào kênh thoại/);
+  assert.match(sent[8].embed.description, /rời kênh thoại/);
+  // Bot vào kênh thoại: bỏ qua.
+  log.onVoiceState(
+    {
+      ...voice(null),
+      member: { ...member, user: { ...member.user, bot: true } },
+    },
+    {
+      ...voice(C.voice),
+      member: { ...member, user: { ...member.user, bot: true } },
+    },
+  );
+  assert.equal(sent.length, 9);
+}
+
+function testFormat() {
+  const created = Date.UTC(2024, 2, 23);
+  assert.equal(
+    format.accountAge(created, Date.UTC(2026, 11, 17)),
+    "2 năm, 8 tháng, 24 ngày",
+  );
+  assert.equal(format.accountAge(clock, clock), "0 ngày");
+  const joined = format.memberJoined(
+    { user: user(USER, "nam"), createdAt: clock - 86400_000, memberCount: 50 },
+    clock,
+  );
+  assert.match(joined.fields[0].value, /tài khoản mới/);
+  assert.equal(joined.thumbnail.url, `https://cdn.example/${USER}.png`);
+}
+
+async function testAdminBackend() {
+  const channel = (id, name, type, extra = {}) => ({
+    id,
+    name,
+    type,
+    parentId: null,
+    rawPosition: Number(id.slice(-2)),
+    permissionsFor: () => ({ has: () => extra.canSend !== false }),
+  });
+  const channels = new Map(
+    [
+      channel(C.log, "log", ChannelType.GuildText),
+      channel(C.general, "chung", ChannelType.GuildText),
+      channel(C.voice, "thoai", ChannelType.GuildVoice),
+      channel(C.quiet, "kin", ChannelType.GuildText, { canSend: false }),
+    ].map((item) => [item.id, item]),
+  );
+  const guild = {
+    id: GUILD,
+    name: "Test",
+    channels: { cache: channels },
+    members: { me: { id: BOT } },
+    roles: { cache: new Map() },
+  };
+  const backend = createAdminBackend(
+    { guilds: { cache: new Map([[GUILD, guild]]) } },
+    { db },
+  );
+  const view = backend.getLogs(GUILD);
+  assert.equal(view.channels.find((c) => c.id === C.voice).canLog, false);
+  assert.equal(view.channels.find((c) => c.id === C.quiet).canLog, false);
+  assert.throws(
+    () =>
+      backend.setLogs(
+        GUILD,
+        { voice: { enabled: true, channelId: C.voice } },
+        MOD,
+      ),
+    /kênh chữ/,
+  );
+  assert.throws(
+    () =>
+      backend.setLogs(
+        GUILD,
+        { mod: { enabled: true, channelId: C.quiet } },
+        MOD,
+      ),
+    /không gửi được/,
+  );
+  assert.throws(
+    () => backend.setLogs(GUILD, { mod: { enabled: true } }, MOD),
+    /Chọn kênh nhận log/,
+  );
+  assert.throws(
+    () =>
+      backend.setLogs(
+        GUILD,
+        {
+          chat: {
+            enabled: true,
+            channelId: C.log,
+            watch: ["300000000000000077"],
+          },
+        },
+        MOD,
+      ),
+    /không thuộc server/,
+  );
+  const saved = backend.setLogs(
+    GUILD,
+    { chat: { enabled: true, channelId: C.log, watch: [C.general, C.voice] } },
+    MOD,
+  );
+  assert.equal(saved.config.chat.enabled, true);
+  assert.deepEqual(saved.config.chat.watch, [C.general, C.voice].sort());
+}
+
+(async () => {
+  await testDispatcher();
+  testStore();
+  testChatLog();
+  testAuditAndVoice();
+  testFormat();
+  await testAdminBackend();
+  console.log("server log tests passed");
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

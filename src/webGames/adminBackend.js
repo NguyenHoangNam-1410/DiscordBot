@@ -204,7 +204,81 @@ function createAdminBackend(client, { db } = {}) {
       .setMuteRole(guild.id, roleId, userId);
     return getModeration(guild.id, userId);
   }
+  // Nhật ký server: kênh nhận log phải là kênh chữ/thông báo bot gửi được.
+  const LOG_TARGET_KINDS = new Set(["text", "announcement"]);
+  function getLogs(guildId) {
+    const guild = guildOf(guildId);
+    const { serverLogStore, TYPES } = require("../serverLog/store");
+    const { memberEventsEnabled } = require("../moderation");
+    const view = blocks.listGuildChannels(guild, db);
+    const known = new Set(view.channels.map((channel) => channel.id));
+    const config = serverLogStore().config(guild.id);
+    const clean = {};
+    for (const type of TYPES) {
+      const value = config[type];
+      const channelId = known.has(value.channelId) ? value.channelId : null;
+      clean[type] = {
+        enabled: value.enabled && Boolean(channelId),
+        channelId,
+        watch: value.watch.filter((id) => known.has(id)),
+      };
+    }
+    return {
+      categories: view.categories,
+      channels: view.channels.map((channel) => ({
+        id: channel.id,
+        name: channel.name,
+        kind: channel.kind,
+        parentId: channel.parentId,
+        canLog:
+          LOG_TARGET_KINDS.has(channel.kind) &&
+          channel.botCanView !== false &&
+          channel.botCanSend !== false,
+      })),
+      config: clean,
+      memberEvents: memberEventsEnabled(),
+    };
+  }
+  function setLogs(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    const {
+      serverLogStore,
+      normalizeConfig,
+      TYPES,
+    } = require("../serverLog/store");
+    const bad = (message) =>
+      Object.assign(new Error(message), { httpStatus: 400 });
+    const config = normalizeConfig(input, { strict: true });
+    const channels = new Map(
+      blocks
+        .listGuildChannels(guild, db)
+        .channels.map((channel) => [channel.id, channel]),
+    );
+    for (const type of TYPES) {
+      const value = config[type];
+      if (value.channelId) {
+        const channel = channels.get(value.channelId);
+        if (!channel || !LOG_TARGET_KINDS.has(channel.kind))
+          throw bad(
+            "Kênh nhận log phải là kênh chữ của server. Hãy tải lại trang.",
+          );
+        if (channel.botCanView === false || channel.botCanSend === false)
+          throw bad(`Bot không gửi được tin vào #${channel.name}.`);
+      }
+      if (value.watch.some((id) => !channels.has(id)))
+        throw bad(
+          "Có kênh không thuộc server hoặc đã bị xóa. Hãy tải lại trang.",
+        );
+    }
+    for (const type of TYPES)
+      if (input?.[type]?.enabled && !config[type].channelId)
+        throw bad("Chọn kênh nhận log trước khi bật.");
+    serverLogStore().setConfig(guild.id, config, userId);
+    return getLogs(guild.id);
+  }
   return {
+    getLogs,
+    setLogs,
     getModeration,
     setModeration,
     isAdmin,

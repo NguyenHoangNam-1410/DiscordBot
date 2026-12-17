@@ -154,6 +154,8 @@ Nhóm admin (xem phần phân quyền bên dưới) dùng `/admin web` để nh�
 
 Danh sách lưu trong `game_settings` (`blocked_channels`) theo server, áp dụng ngay, không cần khởi động lại. Kiểm tra bằng `node scripts/test-admin-console.js`.
 
+**Nhật ký server.** Chọn kênh nhận cho chat, mod, role, voice và member log; chat log cần chọn kênh theo dõi. Chi tiết ở [server-log.md](server-log.md).
+
 ## Phân quyền lệnh theo role
 
 Tab **Phân quyền lệnh** trên trang quản trị. Logic nằm trong `src/services/permissionService.js`, cấu hình lưu ở `game_settings` (`command_permissions`) theo server.

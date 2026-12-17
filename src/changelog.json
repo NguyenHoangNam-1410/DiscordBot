@@ -1,5 +1,20 @@
 [
   {
+    "id": "6e2e0b68-413f-488f-842b-420a105970a5",
+    "updatedAt": "2026-12-17T09:20:16.085Z",
+    "auditedAt": "2026-12-17T09:20:16.085Z",
+    "title": "Nhật ký server: chat, kiểm duyệt, role, kênh thoại",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Admin bật nhật ký trong /admin web → Nhật ký: chọn kênh nhận riêng cho chat log, mod log, role log, voice log và member log.",
+      "Chat log ghi tin bị sửa, xóa và xóa hàng loạt ở các kênh được theo dõi (gồm cả luồng); nội dung giữ 7 ngày rồi tự xóa.",
+      "Mod log ghi ban, gỡ ban, kick, timeout và các lệnh !ban/!mute của bot kèm người thực hiện và lý do.",
+      "Role log ghi tạo/sửa/xóa role và thêm/gỡ role của thành viên; voice log ghi vào, rời, chuyển kênh thoại.",
+      "Member log hiện ghi đổi biệt danh; vào/rời server sẽ bật khi Discord duyệt Server Members Intent."
+    ]
+  },
+  {
     "id": "4a91f47e-9f03-410a-8075-0230c7ab472e",
     "updatedAt": "2026-12-17T08:47:27.173Z",
     "auditedAt": "2026-12-17T08:47:27.173Z",

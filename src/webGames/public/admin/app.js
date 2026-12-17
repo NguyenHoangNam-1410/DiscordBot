@@ -77,7 +77,9 @@
         ? permChangedCount()
         : tab === "mod"
           ? modChangedCount()
-          : changedCount();
+          : tab === "logs"
+            ? logChangedCount()
+            : changedCount();
     $("savebar").hidden = count === 0;
     $("dirty-text").textContent = `${count} thay đổi chưa lưu`;
     const total = data ? data.channels.length : 0;
@@ -227,7 +229,10 @@
     input.autocomplete = "off";
     input.setAttribute("role", "combobox");
     input.setAttribute("aria-expanded", "false");
-    input.setAttribute("aria-label", `Thêm role cho quyền ${label}`);
+    input.setAttribute(
+      "aria-label",
+      options?.ariaLabel || `Thêm role cho quyền ${label}`,
+    );
     const list = el("ul", "role-options");
     list.setAttribute("role", "listbox");
     list.hidden = true;
@@ -419,6 +424,155 @@
     updateBars();
   }
   const modChanged = () => modDraft !== modSaved;
+
+  const LOG_TYPES = [
+    [
+      "chat",
+      "Chat log",
+      "Tin bị sửa/xóa ở kênh theo dõi; nội dung lưu 7 ngày.",
+    ],
+    [
+      "mod",
+      "Mod log",
+      "Ban, kick, timeout, mute: cả lệnh của bot lẫn thao tác tay.",
+    ],
+    ["role", "Role log", "Tạo/sửa/xóa role, thêm/gỡ role của thành viên."],
+    ["voice", "Voice log", "Vào, rời, chuyển kênh thoại."],
+    ["member", "Member log", "Vào/rời server, đổi biệt danh."],
+  ];
+  let logs = null,
+    logSaved = "",
+    logDraft = null;
+  const logChangedCount = () =>
+    logs && JSON.stringify(logDraft) !== logSaved ? 1 : 0;
+  function channelSelect(type) {
+    const select = el("select", "log-select");
+    select.setAttribute("aria-label", "Kênh nhận log");
+    const none = el("option", "", "— Chọn kênh nhận log —");
+    none.value = "";
+    select.append(none);
+    const sections = [
+      { id: null, name: "Không có danh mục" },
+      ...logs.categories,
+    ];
+    for (const section of sections) {
+      const options = logs.channels.filter(
+        (channel) =>
+          channel.canLog && (channel.parentId || null) === section.id,
+      );
+      if (!options.length) continue;
+      const group = el("optgroup");
+      group.label = section.name;
+      for (const channel of options) {
+        const option = el("option", "", "#" + channel.name);
+        option.value = channel.id;
+        group.append(option);
+      }
+      select.append(group);
+    }
+    select.value = logDraft[type].channelId || "";
+    select.addEventListener("change", () => {
+      // Chọn kênh lần đầu thì bật luôn; bỏ chọn kênh thì tắt.
+      if (!logDraft[type].channelId && select.value)
+        logDraft[type].enabled = true;
+      logDraft[type].channelId = select.value || null;
+      if (!select.value) logDraft[type].enabled = false;
+      renderLogs();
+    });
+    return select;
+  }
+  function watchEditor() {
+    const chat = logDraft.chat;
+    const byId = new Map(
+      logs.channels.map((channel) => [
+        channel.id,
+        { id: channel.id, name: "#" + channel.name, color: null },
+      ]),
+    );
+    const wrap = el("div");
+    const label = el("div", "log-row");
+    label.append(el("span", "", "Kênh theo dõi (gồm cả luồng)"));
+    wrap.append(label);
+    const chips = el("div", "chips");
+    for (const id of chat.watch) {
+      const channel = byId.get(id);
+      if (channel)
+        chips.append(
+          roleChip(channel, "log-watch", true, () => {
+            chat.watch = chat.watch.filter((item) => item !== id);
+            renderLogs();
+          }),
+        );
+    }
+    if (!chat.watch.length)
+      chips.append(el("span", "muted", "Chưa theo dõi kênh nào."));
+    wrap.append(chips);
+    wrap.append(
+      rolePicker("log-watch", "Chat log", {
+        roles: logs.channels
+          .filter((channel) => channel.id !== chat.channelId)
+          .map((channel) => byId.get(channel.id)),
+        taken: (channel) => chat.watch.includes(channel.id),
+        onChoose: (channel) => {
+          chat.watch = [...chat.watch, channel.id].sort();
+          renderLogs();
+        },
+        placeholder: "＋ Tìm kênh để theo dõi…",
+        ariaLabel: "Thêm kênh theo dõi cho chat log",
+        emptyAll: "Đã theo dõi mọi kênh.",
+      }),
+    );
+    return wrap;
+  }
+  function renderLogs() {
+    if (!logs) return;
+    const body = $("log-body");
+    body.replaceChildren();
+    const saved = JSON.parse(logSaved);
+    for (const [type, label, description] of LOG_TYPES) {
+      const value = logDraft[type];
+      const card = el("section", "perm");
+      const head = el("div", "perm-head");
+      head.append(el("div", "perm-title", label));
+      const toggle = el("label", "switch toggle");
+      const input = el("input");
+      input.type = "checkbox";
+      input.checked = value.enabled;
+      input.disabled = !value.channelId;
+      input.setAttribute("aria-label", `Bật ${label}`);
+      input.addEventListener("change", () => {
+        value.enabled = input.checked;
+        renderLogs();
+      });
+      toggle.append(input, el("span"));
+      head.append(toggle);
+      card.append(head);
+      card.append(el("p", "muted", description));
+      const row = el("div", "log-row");
+      row.append(el("span", "", "Gửi vào"), channelSelect(type));
+      card.append(row);
+      if (type === "chat") card.append(watchEditor());
+      if (type === "member" && !logs.memberEvents)
+        card.append(
+          el(
+            "p",
+            "log-note",
+            "Vào/rời server cần Server Members Intent (đang tắt); đổi biệt danh vẫn được ghi.",
+          ),
+        );
+      if (JSON.stringify(value) !== JSON.stringify(saved[type]))
+        card.classList.add("changed");
+      body.append(card);
+    }
+    pickerFocus = null;
+    updateBars();
+  }
+  function loadLogs(view) {
+    logs = view;
+    logSaved = JSON.stringify(view.config);
+    logDraft = JSON.parse(logSaved);
+    renderLogs();
+  }
   function loadMod(view) {
     mod = view;
     modSaved = view.muteRoleId || null;
@@ -437,6 +591,14 @@
     $("panel").hidden = name !== "channels";
     $("perm-panel").hidden = name !== "perms";
     $("mod-panel").hidden = name !== "mod";
+    $("log-panel").hidden = name !== "logs";
+    if (name === "logs" && !logs) {
+      try {
+        loadLogs(await api("/logs"));
+      } catch (error) {
+        status(error.message, "error");
+      }
+    }
     if (name === "mod" && !mod) {
       try {
         loadMod(await api("/moderation"));
@@ -464,6 +626,16 @@
     const button = $("save");
     button.disabled = true;
     try {
+      if (tab === "logs") {
+        loadLogs(
+          await api("/logs", {
+            method: "POST",
+            body: JSON.stringify({ config: logDraft }),
+          }),
+        );
+        status("✅ Đã lưu cấu hình nhật ký. Áp dụng ngay.", "ok");
+        return;
+      }
       if (tab === "mod") {
         loadMod(
           await api("/moderation", {
@@ -525,6 +697,11 @@
       render();
     });
   $("reset").addEventListener("click", () => {
+    if (tab === "logs") {
+      logDraft = JSON.parse(logSaved);
+      renderLogs();
+      return;
+    }
     if (tab === "mod") {
       modDraft = modSaved;
       renderMod();
@@ -549,7 +726,9 @@
     $("panel").hidden = true;
     $("perm-panel").hidden = true;
     $("mod-panel").hidden = true;
+    $("log-panel").hidden = true;
     mod = null;
+    logs = null;
     $("tabs").hidden = true;
     $("savebar").hidden = true;
     $("logout").hidden = true;
@@ -560,7 +739,8 @@
     if (
       (data && changedCount()) ||
       (perms && permChangedCount()) ||
-      modChangedCount()
+      modChangedCount() ||
+      logChangedCount()
     )
       event.preventDefault();
   });

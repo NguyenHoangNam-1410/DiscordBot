@@ -222,6 +222,19 @@ function createModeration({ store, logger = null, now = Date.now }) {
     hardmute: (ctx) => mute(ctx, "hardmute"),
     unmute,
   };
+  const listeners = [];
+  // Báo cho nhật ký server; lỗi của listener không làm hỏng lệnh.
+  function notify(event) {
+    for (const listener of listeners)
+      try {
+        listener(event);
+      } catch (error) {
+        logger?.warn({ err: error.message }, "moderation listener failed");
+      }
+  }
+  function onAction(listener) {
+    listeners.push(listener);
+  }
   async function run(action, ctx) {
     const handler = HANDLERS[action];
     if (!handler) throw new Error(`Unknown moderation action: ${action}`);
@@ -234,6 +247,14 @@ function createModeration({ store, logger = null, now = Date.now }) {
       reason: ctx.reason || null,
       expiresAt: result.expiresAt ?? null,
       now: now(),
+    });
+    notify({
+      guildId: ctx.guild.id,
+      action,
+      targetId: ctx.targetId,
+      moderatorId: ctx.moderator.id,
+      reason: ctx.reason || null,
+      expiresAt: result.expiresAt ?? null,
     });
     return result;
   }
@@ -255,6 +276,13 @@ function createModeration({ store, logger = null, now = Date.now }) {
           moderatorId: client.user?.id || "system",
           reason: "Hết thời gian",
           now: now(),
+        });
+        notify({
+          guildId: guild.id,
+          action: "unmute",
+          targetId: mute.user_id,
+          moderatorId: client.user?.id || "system",
+          reason: "Hết thời gian",
         });
       } catch (error) {
         logger?.warn(
@@ -345,7 +373,15 @@ function createModeration({ store, logger = null, now = Date.now }) {
     return { restored: assignable.length };
   }
 
-  return { run, start, stop, expireDue, onMemberJoin, schedule };
+  return {
+    run,
+    start,
+    stop,
+    expireDue,
+    onMemberJoin,
+    schedule,
+    onAction,
+  };
 }
 
 module.exports = {

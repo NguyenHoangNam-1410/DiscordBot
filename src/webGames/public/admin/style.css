@@ -626,3 +626,50 @@ main {
     flex-wrap: wrap;
   }
 }
+
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.log-row > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.log-select {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+}
+.perm-head .switch {
+  margin-left: auto;
+}
+.log-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--warn-text);
+}
+/* Công tắc bật/tắt thường (tab Nhật ký): tắt = xám bên trái, bật = xanh bên phải. */
+.switch.toggle span {
+  background: var(--line);
+}
+.switch.toggle span::after {
+  left: 3px;
+}
+.switch.toggle input:checked + span {
+  background: var(--ok);
+}
+.switch.toggle input:checked + span::after {
+  left: 23px;
+}
+.switch.toggle input:disabled,
+.switch.toggle input:disabled + span {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

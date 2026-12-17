@@ -1,0 +1,24 @@
+# Nhật ký server
+
+Bật trong `/admin web` → **Nhật ký**. Mỗi loại log có công tắc riêng và kênh nhận riêng; nhiều loại có thể dùng chung một kênh. Kênh nhận log luôn được gửi, kể cả khi nằm trong danh sách kênh chặn bot.
+
+| Loại | Ghi lại | Nguồn | Intent |
+|---|---|---|---|
+| Chat log | Sửa, xóa, xóa hàng loạt tin của người (không phải bot) ở kênh theo dõi và luồng của chúng | Sự kiện tin nhắn + bản sao trong SQLite | Message Content |
+| Mod log | Ban, gỡ ban, kick, timeout; lệnh `!ban`/`!mute`… của bot và tự gỡ mute khi hết giờ | Audit log + lệnh của bot | Guild Moderation |
+| Role log | Tạo/sửa/xóa role (tên, màu, quyền, hiện riêng, cho phép nhắc), thêm/gỡ role của thành viên | Audit log | Guild Moderation |
+| Voice log | Vào, rời, chuyển kênh thoại (bỏ qua bot) | Voice state | Guild Voice States |
+| Member log | Đổi biệt danh; vào/rời server (kèm tuổi tài khoản) | Audit log; vào/rời cần sự kiện thành viên | Vào/rời: **Server Members** |
+
+Vào/rời server chỉ chạy khi `MODERATION_MEMBER_EVENTS=true` (đã bật Server Members Intent trong Developer Portal). Đổi biệt danh và mọi loại khác không cần intent đặc quyền.
+
+## Tiết kiệm RAM và rate limit
+
+- Nội dung tin ở kênh theo dõi lưu vào bảng `server_log_messages` (tối đa 4000 ký tự, 10 tên file), tự xóa sau 7 ngày, không giữ trong RAM. Ảnh/file của tin bị xóa không được tải lại, chỉ ghi tên.
+- Tin gửi trước khi bật theo dõi hoặc đã quá 7 ngày: sửa thì chỉ cập nhật bản lưu, xóa thì bỏ qua (không biết nội dung).
+- Log gom theo kênh nhận, gửi 2,5 giây một lần: tối đa 10 embed và dưới 6000 ký tự mỗi tin, tối đa 3 tin mỗi lần. Hàng chờ quá 100 sự kiện thì bỏ bớt và báo số sự kiện bị bỏ.
+- Xóa hàng loạt gửi một embed tóm tắt kèm file `.txt`.
+- Mod/role/biệt danh lấy từ sự kiện audit log Discord đẩy về, không gọi thêm API. Bot cần quyền **View Audit Log**.
+- Thao tác do chính bot làm (lệnh `!ban`, gắn role mute) không lấy từ audit log để tránh trùng; lệnh của bot được ghi kèm người ra lệnh thật.
+
+Kiểm tra bằng `node scripts/test-server-log.js`.
