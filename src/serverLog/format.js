@@ -484,6 +484,56 @@ function overwriteEvent(
   });
 }
 
+// ---- Automod log ----
+const AUTOMOD_RULES = {
+  words: "🚫 Từ cấm",
+  spam: "📢 Spam nhiều kênh",
+  honeypot: "🪤 Kênh bẫy",
+};
+const AUTOMOD_ACTIONS = {
+  delete: "Xóa tin",
+  warn: "Xóa tin + cảnh cáo",
+  mute: "Xóa tin + mute",
+  kick: "Xóa tin + kick",
+  ban: "Xóa tin + ban",
+};
+function automodEvent(event, at) {
+  const action =
+    (AUTOMOD_ACTIONS[event.action] || event.action) +
+    (event.duration ? ` (${event.duration})` : "");
+  const result = event.result?.ok
+    ? event.result.note
+      ? `✅ ${event.result.note}`
+      : "✅ Thành công"
+    : `❌ ${event.result?.error || "Thất bại"}`;
+  return embed({
+    color: event.result?.ok ? COLOR.update : COLOR.remove,
+    user: event.user,
+    description: `**${AUTOMOD_RULES[event.rule] || event.rule}** · ${mention(event.user)} ở <#${event.channelId}>`,
+    fields: [
+      {
+        name: "Từ khớp",
+        value: event.matched ? `\`${cut(event.matched, 100)}\`` : null,
+        inline: true,
+      },
+      {
+        name: "Số kênh",
+        value: event.channels ? String(event.channels) : null,
+        inline: true,
+      },
+      { name: "Hành động", value: action, inline: true },
+      {
+        name: "Kết quả",
+        value: `${result} · đã xóa ${event.deleted} tin`,
+        inline: true,
+      },
+      { name: "Nội dung", value: quote(event.content, 1000) },
+    ],
+    footer: event.user ? `ID: ${event.user.id}` : undefined,
+    at,
+  });
+}
+
 // ---- Voice log ----
 function voiceEvent({ kind, user, from, to }, at) {
   const [text, color] = {
@@ -583,4 +633,5 @@ module.exports = {
   channelChanges,
   channelEvent,
   overwriteEvent,
+  automodEvent,
 };

@@ -502,6 +502,11 @@ function createServerLog({
     );
   }
 
+  // Automod đã xử lý một tin (từ cấm, spam, kênh bẫy).
+  function onAutomod(event) {
+    emit(event.guildId, "automod", format.automodEvent(event, now()));
+  }
+
   function attach() {
     const safe = (name, fn) =>
       client.on(name, (...args) => {
@@ -553,6 +558,7 @@ function createServerLog({
     onMemberAdd,
     onMemberRemove,
     onModAction,
+    onAutomod,
     dispatcher: out,
   };
 }

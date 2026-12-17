@@ -93,6 +93,7 @@ const intents = [
 ];
 const { moderationRuntime, memberEventsEnabled } = require("./moderation");
 const { createServerLog } = require("./serverLog");
+const { createAutomod } = require("./automod");
 // Intent đặc quyền: chỉ bật khi đã bật Server Members Intent trong Developer Portal, nếu không bot không đăng nhập được.
 if (memberEventsEnabled()) intents.push(GatewayIntentBits.GuildMembers);
 const moderation = moderationRuntime(logger);
@@ -108,6 +109,12 @@ const serverLog = createServerLog({
 });
 serverLog.attach();
 moderation.service.onAction(serverLog.onModAction);
+const automod = createAutomod({
+  client,
+  moderation: moderation.service,
+  report: serverLog.onAutomod,
+  logger,
+});
 installSendGuard(client, { logger });
 client.rest.on(RESTEvents.RateLimited, (limit) => {
   // Never log the request URL: interaction webhook URLs contain private tokens.
@@ -137,6 +144,7 @@ async function shutdown(signal, exitCode = 0) {
   logger.info({ signal }, "game bot shutting down");
   for (const timer of maintenanceTimers) clearInterval(timer);
   moderation.service.stop();
+  automod.stop();
   await serverLog.stop();
   rateLimiter.stop();
   await bankPayments.stop();
@@ -269,6 +277,12 @@ client.once(Events.ClientReady, async () => {
 });
 client.on(Events.MessageCreate, (message) => {
   if (shuttingDown) return;
+  // Automod chạy trước kênh chặn và rate limit để người spam không lọt qua.
+  try {
+    if (automod.inspect(message)) return;
+  } catch (error) {
+    logger.warn({ err: error.message }, "automod inspect failed");
+  }
   // Kênh admin đã chặn: bot không đọc lệnh chữ, không trả lời, không tự đổi link.
   // Nhóm admin bỏ qua danh sách chặn; chủ bot (ADMIN_USER_ID) thuộc nhóm admin ở mọi server.
   const admin = Boolean(message.guildId) && isAdminMessage(message);

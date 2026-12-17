@@ -1,5 +1,20 @@
 [
   {
+    "id": "cc7c18c8-341c-4eda-ba38-66ad0439ecef",
+    "updatedAt": "2026-12-17T10:33:55.613Z",
+    "auditedAt": "2026-12-17T10:33:55.613Z",
+    "title": "Automod: từ cấm, chống spam, kênh bẫy bot",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Admin cấu hình automod trong /admin web → Automod; nhóm admin và role được miễn không bị xử lý.",
+      "Từ cấm: tin chứa từ trong danh sách bị xóa, kèm hành động chọn được: cảnh cáo, mute, kick hoặc ban. Từ không dấu bắt cả chữ có dấu.",
+      "Chống spam: cùng một người gửi cùng nội dung ở nhiều kênh trong thời gian ngắn thì mọi bản bị xóa và bị phạt.",
+      "Kênh bẫy: ai chat vào kênh bẫy bị xử lý ngay (mặc định ban), dùng để chặn bot spam.",
+      "Mỗi lần automod xử lý được ghi vào Automod log mới trong mục Nhật ký."
+    ]
+  },
+  {
     "id": "5ef1edee-f858-44aa-8b5d-afee0b937309",
     "updatedAt": "2026-12-17T10:24:19.359Z",
     "auditedAt": "2026-12-17T10:24:19.359Z",

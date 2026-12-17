@@ -154,6 +154,8 @@ Nhóm admin (xem phần phân quyền bên dưới) dùng `/admin web` để nh�
 
 Danh sách lưu trong `game_settings` (`blocked_channels`) theo server, áp dụng ngay, không cần khởi động lại. Kiểm tra bằng `node scripts/test-admin-console.js`.
 
+**Automod.** Từ cấm, chống spam nhiều kênh và kênh bẫy bot. Chi tiết ở [automod.md](automod.md).
+
 **Nhật ký server.** Chọn kênh nhận cho chat, mod, role, voice và member log; kênh và role bị bỏ qua dùng chung cho mọi loại log. Chi tiết ở [server-log.md](server-log.md).
 
 ## Phân quyền lệnh theo role

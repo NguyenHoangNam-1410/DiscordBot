@@ -79,7 +79,9 @@
           ? modChangedCount()
           : tab === "logs"
             ? logChangedCount()
-            : changedCount();
+            : tab === "automod"
+              ? amChangedCount()
+              : changedCount();
     $("savebar").hidden = count === 0;
     $("dirty-text").textContent = `${count} thay đổi chưa lưu`;
     const total = data ? data.channels.length : 0;
@@ -425,6 +427,272 @@
   }
   const modChanged = () => modDraft !== modSaved;
 
+  // ---- Automod ----
+  const AM_ACTIONS = [
+    ["delete", "Chỉ xóa tin"],
+    ["warn", "Xóa tin + cảnh cáo"],
+    ["mute", "Xóa tin + mute"],
+    ["kick", "Xóa tin + kick"],
+    ["ban", "Xóa tin + ban (xóa tin 7 ngày)"],
+  ];
+  let am = null,
+    amSaved = "",
+    amDraft = null;
+  const amChangedCount = () =>
+    am && JSON.stringify(amDraft) !== amSaved ? 1 : 0;
+  function amCard(title, description, section, toggleable = true) {
+    const card = el("section", "perm");
+    const head = el("div", "perm-head");
+    head.append(el("div", "perm-title", title));
+    if (toggleable) {
+      const toggle = el("label", "switch toggle");
+      const input = el("input");
+      input.type = "checkbox";
+      input.checked = amDraft[section].enabled;
+      input.disabled = section === "honeypot" && !amDraft.honeypot.channelId;
+      input.setAttribute("aria-label", `Bật ${title}`);
+      input.addEventListener("change", () => {
+        amDraft[section].enabled = input.checked;
+        renderAutomod();
+      });
+      toggle.append(input, el("span"));
+      head.append(toggle);
+    }
+    card.append(head);
+    card.append(el("p", "muted", description));
+    const saved = JSON.parse(amSaved);
+    if (JSON.stringify(amDraft[section]) !== JSON.stringify(saved[section]))
+      card.classList.add("changed");
+    return card;
+  }
+  function amAction(section) {
+    const value = amDraft[section];
+    const row = el("div", "log-row");
+    row.append(el("span", "", "Hành động"));
+    const select = el("select", "log-select am-action");
+    select.setAttribute("aria-label", "Hành động");
+    for (const [key, label] of AM_ACTIONS) {
+      const option = el("option", "", label);
+      option.value = key;
+      select.append(option);
+    }
+    select.value = value.action;
+    select.addEventListener("change", () => {
+      value.action = select.value;
+      renderAutomod();
+    });
+    row.append(select);
+    if (value.action === "mute") {
+      row.append(el("span", "", "trong"));
+      const duration = el("input", "am-duration");
+      duration.value = value.duration;
+      duration.placeholder = "1h, 30m, 1d…";
+      duration.setAttribute("aria-label", "Thời gian mute");
+      duration.addEventListener("input", () => {
+        value.duration = duration.value.trim();
+        updateBars();
+      });
+      row.append(duration);
+    }
+    const box = el("div");
+    box.append(row);
+    if (value.action === "mute" && !am.muteRole)
+      box.append(
+        el(
+          "p",
+          "log-note",
+          "Chưa cấu hình role mute (mục Kiểm duyệt): bot sẽ dùng timeout của Discord.",
+        ),
+      );
+    return box;
+  }
+  function amPickList(label, items, list, setList, placeholder, empty) {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const wrap = el("div");
+    const head = el("div", "log-row");
+    head.append(el("span", "", label));
+    wrap.append(head);
+    const chips = el("div", "chips");
+    for (const id of list) {
+      const item = byId.get(id);
+      if (item)
+        chips.append(
+          roleChip(item, label, true, () => {
+            setList(list.filter((other) => other !== id));
+            renderAutomod();
+          }),
+        );
+    }
+    if (!list.length) chips.append(el("span", "muted", empty));
+    wrap.append(chips);
+    wrap.append(
+      rolePicker("am-" + label, label, {
+        roles: items,
+        taken: (item) => list.includes(item.id),
+        onChoose: (item) => {
+          setList([...list, item.id].sort());
+          renderAutomod();
+        },
+        placeholder,
+        ariaLabel: `Thêm vào ${label.toLowerCase()}`,
+        emptyAll: "Đã chọn tất cả.",
+      }),
+    );
+    return wrap;
+  }
+  const amChannels = () =>
+    am.channels
+      .filter((channel) => channel.kind !== "voice" && channel.kind !== "stage")
+      .map((channel) => ({
+        id: channel.id,
+        name: "#" + channel.name,
+        color: null,
+      }));
+  function renderAutomod() {
+    if (!am) return;
+    const body = $("automod-body");
+    body.replaceChildren();
+    if (am.missing.length)
+      body.append(
+        el(
+          "div",
+          "warn",
+          `Bot đang thiếu quyền: ${am.missing.join(", ")}. Một số hành động sẽ thất bại.`,
+        ),
+      );
+
+    const words = amCard(
+      "Từ cấm",
+      "Mỗi dòng một từ. từ* = bắt đầu bằng, *từ = kết thúc bằng, *từ* = chứa. Từ không dấu bắt cả chữ có dấu.",
+      "words",
+    );
+    const area = el("textarea", "am-words");
+    area.value = amDraft.words.list.join("\n");
+    area.placeholder = "vd:\ndit\nđịt mẹ\n*discord.gg*";
+    area.setAttribute("aria-label", "Danh sách từ cấm");
+    area.addEventListener("input", () => {
+      amDraft.words.list = area.value
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      updateBars();
+    });
+    words.append(area, amAction("words"));
+    body.append(words);
+
+    const spam = amCard(
+      "Chống spam",
+      "Cùng một người gửi cùng nội dung ở nhiều kênh trong thời gian ngắn: xóa hết các bản.",
+      "spam",
+    );
+    const rule = el("div", "log-row");
+    const number = (key, min, max, label) => {
+      const input = el("input", "am-number");
+      input.type = "number";
+      input.min = min;
+      input.max = max;
+      input.value = amDraft.spam[key];
+      input.setAttribute("aria-label", label);
+      input.addEventListener("input", () => {
+        amDraft.spam[key] = Number(input.value);
+        updateBars();
+      });
+      return input;
+    };
+    rule.append(
+      el("span", "", "Từ"),
+      number("threshold", 2, 10, "Số kênh"),
+      el("span", "", "kênh trở lên trong"),
+      number("windowSeconds", 5, 600, "Số giây"),
+      el("span", "", "giây"),
+    );
+    spam.append(rule);
+    spam.append(
+      amPickList(
+        "Kênh theo dõi",
+        amChannels(),
+        amDraft.spam.channels,
+        (list) => (amDraft.spam.channels = list),
+        "＋ Tìm kênh…",
+        "Để trống = mọi kênh.",
+      ),
+    );
+    spam.append(amAction("spam"));
+    body.append(spam);
+
+    const trap = amCard(
+      "Kênh bẫy",
+      "Ai (không phải admin) chat vào kênh này sẽ bị xử lý ngay. Ghi rõ trong kênh: không chat ở đây.",
+      "honeypot",
+    );
+    const pick = el("div", "log-row");
+    pick.append(el("span", "", "Kênh"));
+    const select = el("select", "log-select");
+    select.setAttribute("aria-label", "Kênh bẫy");
+    const none = el("option", "", "— Chọn kênh bẫy —");
+    none.value = "";
+    select.append(none);
+    for (const channel of amChannels()) {
+      const option = el("option", "", channel.name);
+      option.value = channel.id;
+      select.append(option);
+    }
+    select.value = amDraft.honeypot.channelId || "";
+    select.addEventListener("change", () => {
+      if (!amDraft.honeypot.channelId && select.value)
+        amDraft.honeypot.enabled = true;
+      amDraft.honeypot.channelId = select.value || null;
+      if (!select.value) amDraft.honeypot.enabled = false;
+      renderAutomod();
+    });
+    pick.append(select);
+    trap.append(pick, amAction("honeypot"));
+    trap.append(
+      el(
+        "p",
+        "log-note",
+        "⚠️ Chỉ chọn kênh trống, không ai dùng. Mọi tin nhắn của người thường ở kênh này đều bị xử lý.",
+      ),
+    );
+    body.append(trap);
+
+    const exempt = el("section", "perm");
+    const head = el("div", "perm-head");
+    head.append(el("div", "perm-title", "Miễn trừ"));
+    exempt.append(head);
+    exempt.append(
+      el(
+        "p",
+        "muted",
+        "Người có role này không bị automod xử lý. Nhóm admin luôn được miễn.",
+      ),
+    );
+    exempt.append(
+      amPickList(
+        "Role được miễn",
+        am.roles,
+        amDraft.exemptRoles,
+        (list) => (amDraft.exemptRoles = list),
+        "＋ Tìm role…",
+        "Chưa có role nào.",
+      ),
+    );
+    if (
+      JSON.stringify(amDraft.exemptRoles) !==
+      JSON.stringify(JSON.parse(amSaved).exemptRoles)
+    )
+      exempt.classList.add("changed");
+    body.append(exempt);
+    pickerFocus = null;
+    updateBars();
+  }
+  function loadAutomod(view) {
+    am = view;
+    amSaved = JSON.stringify(view.config);
+    amDraft = JSON.parse(amSaved);
+    renderAutomod();
+  }
+
   const LOG_TYPES = [
     [
       "chat",
@@ -438,6 +706,11 @@
     ],
     ["role", "Role log", "Tạo/sửa/xóa role, thêm/gỡ role của thành viên."],
     ["voice", "Voice log", "Vào, rời, chuyển kênh thoại."],
+    [
+      "automod",
+      "Automod log",
+      "Từ cấm, spam, kênh bẫy: tin bị xóa và hình phạt.",
+    ],
     ["member", "Member log", "Vào/rời server, đổi biệt danh."],
   ];
   let logs = null,
@@ -654,6 +927,14 @@
     $("perm-panel").hidden = name !== "perms";
     $("mod-panel").hidden = name !== "mod";
     $("log-panel").hidden = name !== "logs";
+    $("automod-panel").hidden = name !== "automod";
+    if (name === "automod" && !am) {
+      try {
+        loadAutomod(await api("/automod"));
+      } catch (error) {
+        status(error.message, "error");
+      }
+    }
     if (name === "logs" && !logs) {
       try {
         loadLogs(await api("/logs"));
@@ -688,6 +969,28 @@
     const button = $("save");
     button.disabled = true;
     try {
+      if (tab === "automod") {
+        const before = JSON.parse(amSaved).honeypot;
+        const trap = amDraft.honeypot;
+        const channel = am.channels.find((item) => item.id === trap.channelId);
+        // Chọn nhầm kênh đông người làm kênh bẫy sẽ phạt cả server: hỏi lại trước khi lưu.
+        if (
+          trap.enabled &&
+          (trap.channelId !== before.channelId || !before.enabled) &&
+          !window.confirm(
+            `Mọi người (trừ admin và role được miễn) chat ở #${channel?.name || "?"} sẽ bị ${trap.action === "ban" ? "ban" : "xử lý"}. Chắc chắn đây là kênh trống?`,
+          )
+        )
+          return;
+        loadAutomod(
+          await api("/automod", {
+            method: "POST",
+            body: JSON.stringify({ config: amDraft }),
+          }),
+        );
+        status("✅ Đã lưu automod. Áp dụng ngay.", "ok");
+        return;
+      }
       if (tab === "logs") {
         loadLogs(
           await api("/logs", {
@@ -759,6 +1062,11 @@
       render();
     });
   $("reset").addEventListener("click", () => {
+    if (tab === "automod") {
+      amDraft = JSON.parse(amSaved);
+      renderAutomod();
+      return;
+    }
     if (tab === "logs") {
       logDraft = JSON.parse(logSaved);
       renderLogs();
@@ -789,8 +1097,10 @@
     $("perm-panel").hidden = true;
     $("mod-panel").hidden = true;
     $("log-panel").hidden = true;
+    $("automod-panel").hidden = true;
     mod = null;
     logs = null;
+    am = null;
     $("tabs").hidden = true;
     $("savebar").hidden = true;
     $("logout").hidden = true;
@@ -802,7 +1112,8 @@
       (data && changedCount()) ||
       (perms && permChangedCount()) ||
       modChangedCount() ||
-      logChangedCount()
+      logChangedCount() ||
+      amChangedCount()
     )
       event.preventDefault();
   });
