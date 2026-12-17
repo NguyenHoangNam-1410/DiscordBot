@@ -5,7 +5,6 @@ const {
   SlashCommandBuilder,
   EmbedBuilder,
   MessageFlags,
-  PermissionFlagsBits,
 } = require("discord.js");
 const {
   startVuaSession,
@@ -25,13 +24,8 @@ const { useItem } = require("../services/itemEffectService");
 const { itemIcon } = require("../utils/rarity");
 
 function isAdmin(interaction) {
-  const ids = String(process.env.ADMIN_USER_ID || "")
-    .split(/[,;\n]/)
-    .map((id) => id.trim())
-    .filter(Boolean);
-  return (
-    ids.includes(interaction.user.id) ||
-    interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
+  return require("../services/permissionService").isAdminInteraction(
+    interaction,
   );
 }
 
@@ -485,7 +479,9 @@ const command = {
 const playerCommand = {
   data: new SlashCommandBuilder()
     .setName("vtv")
-    .addSubcommand(sub => sub.setName("cauhinh").setDescription("Admin: cấu hình Vua tiếng Việt"))
+    .addSubcommand((sub) =>
+      sub.setName("cauhinh").setDescription("Admin: cấu hình Vua tiếng Việt"),
+    )
     .setDescription("Bắt đầu và quản lý Vua tiếng Việt")
     .addSubcommand((option) =>
       option

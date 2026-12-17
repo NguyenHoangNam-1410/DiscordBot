@@ -14,7 +14,6 @@ const hardcore = require("../commands/hardcore");
 const vuatiengviet = require("../commands/vuatiengviet");
 const trochoi = require("../commands/trochoi");
 const use = require("../commands/use");
-const { PermissionFlagsBits } = require("discord.js");
 const {
   REWARD_GAMES,
   setGameReward,
@@ -83,14 +82,7 @@ const BET_LABELS = {
 };
 
 function isAdmin(message) {
-  const ids = String(process.env.ADMIN_USER_ID || "")
-    .split(/[,;\n]/)
-    .map((id) => id.trim())
-    .filter(Boolean);
-  return (
-    ids.includes(message.author.id) ||
-    message.member?.permissions?.has(PermissionFlagsBits.Administrator)
-  );
+  return require("./permissionService").isAdminMessage(message);
 }
 
 function help(prefix, command) {

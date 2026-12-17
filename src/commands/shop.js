@@ -2,7 +2,6 @@ const {
   ActionRowBuilder,
   EmbedBuilder,
   MessageFlags,
-  PermissionFlagsBits,
   SlashCommandBuilder,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
@@ -44,13 +43,8 @@ const SHOP_TABS = Object.freeze([
   })),
 ]);
 function isAdmin(interaction) {
-  const ids = String(process.env.ADMIN_USER_ID || "")
-    .split(/[,;\n]/)
-    .map((id) => id.trim())
-    .filter(Boolean);
-  return (
-    ids.includes(interaction.user.id) ||
-    interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
+  return require("../services/permissionService").isAdminInteraction(
+    interaction,
   );
 }
 function itemOption(option, description = "Mã vật phẩm trong shop") {

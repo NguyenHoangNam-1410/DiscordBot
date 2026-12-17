@@ -22,6 +22,10 @@
   let draft = new Set();
   let filter = "all";
   let expiresAt = 0;
+  let tab = "channels";
+  let perms = null;
+  let permSaved = {};
+  let permDraft = {};
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -57,8 +61,18 @@
     for (const id of saved) if (!draft.has(id)) count++;
     return count;
   }
+  function permChangedCount() {
+    let count = 0;
+    for (const key of Object.keys(permDraft)) {
+      const a = permDraft[key],
+        b = permSaved[key] || new Set();
+      for (const id of a) if (!b.has(id)) count++;
+      for (const id of b) if (!a.has(id)) count++;
+    }
+    return count;
+  }
   function updateBars() {
-    const count = changedCount();
+    const count = tab === "perms" ? permChangedCount() : changedCount();
     $("savebar").hidden = count === 0;
     $("dirty-text").textContent = `${count} thay đổi chưa lưu`;
     const total = data ? data.channels.length : 0;
@@ -158,10 +172,135 @@
     missing.textContent = view.missing?.length
       ? `${view.missing.length} kênh trong danh sách chặn đã bị xóa khỏi server; lần lưu kế tiếp sẽ bỏ chúng khỏi danh sách.`
       : "";
-    $("panel").hidden = false;
+    $("panel").hidden = tab !== "channels";
+    $("tabs").hidden = false;
     $("logout").hidden = false;
     tickSession();
     render();
+  }
+  function roleChip(role, key, editable) {
+    const chip = el("span", "role-chip");
+    const dot = el("span", "dot");
+    if (role.color) dot.style.background = role.color;
+    chip.append(dot, el("span", "", "@" + role.name));
+    if (editable) {
+      const remove = el("button", "remove", "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Bỏ role ${role.name}`);
+      remove.addEventListener("click", () => {
+        permDraft[key].delete(role.id);
+        renderPerms();
+      });
+      chip.append(remove);
+    }
+    return chip;
+  }
+  function renderPerms() {
+    if (!perms) return;
+    const list = $("perm-list");
+    list.replaceChildren();
+    const roles = new Map(perms.roles.map((role) => [role.id, role]));
+    let group = null;
+    for (const permission of perms.catalog) {
+      if (permission.group !== group) {
+        group = permission.group;
+        list.append(el("h3", "perm-group", group));
+      }
+      const key = permission.key;
+      const card = el("section", "perm" + (key === "admin" ? " admin" : ""));
+      const head = el("div", "perm-head");
+      head.append(el("div", "perm-title", permission.label));
+      head.append(el("code", "perm-key", key));
+      card.append(head);
+      card.append(el("p", "muted", permission.description));
+      const chips = el("div", "chips");
+      const selected = [...permDraft[key]]
+        .map((id) => roles.get(id))
+        .filter(Boolean)
+        .sort((a, b) => b.position - a.position);
+      for (const role of selected)
+        chips.append(roleChip(role, key, perms.canEdit));
+      if (!selected.length)
+        chips.append(
+          el(
+            "span",
+            "muted",
+            key === "admin"
+              ? "Chưa cấp role nào — chỉ người có quyền Administrator."
+              : "Chưa cấp role nào — chỉ nhóm admin dùng được.",
+          ),
+        );
+      card.append(chips);
+      if (perms.canEdit) {
+        const picker = el("select", "picker");
+        picker.setAttribute(
+          "aria-label",
+          `Thêm role cho quyền ${permission.label}`,
+        );
+        const first = el("option", "", "＋ Thêm role…");
+        first.value = "";
+        picker.append(first);
+        for (const role of perms.roles)
+          if (!permDraft[key].has(role.id)) {
+            const option = el(
+              "option",
+              "",
+              "@" +
+                role.name +
+                (role.administrator ? " (có Administrator)" : ""),
+            );
+            option.value = role.id;
+            picker.append(option);
+          }
+        picker.addEventListener("change", () => {
+          if (!picker.value) return;
+          permDraft[key].add(picker.value);
+          renderPerms();
+        });
+        card.append(picker);
+      }
+      if (permChanged(key)) card.classList.add("changed");
+      list.append(card);
+    }
+    updateBars();
+  }
+  function permChanged(key) {
+    const a = permDraft[key],
+      b = permSaved[key];
+    return a.size !== b.size || [...a].some((id) => !b.has(id));
+  }
+  function loadPerms(view) {
+    perms = view;
+    permSaved = {};
+    permDraft = {};
+    for (const { key } of view.catalog) {
+      permSaved[key] = new Set(view.grants[key] || []);
+      permDraft[key] = new Set(permSaved[key]);
+    }
+    $("perm-readonly").hidden = view.canEdit;
+    $("perm-missing").hidden = !view.missingRoles;
+    $("perm-missing").textContent = view.missingRoles
+      ? `${view.missingRoles} role đã cấp quyền không còn trong server (đã xóa hoặc thành role của bot); lần lưu kế tiếp sẽ bỏ chúng.`
+      : "";
+    renderPerms();
+  }
+  async function showTab(name) {
+    tab = name;
+    for (const button of document.querySelectorAll("[data-tab]")) {
+      const active = button.dataset.tab === name;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    }
+    $("panel").hidden = name !== "channels";
+    $("perm-panel").hidden = name !== "perms";
+    if (name === "perms" && !perms) {
+      try {
+        loadPerms(await api("/permissions"));
+      } catch (error) {
+        status(error.message, "error");
+      }
+    }
+    updateBars();
   }
   function tickSession() {
     if (!expiresAt) return;
@@ -174,6 +313,19 @@
     const button = $("save");
     button.disabled = true;
     try {
+      if (tab === "perms") {
+        const grants = {};
+        for (const key of Object.keys(permDraft))
+          grants[key] = [...permDraft[key]];
+        loadPerms(
+          await api("/permissions", {
+            method: "POST",
+            body: JSON.stringify({ grants }),
+          }),
+        );
+        status("✅ Đã lưu phân quyền. Áp dụng ngay cho mọi lệnh.", "ok");
+        return;
+      }
       const view = await api("/channels", {
         method: "POST",
         body: JSON.stringify({ blocked: [...draft] }),
@@ -212,21 +364,33 @@
       render();
     });
   $("reset").addEventListener("click", () => {
+    if (tab === "perms") {
+      for (const key of Object.keys(permSaved))
+        permDraft[key] = new Set(permSaved[key]);
+      renderPerms();
+      return;
+    }
     draft = new Set(saved);
     render();
   });
+  for (const button of document.querySelectorAll("[data-tab]"))
+    button.addEventListener("click", () => showTab(button.dataset.tab));
   $("save").addEventListener("click", save);
   $("logout").addEventListener("click", async () => {
     await api("/logout", { method: "POST", body: "{}" }).catch(() => {});
     data = null;
+    perms = null;
     $("panel").hidden = true;
+    $("perm-panel").hidden = true;
+    $("tabs").hidden = true;
     $("savebar").hidden = true;
     $("logout").hidden = true;
     $("session-info").textContent = "Đã đăng xuất";
     status("Đã đăng xuất. Dùng /admin web trong Discord để mở lại.");
   });
   window.addEventListener("beforeunload", (event) => {
-    if (data && changedCount()) event.preventDefault();
+    if ((data && changedCount()) || (perms && permChangedCount()))
+      event.preventDefault();
   });
   setInterval(tickSession, 30_000);
   start();

@@ -4,15 +4,7 @@ const {
   getEconomyStats,
 } = require("./economyService");
 const { formatCoins } = require("../utils/economy");
-const { PermissionFlagsBits } = require("discord.js");
 const { addDiamonds } = require("./playerLevelService");
-
-function adminIds() {
-  return String(process.env.ADMIN_USER_ID || "")
-    .split(/[,;\n]/)
-    .map((id) => id.trim())
-    .filter(Boolean);
-}
 
 function parseAddGold(content, prefix = process.env.COMMAND_PREFIX || "!") {
   const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -77,10 +69,7 @@ async function handlePrefixMessage(message, logger = console) {
     `${prefix.toLowerCase()}economystats`,
   ].includes(lowerContent.trim());
   if (!isAdd && !isRemove && !isAddGem && !isStats) return false;
-  if (
-    !adminIds().includes(message.author.id) &&
-    !message.member?.permissions?.has(PermissionFlagsBits.Administrator)
-  ) {
+  if (!require("./permissionService").isAdminMessage(message)) {
     await message.reply({
       content: "Bạn không có quyền dùng lệnh này.",
       allowedMentions: { repliedUser: false },

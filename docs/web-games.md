@@ -143,12 +143,27 @@ Các hàm `discord.pending()` trả các mã phòng chưa gửi; `acknowledge(ro
 
 ## Trang quản trị server (`/admin web`)
 
-Admin server (quyền Administrator hoặc có trong `ADMIN_USER_ID`) dùng `/admin web` để nhận link một lần, hết hạn sau 5 phút, mở `/admin/` trên cùng địa chỉ web. Phiên quản trị kéo dài 30 phút, cookie `web_admin_session` chỉ gửi tới `/api/admin`. Mỗi request đều kiểm tra lại quyền admin trên Discord.
+Nhóm admin (xem phần phân quyền bên dưới) dùng `/admin web` để nhận link một lần, hết hạn sau 5 phút, mở `/admin/` trên cùng địa chỉ web. Phiên quản trị kéo dài 30 phút, cookie `web_admin_session` chỉ gửi tới `/api/admin`. Mỗi request đều kiểm tra lại quyền admin trên Discord.
 
 **Kênh bot không được chat.** Quyền Administrator của bot bỏ qua mọi permission overwrite theo kênh, nên việc chặn nằm trong code:
 
 - Mọi `POST /channels/:id/messages`, tạo thread và tạo bài forum tới kênh bị chặn bị từ chối với mã `50013`. Thread theo kênh cha. Sửa hoặc xóa tin cũ, typing, trả lời interaction và follow-up không bị chặn.
 - Tin nhắn trong kênh bị chặn bị bỏ qua: lệnh prefix, `!steal`, tự đổi link, câu trả lời game chữ.
-- Slash command của người không phải admin trong kênh bị chặn nhận thông báo ẩn. Admin vẫn dùng được, nhưng tin công khai bot tự gửi vào kênh đó vẫn bị chặn.
+- Slash command của người không thuộc nhóm admin trong kênh bị chặn nhận thông báo ẩn.
+- Người trong nhóm admin bỏ qua danh sách chặn: lệnh chữ, slash command và mọi tin bot gửi khi phục vụ họ (kể cả `message.reply`/`channel.send`) đều đi qua. Việc này dùng `AsyncLocalStorage`, nên tin bot tự gửi theo lịch (không gắn với người dùng) vẫn bị chặn.
 
 Danh sách lưu trong `game_settings` (`blocked_channels`) theo server, áp dụng ngay, không cần khởi động lại. Kiểm tra bằng `node scripts/test-admin-console.js`.
+
+## Phân quyền lệnh theo role
+
+Tab **Phân quyền lệnh** trên trang quản trị. Logic nằm trong `src/services/permissionService.js`, cấu hình lưu ở `game_settings` (`command_permissions`) theo server.
+
+Thứ tự ưu tiên:
+
+1. **Chủ bot** (`ADMIN_USER_ID`) có mọi quyền ở mọi server, kể cả các lệnh chỉ dành cho chủ bot.
+2. **Nhóm admin**: người có quyền Administrator của Discord hoặc có role được cấp quyền `admin`. Có mọi quyền bên dưới, dùng mọi lệnh quản trị của bot (`/quantri`, `/admin`, cấu hình game…) và bỏ qua kênh bot bị chặn.
+3. **Người còn lại** chỉ dùng được lệnh khi có role được cấp đúng quyền (`mod.kick`, `mod.ban`, `mod.softban`, `mod.mute`, `mod.hardmute`). Quyền gốc của Discord như Ban Members không tự cấp quyền lệnh.
+
+Chỉ chủ bot và người có quyền Administrator mới sửa được phân quyền. Role được cấp `admin` chỉ xem được, để không tự nâng quyền cho role khác. Không cấp được quyền cho `@everyone` hoặc role của bot/tích hợp.
+
+**Thêm lệnh mới:** thêm một mục vào `PERMISSIONS`, rồi ở đầu lệnh gọi `if (!(await requirePermission(interaction, "mod.ban"))) return;`. Lệnh kiểm duyệt còn phải tự kiểm tra thứ bậc role: người dùng và bot phải có role cao hơn mục tiêu, không tác động lên chủ server hoặc chính mình. Bảng phân quyền chỉ trả lời câu hỏi "ai được dùng lệnh". Kiểm tra bằng `node scripts/test-permissions.js`.

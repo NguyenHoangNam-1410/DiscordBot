@@ -19,7 +19,7 @@ module.exports = {
       command
         .setName("web")
         .setDescription(
-          "Mở trang quản trị trên web: chọn kênh bot không được chat",
+          "Mở trang quản trị web: kênh chặn bot và phân quyền lệnh theo role",
         ),
     ),
   async execute(interaction) {
@@ -56,6 +56,7 @@ module.exports = {
               "Bấm nút bên dưới để mở trang quản trị. Link chỉ dùng **1 lần** và hết hạn sau **5 phút**; phiên trên web kéo dài 30 phút.",
               "",
               `Đang chặn bot chat ở **${count}** kênh.`,
+              "Tab **Phân quyền lệnh**: chọn role được dùng lệnh quản trị và kiểm duyệt (chỉ chủ bot hoặc người có quyền Administrator được sửa).",
               "Không chia sẻ link này: ai mở được link sẽ cấu hình bằng quyền của bạn.",
             ].join("\n"),
           ),

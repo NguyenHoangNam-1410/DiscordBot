@@ -115,7 +115,11 @@ function installSendGuard(client, { logger = null, db } = {}) {
     const channelId = match?.[1];
     if (channelId) {
       const channel = client.channels.cache.get(channelId);
-      if (isChannelBlocked(channel, db)) {
+      // Đang phục vụ người trong nhóm admin: bỏ qua danh sách kênh chặn.
+      if (
+        !require("./permissionService").bypassesChannelBlock() &&
+        isChannelBlocked(channel, db)
+      ) {
         logger?.info(
           { channelId, guildId: channel.guildId },
           "blocked bot message in admin-blocked channel",

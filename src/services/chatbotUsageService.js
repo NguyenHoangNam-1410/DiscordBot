@@ -8,7 +8,6 @@ const {
   ButtonBuilder,
   ButtonStyle,
   MessageFlags,
-  PermissionFlagsBits,
 } = require("discord.js");
 
 const context = new AsyncLocalStorage();
@@ -450,13 +449,7 @@ function panel(guildId, ownerId, { days = 1, userId = null, page = 0 } = {}) {
   return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
 }
 function isAdmin(interaction) {
-  const ids = String(process.env.ADMIN_USER_ID || "")
-    .split(/[,;\n]/)
-    .map((x) => x.trim());
-  return (
-    ids.includes(interaction.user.id) ||
-    interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
-  );
+  return require("./permissionService").isAdminInteraction(interaction);
 }
 async function handleButton(interaction) {
   const [prefix, owner, days, user, page, action] =
