@@ -429,7 +429,7 @@
     [
       "chat",
       "Chat log",
-      "Tin bị sửa/xóa ở kênh theo dõi; nội dung lưu 7 ngày.",
+      "Tin bị sửa/xóa ở mọi kênh (trừ kênh bị bỏ qua); nội dung lưu 7 ngày.",
     ],
     [
       "mod",
@@ -492,54 +492,95 @@
     });
     return select;
   }
-  function watchEditor() {
-    const chat = logDraft.chat;
-    const byId = new Map(
-      logs.channels.map((channel) => [
-        channel.id,
-        { id: channel.id, name: "#" + channel.name, color: null },
-      ]),
-    );
+  // Kênh/role bị bỏ qua: dùng chung cho mọi loại log, giống Dyno.
+  function ignoreEditor(key, label, items, placeholder) {
+    const byId = new Map(items.map((item) => [item.id, item]));
     const wrap = el("div");
-    const label = el("div", "log-row");
-    label.append(el("span", "", "Kênh theo dõi (gồm cả luồng)"));
-    wrap.append(label);
+    const head = el("div", "log-row");
+    head.append(el("span", "", label));
+    wrap.append(head);
     const chips = el("div", "chips");
-    for (const id of chat.watch) {
-      const channel = byId.get(id);
-      if (channel)
+    for (const id of logDraft[key]) {
+      const item = byId.get(id);
+      if (item)
         chips.append(
-          roleChip(channel, "log-watch", true, () => {
-            chat.watch = chat.watch.filter((item) => item !== id);
+          roleChip(item, key, true, () => {
+            logDraft[key] = logDraft[key].filter((other) => other !== id);
             renderLogs();
           }),
         );
     }
-    if (!chat.watch.length)
-      chips.append(el("span", "muted", "Chưa theo dõi kênh nào."));
+    if (!logDraft[key].length)
+      chips.append(el("span", "muted", "Chưa bỏ qua mục nào."));
     wrap.append(chips);
     wrap.append(
-      rolePicker("log-watch", "Chat log", {
-        roles: logs.channels
-          .filter((channel) => channel.id !== chat.channelId)
-          .map((channel) => byId.get(channel.id)),
-        taken: (channel) => chat.watch.includes(channel.id),
-        onChoose: (channel) => {
-          chat.watch = [...chat.watch, channel.id].sort();
+      rolePicker(key, label, {
+        roles: items,
+        taken: (item) => logDraft[key].includes(item.id),
+        onChoose: (item) => {
+          logDraft[key] = [...logDraft[key], item.id].sort();
           renderLogs();
         },
-        placeholder: "＋ Tìm kênh để theo dõi…",
-        ariaLabel: "Thêm kênh theo dõi cho chat log",
-        emptyAll: "Đã theo dõi mọi kênh.",
+        placeholder,
+        ariaLabel: `Thêm vào ${label.toLowerCase()}`,
+        emptyAll: "Đã bỏ qua tất cả.",
       }),
     );
     return wrap;
+  }
+  function ignoreCard(saved) {
+    const card = el("section", "perm");
+    const head = el("div", "perm-head");
+    head.append(el("div", "perm-title", "Bỏ qua"));
+    card.append(head);
+    card.append(
+      el(
+        "p",
+        "muted",
+        "Áp dụng cho mọi loại log. Bỏ qua danh mục là bỏ qua cả kênh bên trong; kênh gồm cả luồng.",
+      ),
+    );
+    const channels = [
+      ...logs.categories.map((category) => ({
+        id: category.id,
+        name: "📁 " + category.name,
+        color: null,
+      })),
+      ...logs.channels.map((channel) => ({
+        id: channel.id,
+        name: (channel.kind === "voice" ? "🔊 " : "#") + channel.name,
+        color: null,
+      })),
+    ];
+    card.append(
+      ignoreEditor(
+        "ignoredChannels",
+        "Kênh bị bỏ qua",
+        channels,
+        "＋ Tìm kênh hoặc danh mục…",
+      ),
+    );
+    card.append(
+      ignoreEditor(
+        "ignoredRoles",
+        "Role bị bỏ qua",
+        logs.roles,
+        "＋ Tìm role…",
+      ),
+    );
+    if (
+      JSON.stringify([logDraft.ignoredChannels, logDraft.ignoredRoles]) !==
+      JSON.stringify([saved.ignoredChannels, saved.ignoredRoles])
+    )
+      card.classList.add("changed");
+    return card;
   }
   function renderLogs() {
     if (!logs) return;
     const body = $("log-body");
     body.replaceChildren();
     const saved = JSON.parse(logSaved);
+    body.append(ignoreCard(saved));
     for (const [type, label, description] of LOG_TYPES) {
       const value = logDraft[type];
       const card = el("section", "perm");
@@ -573,7 +614,6 @@
             `Bot thiếu quyền ở #${target.name}: ${target.missing.join(", ")}. Log sẽ không gửi được.`,
           ),
         );
-      if (type === "chat") card.append(watchEditor());
       if (type === "member" && !logs.memberEvents)
         card.append(
           el(

@@ -217,16 +217,23 @@ function createAdminBackend(client, { db } = {}) {
     const { memberEventsEnabled } = require("../moderation");
     const view = blocks.listGuildChannels(guild, db);
     const known = new Set(view.channels.map((channel) => channel.id));
+    const knownOrCategory = new Set([
+      ...known,
+      ...view.categories.map((category) => category.id),
+    ]);
+    const roles = assignableRoles(guild);
+    const knownRoles = new Set(roles.map((role) => role.id));
     const config = serverLogStore().config(guild.id);
-    const clean = {};
+    const clean = {
+      ignoredChannels: config.ignoredChannels.filter((id) =>
+        knownOrCategory.has(id),
+      ),
+      ignoredRoles: config.ignoredRoles.filter((id) => knownRoles.has(id)),
+    };
     for (const type of TYPES) {
       const value = config[type];
       const channelId = known.has(value.channelId) ? value.channelId : null;
-      clean[type] = {
-        enabled: value.enabled && Boolean(channelId),
-        channelId,
-        watch: value.watch.filter((id) => known.has(id)),
-      };
+      clean[type] = { enabled: value.enabled && Boolean(channelId), channelId };
     }
     return {
       categories: view.categories,
@@ -243,6 +250,7 @@ function createAdminBackend(client, { db } = {}) {
           canLog: logTarget && !missing.length,
         };
       }),
+      roles,
       config: clean,
       memberEvents: memberEventsEnabled(),
     };
@@ -257,11 +265,23 @@ function createAdminBackend(client, { db } = {}) {
     const bad = (message) =>
       Object.assign(new Error(message), { httpStatus: 400 });
     const config = normalizeConfig(input, { strict: true });
+    const view = blocks.listGuildChannels(guild, db);
     const channels = new Map(
-      blocks
-        .listGuildChannels(guild, db)
-        .channels.map((channel) => [channel.id, channel]),
+      view.channels.map((channel) => [channel.id, channel]),
     );
+    const ignorable = new Set([
+      ...channels.keys(),
+      ...view.categories.map((category) => category.id),
+    ]);
+    if (config.ignoredChannels.some((id) => !ignorable.has(id)))
+      throw bad(
+        "Có kênh không thuộc server hoặc đã bị xóa. Hãy tải lại trang.",
+      );
+    const roleIds = new Set(assignableRoles(guild).map((role) => role.id));
+    if (config.ignoredRoles.some((id) => !roleIds.has(id)))
+      throw bad(
+        "Có role không thuộc server hoặc đã bị xóa. Hãy tải lại trang.",
+      );
     for (const type of TYPES) {
       const value = config[type];
       if (value.channelId) {
@@ -276,10 +296,6 @@ function createAdminBackend(client, { db } = {}) {
             `Bot thiếu quyền ở #${channel.name}: ${missing.join(", ")}. Cấp cho role của bot rồi lưu lại.`,
           );
       }
-      if (value.watch.some((id) => !channels.has(id)))
-        throw bad(
-          "Có kênh không thuộc server hoặc đã bị xóa. Hãy tải lại trang.",
-        );
     }
     for (const type of TYPES)
       if (input?.[type]?.enabled && !config[type].channelId)
