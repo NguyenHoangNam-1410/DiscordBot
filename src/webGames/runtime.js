@@ -3,6 +3,8 @@
 const { createWebServer } = require("./http");
 const { readConfig } = require("./config");
 const { roomReference } = require("./roomLinks");
+const { createAdminConsole } = require("./adminConsole");
+const { createAdminBackend } = require("./adminBackend");
 
 function createRuntime({ games, legacyGame = null, webhooks = [] }) {
   const registry = new Map(games.map((game) => [game.id, game]));
@@ -120,6 +122,11 @@ function createRuntime({ games, legacyGame = null, webhooks = [] }) {
         config,
         logger,
         webhooks,
+        admin: createAdminConsole({
+          config,
+          logger,
+          backend: createAdminBackend(client),
+        }),
       });
       try {
         await new Promise((resolve, reject) => {
@@ -204,6 +211,16 @@ function createRuntime({ games, legacyGame = null, webhooks = [] }) {
       );
     return web.issueTicket(gameId, roomId, userId);
   }
+  function issueAdminTicket(guildId, userId) {
+    if (!web?.issueAdminTicket)
+      throw Object.assign(
+        new Error(
+          "Web chưa được bật. Chủ bot cần cấu hình WEB_ENABLED và WEB_PUBLIC_URL rồi khởi động lại bot.",
+        ),
+        { code: "WEB_DISABLED" },
+      );
+    return web.issueAdminTicket(guildId, userId);
+  }
   function roomUrl(gameId, id) {
     const module = game(gameId);
     return web
@@ -223,6 +240,7 @@ function createRuntime({ games, legacyGame = null, webhooks = [] }) {
     start,
     stop,
     issueTicket,
+    issueAdminTicket,
     roomUrl,
     confirmPairing,
     isAvailable: (gameId) => Boolean(web) && registry.has(gameId),

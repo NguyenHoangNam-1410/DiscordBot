@@ -20,6 +20,7 @@ function createWebServer({
   logger,
   now = Date.now,
   webhooks = [],
+  admin = null,
 }) {
   const webhookRoutes = new Map(
     webhooks.map((hook) => [hook.path, hook.handle]),
@@ -181,7 +182,7 @@ function createWebServer({
     });
     res.end(JSON.stringify(data));
   }
-  async function body(req) {
+  async function body(req, maxBody = MAX_BODY) {
     if (req.headers["content-type"]?.split(";")[0] !== "application/json")
       throw Object.assign(new Error("Yêu cầu JSON không hợp lệ."), {
         httpStatus: 415,
@@ -190,7 +191,7 @@ function createWebServer({
       length = 0;
     for await (const chunk of req) {
       length += chunk.length;
-      if (length > MAX_BODY)
+      if (length > maxBody)
         throw Object.assign(new Error("Yêu cầu quá lớn."), { httpStatus: 413 });
       text += chunk.toString("utf8");
     }
@@ -342,12 +343,24 @@ function createWebServer({
       res.writeHead(200, { "Content-Type": asset.type });
       return res.end(asset.data);
     }
+    if (
+      admin &&
+      /^\/admin(?:\/|\/app\.js|\/style\.css)?$/.test(url.pathname) &&
+      (await admin.handle(req, res, url, { json, body, allowed, cookieValue }))
+    )
+      return;
     if (!url.pathname.startsWith("/api/"))
       return json(res, 404, { error: "Không tìm thấy trang." });
     if (req.method === "POST" && req.headers.origin !== config.origin)
       return json(res, 403, { error: "Nguồn truy cập không hợp lệ." });
     if (req.headers["sec-fetch-site"] === "cross-site")
       return json(res, 403, { error: "Nguồn truy cập không hợp lệ." });
+    if (
+      admin &&
+      url.pathname.startsWith("/api/admin/") &&
+      (await admin.handle(req, res, url, { json, body, allowed, cookieValue }))
+    )
+      return;
     const scoped = /^\/api\/games\/([a-z][a-z0-9-]{0,31})(\/.*)$/.exec(
       url.pathname,
     );
@@ -613,6 +626,7 @@ function createWebServer({
     prune(pairings);
     prune(sessions);
     prune(limits);
+    admin?.prune();
   }, 60_000);
   cleanup.unref();
   server.once("close", () => clearInterval(cleanup));
@@ -628,6 +642,7 @@ function createWebServer({
   return {
     server,
     issueTicket,
+    issueAdminTicket: admin ? admin.issueTicket : null,
     confirmPairing,
     roomUrl: (gameId, id) => {
       const room = findRoom(getGame(gameId), id);

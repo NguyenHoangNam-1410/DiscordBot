@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Quản trị server</title>
+    <link rel="stylesheet" href="/admin/style.css" />
+    <script src="/admin/app.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">🛠️</span>
+        <div>
+          <h1 id="guild-name">Quản trị server</h1>
+          <p class="muted" id="session-info">Đang kết nối…</p>
+        </div>
+      </div>
+      <button type="button" class="ghost" id="logout" hidden>Đăng xuất</button>
+    </header>
+
+    <main>
+      <section class="notice" id="status" role="status" aria-live="polite">
+        Đang kiểm tra quyền admin…
+      </section>
+
+      <section id="panel" hidden>
+        <div class="intro">
+          <h2>Kênh bot không được chat</h2>
+          <p class="muted">
+            Bot có quyền Administrator nên quyền theo kênh của Discord không
+            chặn được bot. Kênh bị chặn ở đây sẽ được chặn trong code: bot không
+            gửi tin, không trả lời lệnh chữ, không tự đổi link và từ chối slash
+            command của người không phải admin. Luồng (thread) và bài forum theo
+            kênh cha.
+          </p>
+        </div>
+
+        <div class="toolbar">
+          <input
+            type="search"
+            id="search"
+            placeholder="Tìm kênh…"
+            aria-label="Tìm kênh"
+            autocomplete="off"
+          />
+          <div class="filters" role="group" aria-label="Lọc kênh">
+            <button type="button" class="chip active" data-filter="all">
+              Tất cả
+            </button>
+            <button type="button" class="chip" data-filter="blocked">
+              Đang chặn
+            </button>
+            <button type="button" class="chip" data-filter="allowed">
+              Bot được chat
+            </button>
+          </div>
+          <p class="counts" id="counts"></p>
+        </div>
+
+        <div id="missing" class="warn" hidden></div>
+        <div id="groups"></div>
+      </section>
+    </main>
+
+    <div class="savebar" id="savebar" hidden>
+      <span id="dirty-text"></span>
+      <div class="actions">
+        <button type="button" class="ghost" id="reset">Hoàn tác</button>
+        <button type="button" class="primary" id="save">Lưu thay đổi</button>
+      </div>
+    </div>
+  </body>
+</html>

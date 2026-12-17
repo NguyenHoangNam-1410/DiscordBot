@@ -42,6 +42,11 @@ const { startDatabaseBackups } = require("./services/databaseBackupService");
 const { createRateLimiter } = require("./services/rateLimitService");
 const { routeComponentInteraction } = require("./componentRouter");
 const { loadApplicationEmojis } = require("./utils/appEmoji");
+const {
+  installSendGuard,
+  isChannelBlocked,
+} = require("./services/channelBlockService");
+const { isAdminInteraction } = require("./utils/adminCheck");
 
 if (!process.env.DISCORD_TOKEN)
   throw new Error("Missing DISCORD_TOKEN in .env");
@@ -79,6 +84,7 @@ const intents = [
   GatewayIntentBits.MessageContent,
 ];
 const client = new Client({ intents });
+installSendGuard(client, { logger });
 client.rest.on(RESTEvents.RateLimited, (limit) => {
   // Never log the request URL: interaction webhook URLs contain private tokens.
   logger.warn(
@@ -236,6 +242,8 @@ client.once(Events.ClientReady, async () => {
 });
 client.on(Events.MessageCreate, (message) => {
   if (shuttingDown) return;
+  // Kênh admin đã chặn: bot không đọc lệnh chữ, không trả lời, không tự đổi link.
+  if (isChannelBlocked(message.channel)) return;
   const rate = rateLimiter.consume(
     `message:${message.guildId}:${message.author.id}`,
     8,
@@ -292,6 +300,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
         flags: MessageFlags.Ephemeral,
       });
     }
+    if (
+      interaction.isChatInputCommand() &&
+      !isAdminInteraction(interaction) &&
+      isChannelBlocked(
+        interaction.channel || {
+          id: interaction.channelId,
+          guildId: interaction.guildId,
+        },
+      )
+    )
+      return interaction.reply({
+        content: "Admin đã tắt bot ở kênh này. Hãy dùng lệnh ở kênh khác.",
+        flags: MessageFlags.Ephemeral,
+      });
     if (await routeComponentInteraction(interaction, logger)) return;
     if (!interaction.isChatInputCommand()) return;
     const command = client.commands.get(interaction.commandName);
