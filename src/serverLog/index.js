@@ -49,16 +49,47 @@ function createServerLog({
     if (!channelId) return false;
     return out.enqueue(channelId, file ? { embed, file } : { embed });
   }
+  // Kênh bị bỏ qua tính cả luồng bên trong và kênh nằm trong danh mục bị bỏ qua.
+  function channelIgnored(guildId, channel) {
+    if (!guildId || !channel) return false;
+    const ignored = store.config(guildId).ignoredChannels;
+    if (!ignored.length) return false;
+    const parentId =
+      channel.parentId ??
+      client.channels?.cache?.get(String(channel.id))?.parentId ??
+      null;
+    const grandId = parentId
+      ? (client.channels?.cache?.get(String(parentId))?.parentId ?? null)
+      : null;
+    return [channel.id, parentId, grandId].some(
+      (id) => id && ignored.includes(String(id)),
+    );
+  }
+  // Người có role bị bỏ qua: không log sự kiện về họ (tin nhắn, kênh thoại, bị xử lý…).
+  function userIgnored(guildId, userId, member = null) {
+    const ignored = store.config(guildId).ignoredRoles;
+    if (!ignored.length || !userId) return false;
+    const known =
+      member?.roles ||
+      member?._roles ||
+      client.guilds?.cache
+        ?.get(String(guildId))
+        ?.members?.cache?.get(String(userId))?.roles;
+    if (!known) return false;
+    const ids = known.cache
+      ? [...known.cache.keys()]
+      : Array.isArray(known)
+        ? known
+        : [];
+    return ids.some((id) => ignored.includes(String(id)));
+  }
+  // Chat log: mọi kênh, trừ kênh nhận chat log và kênh bị bỏ qua.
   function watched(guildId, channel) {
     if (!guildId || !channel) return false;
     const chat = store.config(guildId).chat;
     if (!chat.enabled || !chat.channelId) return false;
-    const id = channel.id;
-    if (id === chat.channelId) return false;
-    return (
-      chat.watch.includes(id) ||
-      Boolean(channel.parentId && chat.watch.includes(channel.parentId))
-    );
+    if (channel.id === chat.channelId) return false;
+    return !channelIgnored(guildId, channel);
   }
   const userOf = (id, fallback = null) =>
     fallback?.id
@@ -90,11 +121,13 @@ function createServerLog({
   function onMessageCreate(message) {
     if (!message.guildId || message.author?.bot) return;
     if (!watched(message.guildId, channelOf(message))) return;
+    if (userIgnored(message.guildId, message.author.id, message.member)) return;
     store.saveMessage(rowOf(message));
   }
   function onMessageUpdate(before, after) {
     if (!after.guildId || after.author?.bot) return;
     if (!watched(after.guildId, channelOf(after))) return;
+    if (userIgnored(after.guildId, after.author?.id, after.member)) return;
     const row = store.getMessage(after.id);
     const previous = row
       ? row.content
@@ -127,6 +160,7 @@ function createServerLog({
         : null);
     // Không biết nội dung (tin cũ hoặc tin bot): bỏ qua.
     if (!data) return;
+    if (userIgnored(message.guildId, data.authorId, message.member)) return;
     emit(message.guildId, "chat", format.messageDeleted(data, now()));
   }
   function onBulkDelete(messages, channel) {
@@ -144,6 +178,9 @@ function createServerLog({
       )
         rows.push(rowOf(message));
     store.removeMessages(ids);
+    // Tin của người có role bị bỏ qua không vào file (vẫn tính trong tổng số).
+    for (let i = rows.length - 1; i >= 0; i--)
+      if (userIgnored(guildId, rows[i].authorId)) rows.splice(i, 1);
     const at = now();
     const send = (executor) => {
       const { embed, file } = format.bulkDeleted(
@@ -193,7 +230,9 @@ function createServerLog({
     const at = entry.createdTimestamp || now();
     const changes = entry.changes || [];
     const change = (key) => changes.find((item) => item.key === key);
+    const targetSkipped = userIgnored(guild.id, entry.targetId);
     const mod = (action, extra = {}) =>
+      !targetSkipped &&
       emit(
         guild.id,
         "mod",
@@ -226,7 +265,7 @@ function createServerLog({
           mod(until ? "timeout" : "untimeout", { expiresAt: until });
         }
         const nick = change("nick");
-        if (nick)
+        if (nick && !targetSkipped)
           emit(
             guild.id,
             "member",
@@ -243,7 +282,7 @@ function createServerLog({
         return;
       }
       case AuditLogEvent.MemberRoleUpdate: {
-        if (byBot) return;
+        if (byBot || targetSkipped) return;
         const added = change("$add")?.new || [];
         const removed = change("$remove")?.new || [];
         if (!added.length && !removed.length) return;
@@ -299,6 +338,7 @@ function createServerLog({
       case AuditLogEvent.ChannelCreate:
       case AuditLogEvent.ChannelUpdate:
       case AuditLogEvent.ChannelDelete: {
+        if (channelIgnored(guild.id, { id: String(entry.targetId) })) return;
         const kind =
           entry.action === AuditLogEvent.ChannelCreate
             ? "create"
@@ -326,6 +366,7 @@ function createServerLog({
       case AuditLogEvent.ChannelOverwriteCreate:
       case AuditLogEvent.ChannelOverwriteUpdate:
       case AuditLogEvent.ChannelOverwriteDelete: {
+        if (channelIgnored(guild.id, { id: String(entry.targetId) })) return;
         const kind =
           entry.action === AuditLogEvent.ChannelOverwriteCreate
             ? "create"
@@ -386,6 +427,10 @@ function createServerLog({
           avatar: member.user.displayAvatarURL?.({ size: 128 }),
         }
       : { id: after.id || before.id };
+    if (userIgnored(guildId, member?.id || after.id, member)) return;
+    // Bỏ qua khi mọi kênh thoại liên quan đều bị bỏ qua.
+    const related = [before.channelId, after.channelId].filter(Boolean);
+    if (related.every((id) => channelIgnored(guildId, { id }))) return;
     const kind = !before.channelId
       ? "join"
       : !after.channelId
@@ -417,6 +462,7 @@ function createServerLog({
     );
   }
   function onMemberRemove(member) {
+    if (userIgnored(member.guild.id, member.id, member)) return;
     const roles = member.roles?.cache
       ? [...member.roles.cache.keys()].filter((id) => id !== member.guild.id)
       : [];
@@ -439,6 +485,7 @@ function createServerLog({
     reason,
     expiresAt,
   }) {
+    if (userIgnored(guildId, targetId)) return;
     emit(
       guildId,
       "mod",

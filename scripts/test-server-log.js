@@ -21,7 +21,11 @@ const GUILD = "100000000000000001";
 const BOT = "200000000000000097";
 const USER = "200000000000000001";
 const MOD = "200000000000000002";
+const STAFF = "200000000000000003";
+const IGNORED_ROLE = "400000000000000009";
 const C = {
+  category: "300000000000000010",
+  inCategory: "300000000000000011",
   log: "300000000000000001",
   general: "300000000000000002",
   quiet: "300000000000000003",
@@ -138,12 +142,19 @@ function testStore() {
     GUILD,
     {
       mod: { enabled: true },
-      chat: { enabled: true, channelId: C.log, watch: [C.general, C.general] },
+      chat: { enabled: true, channelId: C.log },
+      ignoredChannels: [C.quiet, C.quiet],
+      ignoredRoles: ["400000000000000009"],
     },
     MOD,
   );
   assert.equal(saved.mod.enabled, false);
-  assert.deepEqual(saved.chat.watch, [C.general]);
+  assert.deepEqual(saved.ignoredChannels, [C.quiet]);
+  assert.deepEqual(saved.ignoredRoles, ["400000000000000009"]);
+  assert.throws(
+    () => store.setConfig(GUILD, { ignoredRoles: ["x"] }, MOD),
+    /Mã role không hợp lệ/,
+  );
   store.saveMessage({
     id: "900000000000000001",
     guildId: GUILD,
@@ -163,11 +174,13 @@ function setupLog() {
   store.setConfig(
     GUILD,
     {
-      chat: { enabled: true, channelId: C.log, watch: [C.general] },
+      chat: { enabled: true, channelId: C.log },
       mod: { enabled: true, channelId: C.modlog },
       role: { enabled: true, channelId: C.modlog },
       voice: { enabled: true, channelId: C.log },
       member: { enabled: true, channelId: C.log },
+      ignoredChannels: [C.quiet],
+      ignoredRoles: [IGNORED_ROLE],
     },
     MOD,
   );
@@ -176,7 +189,23 @@ function setupLog() {
     [USER, user(USER, "nam")],
     [MOD, user(MOD, "mod")],
   ]);
-  const client = { user: { id: BOT }, users: { cache: users } };
+  // Người có role bị bỏ qua (biết qua cache thành viên).
+  const members = new Map([
+    [STAFF, { id: STAFF, roles: { cache: new Map([[IGNORED_ROLE, {}]]) } }],
+  ]);
+  const client = {
+    user: { id: BOT },
+    users: { cache: users },
+    guilds: {
+      cache: new Map([[GUILD, { id: GUILD, members: { cache: members } }]]),
+    },
+    channels: {
+      cache: new Map([
+        [C.inCategory, { id: C.inCategory, parentId: C.category }],
+        [C.category, { id: C.category, parentId: null }],
+      ]),
+    },
+  };
   const timers = [];
   const log = createServerLog({
     client,
@@ -274,17 +303,93 @@ function testChatLog() {
   assert.equal(sent[2].embed.fields[0].value, "Không rõ");
   assert.match(sent[2].file.data, /trong luồng/);
   assert.match(sent[2].file.data, /mới/);
-  // Kênh nhận log không tự theo dõi chính nó.
-  store.setConfig(
-    GUILD,
-    {
-      ...store.config(GUILD),
-      chat: { enabled: true, channelId: C.log, watch: [C.log] },
-    },
-    MOD,
-  );
+  // Kênh nhận chat log không tự ghi chính nó.
   log.onMessageCreate(message("900000000000000020", C.log, "log"));
   assert.equal(store.getMessage("900000000000000020"), null);
+}
+
+function testIgnore() {
+  const { log, store, sent } = setupLog();
+  // Mọi kênh đều được ghi, trừ kênh bị bỏ qua (cả luồng bên trong).
+  log.onMessageCreate(message("900000000000000060", C.voice, "ở kênh bất kỳ"));
+  assert.ok(store.getMessage("900000000000000060"));
+  log.onMessageCreate(
+    message("900000000000000061", C.thread, "luồng của kênh bị bỏ qua", {
+      parentId: C.quiet,
+    }),
+  );
+  assert.equal(store.getMessage("900000000000000061"), null);
+  // Danh mục bị bỏ qua: kênh bên trong và luồng của kênh đó cũng bị bỏ qua.
+  store.setConfig(
+    GUILD,
+    { ...store.config(GUILD), ignoredChannels: [C.category] },
+    MOD,
+  );
+  log.onMessageCreate(message("900000000000000062", C.inCategory, "a"));
+  log.onMessageCreate(
+    message("900000000000000063", C.thread, "b", { parentId: C.inCategory }),
+  );
+  assert.equal(store.getMessage("900000000000000062"), null);
+  assert.equal(store.getMessage("900000000000000063"), null);
+  // Role bị bỏ qua: không lưu tin, không log mod/voice/role của người đó.
+  const staffMessage = message("900000000000000064", C.general, "staff", {
+    author: { ...user(STAFF, "staff"), bot: false },
+    member: {
+      displayName: "Staff",
+      roles: { cache: new Map([[IGNORED_ROLE, {}]]) },
+    },
+  });
+  log.onMessageCreate(staffMessage);
+  assert.equal(store.getMessage("900000000000000064"), null);
+  const guild = { id: GUILD, roles: { cache: new Map() } };
+  log.onAuditLogEntry(
+    {
+      action: AuditLogEvent.MemberBanAdd,
+      executorId: MOD,
+      targetId: STAFF,
+      changes: [],
+    },
+    guild,
+  );
+  log.onModAction({
+    guildId: GUILD,
+    action: "mute",
+    targetId: STAFF,
+    moderatorId: MOD,
+  });
+  const voice = (channelId) => ({
+    id: STAFF,
+    guild,
+    channelId,
+    member: {
+      id: STAFF,
+      user: user(STAFF, "staff"),
+      roles: { cache: new Map([[IGNORED_ROLE, {}]]) },
+    },
+  });
+  log.onVoiceState(voice(null), voice(C.voice));
+  assert.equal(sent.length, 0);
+  // Người thường vào kênh thoại bị bỏ qua: không log.
+  store.setConfig(
+    GUILD,
+    { ...store.config(GUILD), ignoredChannels: [C.voice] },
+    MOD,
+  );
+  const member = { id: USER, user: user(USER, "nam") };
+  log.onVoiceState(
+    { id: USER, guild, channelId: null, member },
+    { id: USER, guild, channelId: C.voice, member },
+  );
+  log.onAuditLogEntry(
+    {
+      action: AuditLogEvent.ChannelUpdate,
+      executorId: MOD,
+      targetId: C.voice,
+      changes: [{ key: "name", old: "a", new: "b" }],
+    },
+    guild,
+  );
+  assert.equal(sent.length, 0);
 }
 
 function testAuditAndVoice() {
@@ -571,7 +676,15 @@ async function testAdminBackend() {
     name: "Test",
     channels: { cache: channels },
     members: { me: { id: BOT } },
-    roles: { cache: new Map() },
+    roles: {
+      cache: new Map([
+        [GUILD, { id: GUILD, name: "@everyone", position: 0, color: 0 }],
+        [
+          IGNORED_ROLE,
+          { id: IGNORED_ROLE, name: "Staff", position: 2, color: 0xff0000 },
+        ],
+      ]),
+    },
   };
   const backend = createAdminBackend(
     { guilds: { cache: new Map([[GUILD, guild]]) } },
@@ -620,23 +733,30 @@ async function testAdminBackend() {
       backend.setLogs(
         GUILD,
         {
-          chat: {
-            enabled: true,
-            channelId: C.log,
-            watch: ["300000000000000077"],
-          },
+          chat: { enabled: true, channelId: C.log },
+          ignoredChannels: ["300000000000000077"],
         },
         MOD,
       ),
     /không thuộc server/,
   );
+  assert.throws(
+    () => backend.setLogs(GUILD, { ignoredRoles: ["400000000000000077"] }, MOD),
+    /role không thuộc server/,
+  );
   const saved = backend.setLogs(
     GUILD,
-    { chat: { enabled: true, channelId: C.log, watch: [C.general, C.voice] } },
+    {
+      chat: { enabled: true, channelId: C.log },
+      ignoredChannels: [C.general, C.voice],
+      ignoredRoles: [IGNORED_ROLE],
+    },
     MOD,
   );
   assert.equal(saved.config.chat.enabled, true);
-  assert.deepEqual(saved.config.chat.watch, [C.general, C.voice].sort());
+  assert.deepEqual(saved.config.ignoredChannels, [C.general, C.voice].sort());
+  assert.deepEqual(saved.config.ignoredRoles, [IGNORED_ROLE]);
+  assert.equal(saved.roles[0].name, "Staff");
 }
 
 (async () => {
@@ -644,6 +764,7 @@ async function testAdminBackend() {
   testStore();
   testChatLog();
   testAuditAndVoice();
+  testIgnore();
   testChannelAndBulk();
   testFormat();
   await testAdminBackend();

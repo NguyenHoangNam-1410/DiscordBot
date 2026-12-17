@@ -1,22 +1,22 @@
 "use strict";
 
-// Cấu hình nhật ký server (lưu trong game_settings) và bản sao tin nhắn của kênh được theo dõi.
+// Cấu hình nhật ký server (lưu trong game_settings) và bản sao tin nhắn để log sửa/xóa.
 // Nội dung tin nằm trên đĩa (SQLite) thay vì cache RAM của discord.js, tự xóa sau RETENTION_MS.
 const SETTING_KEY = "server_log";
 const SNOWFLAKE = /^\d{17,20}$/;
 const TYPES = ["chat", "mod", "role", "voice", "member"];
-const MAX_WATCH = 200;
+const MAX_IGNORED = 200;
 const MAX_CONTENT = 4000;
 const RETENTION_MS = 7 * 24 * 60 * 60_000;
 
 function emptyConfig() {
-  const config = {};
-  for (const type of TYPES)
-    config[type] = { enabled: false, channelId: null, watch: [] };
+  const config = { ignoredChannels: [], ignoredRoles: [] };
+  for (const type of TYPES) config[type] = { enabled: false, channelId: null };
   return config;
 }
 
 // Chuẩn hóa dữ liệu bất kỳ thành cấu hình hợp lệ; strict=true thì báo lỗi thay vì bỏ qua.
+// Kênh/role bị bỏ qua áp dụng cho mọi loại log (giống Dyno).
 function normalizeConfig(input, { strict = false } = {}) {
   const fail = (message) => {
     throw Object.assign(new Error(message), { httpStatus: 400 });
@@ -34,20 +34,25 @@ function normalizeConfig(input, { strict = false } = {}) {
       if (strict) fail("Mã kênh không hợp lệ.");
       continue;
     }
-    let watch = Array.isArray(value.watch) ? value.watch.map(String) : [];
-    if (watch.length > MAX_WATCH) {
-      if (strict) fail(`Chỉ theo dõi tối đa ${MAX_WATCH} kênh.`);
-      watch = watch.slice(0, MAX_WATCH);
-    }
-    if (watch.some((id) => !SNOWFLAKE.test(id))) {
-      if (strict) fail("Mã kênh không hợp lệ.");
-      watch = watch.filter((id) => SNOWFLAKE.test(id));
-    }
     config[type] = {
       enabled: Boolean(value.enabled) && Boolean(channelId),
       channelId,
-      watch: type === "chat" ? [...new Set(watch)].sort() : [],
     };
+  }
+  for (const [key, label] of [
+    ["ignoredChannels", "kênh"],
+    ["ignoredRoles", "role"],
+  ]) {
+    let ids = Array.isArray(input[key]) ? input[key].map(String) : [];
+    if (ids.length > MAX_IGNORED) {
+      if (strict) fail(`Chỉ bỏ qua tối đa ${MAX_IGNORED} ${label}.`);
+      ids = ids.slice(0, MAX_IGNORED);
+    }
+    if (ids.some((id) => !SNOWFLAKE.test(id))) {
+      if (strict) fail(`Mã ${label} không hợp lệ.`);
+      ids = ids.filter((id) => SNOWFLAKE.test(id));
+    }
+    config[key] = [...new Set(ids)].sort();
   }
   return config;
 }

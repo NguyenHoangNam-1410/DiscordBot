@@ -1,5 +1,18 @@
 [
   {
+    "id": "5ef1edee-f858-44aa-8b5d-afee0b937309",
+    "updatedAt": "2026-12-17T10:24:19.359Z",
+    "auditedAt": "2026-12-17T10:24:19.359Z",
+    "title": "Nhật ký server: kênh và role bị bỏ qua",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Chat log giờ ghi mọi kênh thay vì chỉ kênh được chọn; thay bằng danh sách kênh bị bỏ qua giống Dyno (bỏ qua danh mục là bỏ qua cả kênh bên trong, gồm cả luồng).",
+      "Thêm role bị bỏ qua: người có role này không bị ghi vào bất kỳ loại log nào.",
+      "Danh sách bỏ qua áp dụng chung cho chat, mod, role, voice và member log."
+    ]
+  },
+  {
     "id": "33d3b76e-aa92-451a-82f1-bdbc33356238",
     "updatedAt": "2026-12-17T10:13:33.003Z",
     "auditedAt": "2026-12-17T10:13:33.003Z",
