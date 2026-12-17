@@ -211,7 +211,7 @@ function testChatLog() {
   assert.equal(sent.length, 1);
   assert.equal(sent[0].channelId, C.log);
   assert.equal(sent[0].embed.fields[0].value, "xin chào");
-  assert.equal(sent[0].embed.fields[1].value, "xin chào mọi người");
+  assert.equal(sent[0].embed.fields[1].value, "xin chào __mọi người__");
   // Discord gửi update khi tải preview link: nội dung không đổi thì không log.
   log.onMessageUpdate(
     { partial: true },
@@ -387,6 +387,33 @@ function testAuditAndVoice() {
 }
 
 function testFormat() {
+  // Gạch chân phần đổi giống Dyno, theo cụm ký tự (dấu tiếng Việt không bị tách).
+  assert.deepEqual(format.diffMarkup("Test", "Tết"), {
+    before: "T__es__t",
+    after: "T__ế__t",
+  });
+  assert.deepEqual(format.diffMarkup("hello world", "hello there world"), {
+    before: "hello world",
+    after: "hello __there__ world",
+  });
+  // Markdown của người dùng được escape để không phá dấu gạch chân.
+  assert.equal(
+    format.diffMarkup("a_b *x*", "a_b *y*").after,
+    "a\\_b \\*__y__\\*",
+  );
+  // Tin dài: chỉ so phần ở giữa; quá 1024 ký tự thì hiện bản thường đã cắt.
+  const long = "lorem ipsum ".repeat(300);
+  const edited = format.messageEdited(
+    {
+      row: { id: "1", authorId: USER, channelId: C.general },
+      before: long,
+      after: long.replace("ipsum", "IPSUM"),
+      url: "https://discord.com",
+    },
+    clock,
+  );
+  assert.ok(!edited.fields[1].value.includes("__"));
+  assert.ok(edited.fields[1].value.length <= 1024);
   const created = Date.UTC(2024, 2, 23);
   assert.equal(
     format.accountAge(created, Date.UTC(2026, 11, 17)),
