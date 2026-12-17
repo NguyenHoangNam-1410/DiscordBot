@@ -46,7 +46,11 @@ const {
   installSendGuard,
   isChannelBlocked,
 } = require("./services/channelBlockService");
-const { isAdminInteraction } = require("./utils/adminCheck");
+const {
+  isAdminInteraction,
+  isAdminMessage,
+  runAsAdmin,
+} = require("./services/permissionService");
 
 if (!process.env.DISCORD_TOKEN)
   throw new Error("Missing DISCORD_TOKEN in .env");
@@ -243,14 +247,17 @@ client.once(Events.ClientReady, async () => {
 client.on(Events.MessageCreate, (message) => {
   if (shuttingDown) return;
   // Kênh admin đã chặn: bot không đọc lệnh chữ, không trả lời, không tự đổi link.
-  if (isChannelBlocked(message.channel)) return;
+  // Nhóm admin bỏ qua danh sách chặn; chủ bot (ADMIN_USER_ID) thuộc nhóm admin ở mọi server.
+  const admin = Boolean(message.guildId) && isAdminMessage(message);
+  if (!admin && isChannelBlocked(message.channel)) return;
   const rate = rateLimiter.consume(
     `message:${message.guildId}:${message.author.id}`,
     8,
     5_000,
   );
   if (!rate.allowed) return;
-  const task = (async () => {
+  const run = admin ? runAsAdmin : (fn) => fn();
+  const task = run(async () => {
     if (messageCommandsEnabled) {
       if (await handlePrefixMessage(message, logger)) return;
       if (await handleStickerMessage(message, logger)) return;
@@ -258,7 +265,7 @@ client.on(Events.MessageCreate, (message) => {
       if (await handleEmbedMessage(message)) return;
     }
     await handleGameMessage(message, logger);
-  })().catch((error) => {
+  }).catch((error) => {
     logger.error({ err: error }, "message command failed");
     monitoring.recordRuntimeError(error, { source: "message" });
   });
@@ -268,8 +275,15 @@ client.on(Events.MessageCreate, (message) => {
     () => activeMessageTasks.delete(task),
   );
 });
-client.on(Events.InteractionCreate, async (interaction) => {
+client.on(Events.InteractionCreate, (interaction) => {
   if (shuttingDown) return;
+  const admin = Boolean(interaction.guildId) && isAdminInteraction(interaction);
+  // Mọi việc bot làm cho người trong nhóm admin được bỏ qua danh sách kênh chặn.
+  return admin
+    ? runAsAdmin(() => handleInteraction(interaction, true))
+    : handleInteraction(interaction, false);
+});
+async function handleInteraction(interaction, admin) {
   activeInteractions++;
   try {
     if (interaction.isAutocomplete()) {
@@ -302,7 +316,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     if (
       interaction.isChatInputCommand() &&
-      !isAdminInteraction(interaction) &&
+      !admin &&
       isChannelBlocked(
         interaction.channel || {
           id: interaction.channelId,
@@ -336,7 +350,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   } finally {
     activeInteractions--;
   }
-});
+}
 client.login(process.env.DISCORD_TOKEN).catch((error) => {
   logger.fatal({ err: error }, "discord login failed");
   process.exitCode = 1;

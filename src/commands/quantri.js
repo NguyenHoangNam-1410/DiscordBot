@@ -5,7 +5,6 @@ const {
   ButtonStyle,
   EmbedBuilder,
   MessageFlags,
-  PermissionFlagsBits,
 } = require("discord.js");
 const {
   remapOptions,
@@ -106,13 +105,8 @@ const CLEAR_SCOPE_LABELS = Object.fromEntries(
 );
 
 function isAdmin(interaction) {
-  const ids = String(process.env.ADMIN_USER_ID || "")
-    .split(/[,;\n]/)
-    .map((id) => id.trim())
-    .filter(Boolean);
-  return (
-    ids.includes(interaction.user.id) ||
-    interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
+  return require("../services/permissionService").isAdminInteraction(
+    interaction,
   );
 }
 

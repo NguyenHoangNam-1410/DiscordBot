@@ -1,5 +1,18 @@
 [
   {
+    "id": "4f303cb9-ced2-4ffa-9cdd-fdb6399e9064",
+    "updatedAt": "2026-12-17T07:09:22.520Z",
+    "auditedAt": "2026-12-17T07:09:22.520Z",
+    "title": "Phân quyền lệnh theo role",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang /admin web có thêm tab Phân quyền lệnh: chọn role được dùng lệnh quản trị bot và từng lệnh kiểm duyệt (Kick, Ban/Unban, Softban, Mute/Unmute, Hardmute) để chuẩn bị cho các lệnh sắp ra mắt.",
+      "Role được cấp Nhóm admin bot dùng được mọi lệnh quản trị như người có quyền Administrator và được bot phục vụ cả ở kênh đang chặn bot.",
+      "Chủ bot luôn có toàn quyền; chỉ chủ bot hoặc người có quyền Administrator mới được sửa phân quyền."
+    ]
+  },
+  {
     "id": "d7fb89bf-490b-4ad4-8fb5-a3daee2ba71d",
     "updatedAt": "2026-12-17T06:37:35.702Z",
     "auditedAt": "2026-12-17T06:37:35.702Z",

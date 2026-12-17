@@ -223,7 +223,7 @@ const PAGES = Object.freeze({
   quantri: {
     title: "⚙️ TRỢ GIÚP · QUẢN TRỊ",
     description:
-      "Các mục dưới `/quantri` chỉ dành cho người có quyền quản trị phù hợp.",
+      "Các mục dưới `/quantri` dành cho nhóm admin: người có quyền Administrator hoặc role được cấp quyền admin trong `/admin web`.",
     fields: [
       [
         "🎮 Kênh và phần thưởng",
@@ -240,7 +240,7 @@ const PAGES = Object.freeze({
       ["🎰 Gacha", "`themgacha` · `batgacha` · `xemgacha`"],
       [
         "🌐 Trang quản trị web",
-        "`/admin web` — mở link 1 lần (5 phút) để chọn kênh bot không được chat. Áp dụng ngay, cần bật web của bot.",
+        "`/admin web` — mở link 1 lần (5 phút): chọn kênh bot không được chat và phân quyền lệnh theo role. Áp dụng ngay, cần bật web của bot.",
       ],
       [
         "🎁 Drop sau ván",

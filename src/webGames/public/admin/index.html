@@ -25,6 +25,27 @@
         Đang kiểm tra quyền admin…
       </section>
 
+      <nav class="tabs" id="tabs" role="tablist" hidden>
+        <button
+          type="button"
+          class="tab active"
+          data-tab="channels"
+          role="tab"
+          aria-selected="true"
+        >
+          Kênh chặn bot
+        </button>
+        <button
+          type="button"
+          class="tab"
+          data-tab="perms"
+          role="tab"
+          aria-selected="false"
+        >
+          Phân quyền lệnh
+        </button>
+      </nav>
+
       <section id="panel" hidden>
         <div class="intro">
           <h2>Kênh bot không được chat</h2>
@@ -61,6 +82,25 @@
 
         <div id="missing" class="warn" hidden></div>
         <div id="groups"></div>
+      </section>
+      <section id="perm-panel" hidden>
+        <div class="intro">
+          <h2>Phân quyền lệnh theo role</h2>
+          <p class="muted">
+            Chọn role được dùng từng nhóm lệnh. Thứ tự ưu tiên: chủ bot
+            (ADMIN_USER_ID) có mọi quyền ở mọi server → nhóm admin (người có
+            quyền Administrator hoặc role được cấp “Nhóm admin bot”) có mọi
+            quyền và bỏ qua kênh bot bị chặn → người còn lại chỉ dùng được lệnh
+            khi có role được cấp đúng quyền.
+          </p>
+        </div>
+        <div id="perm-readonly" class="warn" hidden>
+          Bạn đang xem ở chế độ chỉ đọc. Chỉ chủ bot hoặc người có quyền
+          Administrator của Discord mới được sửa phân quyền, để role admin không
+          tự nâng quyền cho role khác.
+        </div>
+        <div id="perm-missing" class="warn" hidden></div>
+        <div id="perm-list"></div>
       </section>
     </main>
 

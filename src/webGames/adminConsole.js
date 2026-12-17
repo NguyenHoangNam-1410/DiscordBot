@@ -167,6 +167,23 @@ function createAdminConsole({
       });
       return true;
     }
+    if (route === "/permissions" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      if (req.method === "POST") {
+        const { grants } = await body(req, MAX_BODY);
+        await backend.setPermissions(current.guildId, grants, current.userId);
+        logger?.info(
+          { guildId: current.guildId, userId: current.userId },
+          "admin updated command permissions",
+        );
+      }
+      json(
+        res,
+        200,
+        await backend.listPermissions(current.guildId, current.userId),
+      );
+      return true;
+    }
     json(res, 404, { error: "Không tìm thấy chức năng." });
     return true;
   }
