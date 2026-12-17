@@ -47,9 +47,9 @@ const {
   isChannelBlocked,
 } = require("./services/channelBlockService");
 const {
-  isAdminInteraction,
   isAdminMessage,
   runAsAdmin,
+  runUnblocked,
 } = require("./services/permissionService");
 
 if (!process.env.DISCORD_TOKEN)
@@ -297,13 +297,10 @@ if (memberEventsEnabled())
   });
 client.on(Events.InteractionCreate, (interaction) => {
   if (shuttingDown) return;
-  const admin = Boolean(interaction.guildId) && isAdminInteraction(interaction);
-  // Mọi việc bot làm cho người trong nhóm admin được bỏ qua danh sách kênh chặn.
-  return admin
-    ? runAsAdmin(() => handleInteraction(interaction, true))
-    : handleInteraction(interaction, false);
+  // Kênh chặn chỉ áp dụng cho chat thường: slash command và nút bấm vẫn chạy như cũ.
+  return runUnblocked(() => handleInteraction(interaction));
 });
-async function handleInteraction(interaction, admin) {
+async function handleInteraction(interaction) {
   activeInteractions++;
   try {
     if (interaction.isAutocomplete()) {
@@ -334,20 +331,6 @@ async function handleInteraction(interaction, admin) {
         flags: MessageFlags.Ephemeral,
       });
     }
-    if (
-      interaction.isChatInputCommand() &&
-      !admin &&
-      isChannelBlocked(
-        interaction.channel || {
-          id: interaction.channelId,
-          guildId: interaction.guildId,
-        },
-      )
-    )
-      return interaction.reply({
-        content: "Admin đã tắt bot ở kênh này. Hãy dùng lệnh ở kênh khác.",
-        flags: MessageFlags.Ephemeral,
-      });
     if (await routeComponentInteraction(interaction, logger)) return;
     if (!interaction.isChatInputCommand()) return;
     const command = client.commands.get(interaction.commandName);

@@ -1,5 +1,16 @@
 [
   {
+    "id": "4a91f47e-9f03-410a-8075-0230c7ab472e",
+    "updatedAt": "2026-12-17T08:47:27.173Z",
+    "auditedAt": "2026-12-17T08:47:27.173Z",
+    "title": "Kênh chặn bot vẫn dùng được slash command",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Kênh bị admin chặn giờ chỉ tắt chat thường của bot (lệnh chữ, tự trả lời); slash command và nút bấm vẫn hoạt động như cũ cho mọi người."
+    ]
+  },
+  {
     "id": "0216391c-6ed5-4b14-89c7-e2614bc683d6",
     "updatedAt": "2026-12-17T08:30:06.525Z",
     "auditedAt": "2026-12-17T08:30:06.525Z",

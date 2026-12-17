@@ -149,8 +149,8 @@ Nhóm admin (xem phần phân quyền bên dưới) dùng `/admin web` để nh�
 
 - Mọi `POST /channels/:id/messages`, tạo thread và tạo bài forum tới kênh bị chặn bị từ chối với mã `50013`. Thread theo kênh cha. Sửa hoặc xóa tin cũ, typing, trả lời interaction và follow-up không bị chặn.
 - Tin nhắn trong kênh bị chặn bị bỏ qua: lệnh prefix, `!steal`, tự đổi link, câu trả lời game chữ.
-- Slash command của người không thuộc nhóm admin trong kênh bị chặn nhận thông báo ẩn.
-- Người trong nhóm admin bỏ qua danh sách chặn: lệnh chữ, slash command và mọi tin bot gửi khi phục vụ họ (kể cả `message.reply`/`channel.send`) đều đi qua. Việc này dùng `AsyncLocalStorage`, nên tin bot tự gửi theo lịch (không gắn với người dùng) vẫn bị chặn.
+- Chỉ chặn chat thường: slash command, nút bấm và mọi tin bot gửi khi xử lý chúng (kể cả game tiếp diễn sau đó) vẫn hoạt động như cũ ở kênh bị chặn.
+- Người trong nhóm admin bỏ qua danh sách chặn: lệnh chữ và mọi tin bot gửi khi phục vụ họ (kể cả `message.reply`/`channel.send`) đều đi qua. Việc này dùng `AsyncLocalStorage`, nên tin bot tự gửi theo lịch (không gắn với người dùng) vẫn bị chặn.
 
 Danh sách lưu trong `game_settings` (`blocked_channels`) theo server, áp dụng ngay, không cần khởi động lại. Kiểm tra bằng `node scripts/test-admin-console.js`.
 

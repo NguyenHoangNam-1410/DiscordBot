@@ -199,10 +199,11 @@ const isAdminInteraction = (interaction) =>
   isAdminGroup(fromInteraction(interaction));
 const isAdminMessage = (message) => isAdminGroup(fromMessage(message));
 
-// Việc bot làm khi phục vụ người trong nhóm admin được bỏ qua danh sách kênh chặn.
-function runAsAdmin(fn) {
+// Việc bot làm trong ngữ cảnh này (phục vụ nhóm admin hoặc slash command) bỏ qua danh sách kênh chặn.
+function runUnblocked(fn) {
   return context.run({ bypassChannelBlock: true }, fn);
 }
+const runAsAdmin = runUnblocked;
 function bypassesChannelBlock() {
   return Boolean(context.getStore()?.bypassChannelBlock);
 }
@@ -245,6 +246,7 @@ module.exports = {
   isAdminInteraction,
   isAdminMessage,
   runAsAdmin,
+  runUnblocked,
   bypassesChannelBlock,
   requirePermission,
   clearCache,
