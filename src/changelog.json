@@ -1,5 +1,16 @@
 [
   {
+    "id": "348d8751-a87b-426b-8ea8-34041a215c52",
+    "updatedAt": "2026-12-17T07:23:43.051Z",
+    "auditedAt": "2026-12-17T07:23:43.051Z",
+    "title": "Gọn chú thích trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Rút gọn chú thích trên trang /admin web còn một dòng ngắn cho mỗi mục: kênh chặn bot, phân quyền và mô tả từng quyền."
+    ]
+  },
+  {
     "id": "d7b8fe00-4b60-4690-81cc-badae6ecea18",
     "updatedAt": "2026-12-17T07:22:29.695Z",
     "auditedAt": "2026-12-17T07:22:29.695Z",

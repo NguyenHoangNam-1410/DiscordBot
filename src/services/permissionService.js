@@ -18,39 +18,37 @@ const PERMISSIONS = Object.freeze([
     key: "admin",
     group: "Quản trị",
     label: "Nhóm admin bot",
-    description:
-      "Dùng mọi lệnh quản trị của bot (/quantri, /admin, cấu hình game), mở trang quản trị web, bỏ qua kênh bot bị chặn và có mọi quyền kiểm duyệt bên dưới.",
+    description: "Mọi lệnh quản trị và kiểm duyệt, bỏ qua kênh chặn.",
   },
   {
     key: "mod.kick",
     group: "Kiểm duyệt",
     label: "Kick",
-    description: "Đuổi thành viên khỏi server (có thể vào lại bằng link mời).",
+    description: "Đuổi thành viên khỏi server.",
   },
   {
     key: "mod.ban",
     group: "Kiểm duyệt",
     label: "Ban / Unban",
-    description: "Cấm thành viên vào server và gỡ cấm.",
+    description: "Cấm và gỡ cấm thành viên.",
   },
   {
     key: "mod.softban",
     group: "Kiểm duyệt",
     label: "Softban",
-    description: "Ban rồi gỡ ngay để xóa tin nhắn gần đây của thành viên.",
+    description: "Ban rồi gỡ ngay để xóa tin nhắn.",
   },
   {
     key: "mod.mute",
     group: "Kiểm duyệt",
     label: "Mute / Unmute",
-    description: "Khóa chat tạm thời bằng timeout của Discord và gỡ khóa.",
+    description: "Khóa chat tạm thời (timeout).",
   },
   {
     key: "mod.hardmute",
     group: "Kiểm duyệt",
     label: "Hardmute",
-    description:
-      "Gỡ các role của thành viên và gắn role bị phạt cho tới khi được gỡ.",
+    description: "Gỡ role và gắn role phạt.",
   },
 ]);
 const KEYS = new Set(PERMISSIONS.map((permission) => permission.key));
