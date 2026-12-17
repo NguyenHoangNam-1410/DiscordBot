@@ -356,26 +356,119 @@ main {
   opacity: 0.6;
   cursor: wait;
 }
-.tabs {
+.layout {
+  max-width: 1140px;
+  margin: 0 auto;
+}
+.sidenav {
   display: flex;
   gap: 4px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--line);
   overflow-x: auto;
+  padding: 8px 16px 0;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
 }
-.tab {
-  border: 0;
-  background: none;
-  padding: 10px 14px;
-  cursor: pointer;
+.nav-label {
+  display: none;
+  margin: 14px 12px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--muted);
-  border-bottom: 2px solid transparent;
-  white-space: nowrap;
-  font-weight: 600;
 }
-.tab.active {
-  color: var(--text);
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 76px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nav-icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.nav-item.active {
+  color: var(--accent);
   border-bottom-color: var(--accent);
+}
+.nav-item.soon {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nav-item.soon::after {
+  content: "Sắp có";
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+@media (min-width: 900px) {
+  .layout {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+  }
+  .sidenav {
+    position: sticky;
+    top: 72px;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px 24px;
+    border-bottom: 0;
+    overflow: visible;
+  }
+  .nav-label {
+    display: block;
+  }
+  .nav-item {
+    flex-direction: row;
+    gap: 12px;
+    min-width: 0;
+    padding: 9px 12px;
+    border-bottom: 0;
+    border-radius: 8px;
+    font-size: 14px;
+    text-align: left;
+  }
+  .nav-item > span {
+    flex: 1;
+  }
+  .nav-item:not(.soon):hover {
+    background: var(--panel-2);
+    color: var(--text);
+  }
+  .nav-item.active,
+  .nav-item.active:hover {
+    background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+    color: var(--accent);
+  }
+  .sidenav + main {
+    margin: 0;
+  }
+  /* Chưa đăng nhập: thanh điều hướng ẩn, nội dung dùng toàn bộ chiều ngang. */
+  .sidenav[hidden] + main {
+    grid-column: 1 / -1;
+    margin: 0 auto;
+  }
 }
 .perm-group {
   font-size: 12px;
