@@ -1,5 +1,18 @@
 [
   {
+    "id": "d7fb89bf-490b-4ad4-8fb5-a3daee2ba71d",
+    "updatedAt": "2026-12-17T06:37:35.702Z",
+    "auditedAt": "2026-12-17T06:37:35.702Z",
+    "title": "Trang quản trị web: chặn bot chat theo kênh",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Lệnh mới /admin web (chỉ admin server): mở trang quản trị trên web bằng link dùng 1 lần, hết hạn sau 5 phút.",
+      "Trang liệt kê các kênh của server theo danh mục; bật công tắc để chặn bot chat ở kênh đó, áp dụng ngay khi lưu.",
+      "Ở kênh bị chặn, bot không gửi tin, không trả lời lệnh chữ hay tự đổi link; slash command của người không phải admin bị từ chối kèm thông báo chỉ người dùng thấy. Luồng và bài forum theo kênh cha."
+    ]
+  },
+  {
     "id": "564ee8f9-95df-4886-aec5-5c7ef0987d61",
     "updatedAt": "2026-11-26T07:43:28.548Z",
     "auditedAt": "2026-11-26T07:43:28.548Z",

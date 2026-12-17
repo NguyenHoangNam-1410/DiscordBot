@@ -140,3 +140,15 @@ Các hàm `discord.pending()` trả các mã phòng chưa gửi; `acknowledge(ro
 ## Santorini
 
 `/santorini choi` mở bàn 5×5, hai người, luật cơ bản không Thần lực. Đặt hai thợ, rồi đi và xây bằng cùng một thợ; đi từ tầng 2 lên tầng 3 thắng ngay. Dùng chung phòng, Tailscale, mã kết nối, SSE, khán giả, âm thanh và UI mobile. Không yêu cầu catalog kênh Discord cũ. Xem [santorini-web.md](santorini-web.md) cho cấu hình, nguồn luật và kiểm thử.
+
+## Trang quản trị server (`/admin web`)
+
+Admin server (quyền Administrator hoặc có trong `ADMIN_USER_ID`) dùng `/admin web` để nhận link một lần, hết hạn sau 5 phút, mở `/admin/` trên cùng địa chỉ web. Phiên quản trị kéo dài 30 phút, cookie `web_admin_session` chỉ gửi tới `/api/admin`. Mỗi request đều kiểm tra lại quyền admin trên Discord.
+
+**Kênh bot không được chat.** Quyền Administrator của bot bỏ qua mọi permission overwrite theo kênh, nên việc chặn nằm trong code:
+
+- Mọi `POST /channels/:id/messages`, tạo thread và tạo bài forum tới kênh bị chặn bị từ chối với mã `50013`. Thread theo kênh cha. Sửa hoặc xóa tin cũ, typing, trả lời interaction và follow-up không bị chặn.
+- Tin nhắn trong kênh bị chặn bị bỏ qua: lệnh prefix, `!steal`, tự đổi link, câu trả lời game chữ.
+- Slash command của người không phải admin trong kênh bị chặn nhận thông báo ẩn. Admin vẫn dùng được, nhưng tin công khai bot tự gửi vào kênh đó vẫn bị chặn.
+
+Danh sách lưu trong `game_settings` (`blocked_channels`) theo server, áp dụng ngay, không cần khởi động lại. Kiểm tra bằng `node scripts/test-admin-console.js`.

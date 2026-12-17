@@ -239,6 +239,10 @@ const PAGES = Object.freeze({
       ],
       ["🎰 Gacha", "`themgacha` · `batgacha` · `xemgacha`"],
       [
+        "🌐 Trang quản trị web",
+        "`/admin web` — mở link 1 lần (5 phút) để chọn kênh bot không được chat. Áp dụng ngay, cần bật web của bot.",
+      ],
+      [
         "🎁 Drop sau ván",
         "`xemcauhinh` — chỉnh tỷ lệ và khoảng min–max của xu, kim cương, lượt quay bằng menu.",
       ],
