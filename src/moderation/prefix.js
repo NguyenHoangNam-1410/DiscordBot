@@ -79,36 +79,23 @@ function parseCommand(content, prefix = process.env.COMMAND_PREFIX || "!") {
   return { name, targetId, duration, reason: reason || null };
 }
 
-const stamp = (ms) =>
-  `<t:${Math.floor(ms / 1000)}:f> (<t:${Math.floor(ms / 1000)}:R>)`;
-
+// Một dòng: "<user> đã bị mute trong 1 phút (còn …). Lý do: …"
 function successText(name, parsed, result) {
-  const who = `<@${parsed.targetId}> (\`${parsed.targetId}\`)`;
-  const reason = parsed.reason ? `\nLý do: ${parsed.reason}` : "";
+  const who = `<@${parsed.targetId}>`;
+  const reason = parsed.reason ? ` Lý do: ${parsed.reason}` : "";
   switch (name) {
     case "ban":
-      return `🔨 Đã ban ${who}, xóa tin nhắn 7 ngày gần nhất. Role được giữ để trả lại nếu người này được unban và vào lại.${reason}`;
     case "hardban":
-      return `🔨 Đã hardban ${who}, xóa tin nhắn 7 ngày gần nhất và bỏ toàn bộ role.${reason}`;
     case "softban":
-      return `🔨 Đã softban ${who}, giữ nguyên tin nhắn và role.${reason}`;
-    case "unban":
-      return `✅ Đã gỡ ban ${who}.${reason}`;
     case "kick":
-      return `👢 Đã kick ${who}. Người này có thể vào lại bằng link mời; role được giữ để trả lại.${reason}`;
+      return `${who} đã bị ${name}.${reason}`;
+    case "unban":
+      return `${who} đã được gỡ ban.${reason}`;
     case "mute":
     case "hardmute":
-      return `🔇 Đã ${name} ${who} trong ${formatDuration(parsed.duration || DEFAULT_MUTE)}, tự gỡ lúc ${stamp(result.expiresAt)}.${
-        name === "hardmute"
-          ? ` Đã cất ${result.removedRoles} role để trả lại.`
-          : ""
-      }${reason}`;
+      return `${who} đã bị ${name} trong ${formatDuration(parsed.duration || DEFAULT_MUTE)} (<t:${Math.floor(result.expiresAt / 1000)}:R>).${reason}`;
     case "unmute":
-      return `🔊 Đã gỡ ${result.kind} cho ${who}.${
-        result.skipped
-          ? ` ${result.skipped} role không trả lại được (đã bị xóa hoặc cao hơn role bot).`
-          : ""
-      }`;
+      return `${who} đã được gỡ ${result.kind}.${result.skipped ? ` ${result.skipped} role không trả lại được.` : ""}`;
     default:
       return "Đã xử lý.";
   }

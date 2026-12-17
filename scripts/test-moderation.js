@@ -435,14 +435,17 @@ async function testPrefix({ guild, store, service }) {
   // Có quyền mute.
   await handler.handle(message(MOD, `!mute <@${TARGET}> 1h30m nói tục`));
   let text = replies.pop();
-  assert.match(text.content, /Đã mute <@\d+>.*1 giờ 30 phút/);
+  assert.match(
+    text.content,
+    /^<@\d+> đã bị mute trong 1 giờ 30 phút \(<t:\d+:R>\)\. Lý do: nói tục$/,
+  );
   assert.match(text.content, /Lý do: nói tục/);
   assert.deepEqual(text.allowedMentions.parse, []);
   assert.ok(target.roles.cache.has(R.mute));
   await handler.handle(message(MOD, `!mute ${TARGET} 10m 2h`));
   assert.match(replies.pop().content, /lớn tới nhỏ/);
   await handler.handle(message(MOD, `!unmute ${TARGET}`));
-  assert.match(replies.pop().content, /Đã gỡ mute/);
+  assert.match(replies.pop().content, /đã được gỡ mute\./);
   // Hardmute do admin áp: người chỉ có mod.mute không gỡ được.
   await service.run("hardmute", {
     guild,
@@ -453,9 +456,9 @@ async function testPrefix({ guild, store, service }) {
   assert.match(replies.pop().content, /không có quyền \*\*Hardmute/);
   // Chủ bot dùng được mọi lệnh.
   await handler.handle(message(OWNER_BOT, `!unmute ${TARGET}`));
-  assert.match(replies.pop().content, /Đã gỡ hardmute/);
+  assert.match(replies.pop().content, /đã được gỡ hardmute\./);
   await handler.handle(message(OWNER_BOT, `!kick ${HIGH} test`));
-  assert.match(replies.pop().content, /Đã kick/);
+  assert.match(replies.pop().content, /^<@\d+> đã bị kick\. Lý do: test$/);
   // Lỗi từ dịch vụ được báo gọn.
   await handler.handle(message(OWNER_BOT, `!unmute ${TARGET}`));
   assert.match(replies.pop().content, /❌ Người này không bị mute/);

@@ -1,5 +1,16 @@
 [
   {
+    "id": "0216391c-6ed5-4b14-89c7-e2614bc683d6",
+    "updatedAt": "2026-12-17T08:30:06.525Z",
+    "auditedAt": "2026-12-17T08:30:06.525Z",
+    "title": "Thông báo kiểm duyệt gọn hơn",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Thông báo sau khi ban, kick, mute còn một dòng, ví dụ: @người đã bị mute trong 1 phút (còn 1 phút). Lý do: …"
+    ]
+  },
+  {
     "id": "46d3e946-febe-4157-b35a-3cfd07201df0",
     "updatedAt": "2026-12-17T08:04:44.226Z",
     "auditedAt": "2026-12-17T08:04:44.226Z",
