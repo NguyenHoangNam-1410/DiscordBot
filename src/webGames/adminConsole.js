@@ -184,6 +184,20 @@ function createAdminConsole({
       );
       return true;
     }
+    if (route === "/automod" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      if (req.method === "POST") {
+        // Danh sách từ cấm có thể dài (500 từ × 64 ký tự).
+        const { config: input } = await body(req, 64 * 1024);
+        await backend.setAutomod(current.guildId, input, current.userId);
+        logger?.info(
+          { guildId: current.guildId, userId: current.userId },
+          "admin updated automod settings",
+        );
+      }
+      json(res, 200, await backend.getAutomod(current.guildId));
+      return true;
+    }
     if (route === "/logs" && ["GET", "POST"].includes(req.method)) {
       const current = await session(req, cookieValue);
       if (req.method === "POST") {

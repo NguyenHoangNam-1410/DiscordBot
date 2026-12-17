@@ -50,6 +50,12 @@
           </svg>
           <span>Kiểm duyệt</span>
         </button>
+        <button type="button" class="nav-item" data-tab="automod">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M9 13v2M15 13v2" />
+          </svg>
+          <span>Automod</span>
+        </button>
         <button type="button" class="nav-item" data-tab="logs">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
@@ -143,6 +149,16 @@
             Chỉ đọc — chỉ chủ bot hoặc Administrator được sửa.
           </div>
           <div id="mod-body"></div>
+        </section>
+        <section id="automod-panel" hidden>
+          <div class="intro">
+            <h2>Automod</h2>
+            <p class="muted">
+              Bot tự xóa tin và phạt. Nhóm admin luôn được miễn; kết quả ghi vào
+              Automod log (mục Nhật ký).
+            </p>
+          </div>
+          <div id="automod-body"></div>
         </section>
         <section id="log-panel" hidden>
           <div class="intro">

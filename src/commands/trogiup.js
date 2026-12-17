@@ -244,7 +244,7 @@ const PAGES = Object.freeze({
       ],
       [
         "🌐 Trang quản trị web",
-        "`/admin web` — mở link 1 lần (5 phút): kênh bot không được chat, phân quyền lệnh theo role, role mute và nhật ký server. Áp dụng ngay, cần bật web của bot.",
+        "`/admin web` — mở link 1 lần (5 phút): kênh bot không được chat, phân quyền lệnh theo role, role mute, automod và nhật ký server. Áp dụng ngay, cần bật web của bot.",
       ],
       [
         "🎁 Drop sau ván",

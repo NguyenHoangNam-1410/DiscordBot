@@ -303,7 +303,78 @@ function createAdminBackend(client, { db } = {}) {
     serverLogStore().setConfig(guild.id, config, userId);
     return getLogs(guild.id);
   }
+  // Automod: từ cấm, chống spam, kênh bẫy.
+  const AUTOMOD_PERMS = [
+    ["ManageMessages", "Quản lý tin nhắn (xóa tin)"],
+    ["ModerateMembers", "Timeout thành viên"],
+    ["KickMembers", "Kick"],
+    ["BanMembers", "Ban"],
+    ["ManageRoles", "Quản lý role (mute)"],
+  ];
+  function getAutomod(guildId) {
+    const guild = guildOf(guildId);
+    const { automodConfig } = require("../automod/config");
+    const view = blocks.listGuildChannels(guild, db);
+    const known = new Set(view.channels.map((channel) => channel.id));
+    const roles = assignableRoles(guild);
+    const knownRoles = new Set(roles.map((role) => role.id));
+    const config = JSON.parse(JSON.stringify(automodConfig().config(guild.id)));
+    config.spam.channels = config.spam.channels.filter((id) => known.has(id));
+    config.exemptRoles = config.exemptRoles.filter((id) => knownRoles.has(id));
+    if (!known.has(config.honeypot.channelId)) {
+      config.honeypot.channelId = null;
+      config.honeypot.enabled = false;
+    }
+    const me = guild.members.me;
+    const muteRoleId = require("../moderation/store")
+      .moderationStore()
+      .muteRole(guild.id);
+    return {
+      categories: view.categories,
+      channels: view.channels.map(({ id, name, kind, parentId }) => ({
+        id,
+        name,
+        kind,
+        parentId,
+      })),
+      roles,
+      config,
+      muteRole: Boolean(muteRoleId && guild.roles.cache.get(muteRoleId)),
+      missing: AUTOMOD_PERMS.filter(
+        ([flag]) =>
+          me?.permissions?.has &&
+          !me.permissions.has(PermissionFlagsBits[flag]),
+      ).map(([, label]) => label),
+    };
+  }
+  function setAutomod(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    const { automodConfig, normalizeConfig } = require("../automod/config");
+    const bad = (message) =>
+      Object.assign(new Error(message), { httpStatus: 400 });
+    const config = normalizeConfig(input, { strict: true });
+    const known = new Set(
+      blocks.listGuildChannels(guild, db).channels.map((channel) => channel.id),
+    );
+    if (config.spam.channels.some((id) => !known.has(id)))
+      throw bad(
+        "Có kênh không thuộc server hoặc đã bị xóa. Hãy tải lại trang.",
+      );
+    if (config.honeypot.channelId && !known.has(config.honeypot.channelId))
+      throw bad(
+        "Kênh bẫy không thuộc server hoặc đã bị xóa. Hãy tải lại trang.",
+      );
+    const roleIds = new Set(assignableRoles(guild).map((role) => role.id));
+    if (config.exemptRoles.some((id) => !roleIds.has(id)))
+      throw bad(
+        "Có role không thuộc server hoặc đã bị xóa. Hãy tải lại trang.",
+      );
+    automodConfig().setConfig(guild.id, config, userId);
+    return getAutomod(guild.id);
+  }
   return {
+    getAutomod,
+    setAutomod,
     getLogs,
     setLogs,
     getModeration,

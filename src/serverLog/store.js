@@ -4,7 +4,7 @@
 // Nội dung tin nằm trên đĩa (SQLite) thay vì cache RAM của discord.js, tự xóa sau RETENTION_MS.
 const SETTING_KEY = "server_log";
 const SNOWFLAKE = /^\d{17,20}$/;
-const TYPES = ["chat", "mod", "role", "voice", "member"];
+const TYPES = ["chat", "mod", "role", "voice", "member", "automod"];
 const MAX_IGNORED = 200;
 const MAX_CONTENT = 4000;
 const RETENTION_MS = 7 * 24 * 60 * 60_000;
