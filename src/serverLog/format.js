@@ -211,7 +211,7 @@ function messageEdited({ row, before, after, url }, at) {
     at,
   });
 }
-function bulkDeleted({ channelId, count, rows }, at) {
+function bulkDeleted({ channelId, count, rows, executor = null }, at) {
   const lines = rows
     .slice()
     .sort((a, b) => a.createdAt - b.createdAt)
@@ -222,7 +222,14 @@ function bulkDeleted({ channelId, count, rows }, at) {
   return {
     embed: embed({
       color: COLOR.remove,
+      user: executor,
       description: `**${count} tin nhắn bị xóa hàng loạt ở <#${channelId}>**\nĐã lưu được nội dung của ${rows.length} tin${rows.length ? " (file đính kèm)" : ""}.`,
+      fields: [
+        {
+          name: "Người thực hiện",
+          value: executor ? mention(executor) : "Không rõ",
+        },
+      ],
       at,
     }),
     file: rows.length
@@ -358,6 +365,125 @@ function memberRoles({ target, executor, added, removed, reason }, at) {
   });
 }
 
+// ---- Sự kiện kênh (đi chung mod log) ----
+const CHANNEL_TYPES = {
+  0: "Kênh chữ",
+  2: "Kênh thoại",
+  4: "Danh mục",
+  5: "Thông báo",
+  13: "Sân khấu",
+  15: "Forum",
+  16: "Media",
+};
+const onOff = (value) => (value ? "Bật" : "Tắt");
+function channelChanges(changes = []) {
+  const fields = [];
+  const pair = (change, show = (v) => v ?? "*(trống)*") =>
+    `${show(change.old)} → ${show(change.new)}`;
+  for (const change of changes) {
+    if (change.key === "name")
+      fields.push({ name: "Tên", value: pair(change) });
+    else if (change.key === "topic")
+      fields.push({
+        name: "Chủ đề",
+        value: pair(change, (v) => (v ? cut(v, 450) : "*(trống)*")),
+      });
+    else if (change.key === "rate_limit_per_user")
+      fields.push({
+        name: "Slowmode",
+        value: pair(change, (v) => (v ? `${v} giây` : "Tắt")),
+      });
+    else if (change.key === "nsfw")
+      fields.push({ name: "NSFW", value: pair(change, onOff) });
+    else if (change.key === "parent_id")
+      fields.push({
+        name: "Danh mục",
+        value: pair(change, (v) => (v ? `<#${v}>` : "Không có")),
+      });
+    else if (change.key === "bitrate")
+      fields.push({
+        name: "Bitrate",
+        value: pair(change, (v) => (v ? `${Math.round(v / 1000)} kbps` : "?")),
+      });
+    else if (change.key === "user_limit")
+      fields.push({
+        name: "Giới hạn người",
+        value: pair(change, (v) => (v ? String(v) : "Không giới hạn")),
+      });
+  }
+  return fields;
+}
+function channelEvent({ kind, channel, executor, changes, reason }, at) {
+  const [title, color] = {
+    create: ["📁 Kênh được tạo", COLOR.create],
+    update: ["✏️ Kênh được sửa", COLOR.update],
+    delete: ["🗑️ Kênh bị xóa", COLOR.remove],
+  }[kind];
+  const label =
+    kind === "delete"
+      ? `**#${channel.name}**`
+      : `<#${channel.id}> (#${channel.name})`;
+  return embed({
+    color,
+    user: executor,
+    description: `**${title}:** ${label}`,
+    fields: [
+      kind === "update"
+        ? null
+        : {
+            name: "Loại",
+            value: CHANNEL_TYPES[channel.type] || null,
+            inline: true,
+          },
+      ...(kind === "update" ? channelChanges(changes) : []),
+      { name: "Người thực hiện", value: mention(executor) },
+      { name: "Lý do", value: reason ? cut(reason, 1000) : null },
+    ],
+    footer: `Kênh: ${channel.id}`,
+    at,
+  });
+}
+// Quyền riêng của role/người trong một kênh (permission overwrite).
+function overwriteEvent(
+  { kind, channel, executor, subject, changes, reason },
+  at,
+) {
+  const [title, color] = {
+    create: ["🔐 Thêm quyền riêng cho kênh", COLOR.create],
+    update: ["🔐 Sửa quyền riêng của kênh", COLOR.update],
+    delete: ["🔐 Xóa quyền riêng của kênh", COLOR.remove],
+  }[kind];
+  const who = subject.isRole
+    ? subject.id === subject.guildId
+      ? "@everyone"
+      : `<@&${subject.id}>`
+    : `<@${subject.id}>`;
+  const change = (key) => changes.find((item) => item.key === key);
+  const diff = (key) => {
+    const value = change(key);
+    if (!value) return null;
+    return (
+      permissionDiff(
+        kind === "create" ? "0" : value.old,
+        kind === "delete" ? "0" : value.new,
+      ) || null
+    );
+  };
+  return embed({
+    color,
+    user: executor,
+    description: `**${title}:** <#${channel.id}> · ${who}`,
+    fields: [
+      { name: "✅ Cho phép", value: diff("allow"), inline: true },
+      { name: "⛔ Từ chối", value: diff("deny"), inline: true },
+      { name: "Người thực hiện", value: mention(executor) },
+      { name: "Lý do", value: reason ? cut(reason, 1000) : null },
+    ],
+    footer: `Kênh: ${channel.id}`,
+    at,
+  });
+}
+
 // ---- Voice log ----
 function voiceEvent({ kind, user, from, to }, at) {
   const [text, color] = {
@@ -454,4 +580,7 @@ module.exports = {
   permissionDiff,
   roleChanges,
   diffMarkup,
+  channelChanges,
+  channelEvent,
+  overwriteEvent,
 };

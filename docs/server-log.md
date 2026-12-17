@@ -4,8 +4,8 @@ Bật trong `/admin web` → **Nhật ký**. Mỗi loại log có công tắc ri
 
 | Loại | Ghi lại | Nguồn | Intent |
 |---|---|---|---|
-| Chat log | Sửa, xóa, xóa hàng loạt tin của người (không phải bot) ở kênh theo dõi và luồng của chúng | Sự kiện tin nhắn + bản sao trong SQLite | Message Content |
-| Mod log | Ban, gỡ ban, kick, timeout; lệnh `!ban`/`!mute`… của bot và tự gỡ mute khi hết giờ | Audit log + lệnh của bot | Guild Moderation |
+| Chat log | Sửa, xóa, xóa hàng loạt tin (kèm người xóa nếu audit log có, chờ tối đa 3 giây) của người (không phải bot) ở kênh theo dõi và luồng của chúng | Sự kiện tin nhắn + bản sao trong SQLite | Message Content |
+| Mod log | Ban, gỡ ban, kick, timeout; lệnh `!ban`/`!mute`… của bot và tự gỡ mute khi hết giờ; tạo/sửa/xóa kênh (tên, chủ đề, slowmode, NSFW, danh mục, bitrate, giới hạn người) và quyền riêng của role/người trong kênh. Kéo đổi thứ tự kênh không ghi | Audit log + lệnh của bot | Guild Moderation |
 | Role log | Tạo/sửa/xóa role (tên, màu, quyền, hiện riêng, cho phép nhắc), thêm/gỡ role của thành viên | Audit log | Guild Moderation |
 | Voice log | Vào, rời, chuyển kênh thoại (bỏ qua bot) | Voice state | Guild Voice States |
 | Member log | Đổi biệt danh; vào/rời server (kèm tuổi tài khoản) | Audit log; vào/rời cần sự kiện thành viên | Vào/rời: **Server Members** |

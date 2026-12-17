@@ -3,12 +3,14 @@
 // Nhật ký server kiểu Dyno: chat, kiểm duyệt, role, kênh thoại, thành viên.
 // Mod/role/biệt danh đọc từ sự kiện audit log (không tốn thêm lượt gọi API);
 // vào/rời server cần Server Members Intent nên chỉ chạy khi MODERATION_MEMBER_EVENTS bật.
-const { AuditLogEvent, Events } = require("discord.js");
+const { AuditLogEvent, AuditLogOptionsType, Events } = require("discord.js");
 const { serverLogStore } = require("./store");
 const { createDispatcher } = require("./dispatcher");
 const format = require("./format");
 
 const PRUNE_MS = 60 * 60_000;
+// Chờ audit log xóa hàng loạt tối đa chừng này để ghi kèm người xóa.
+const BULK_WAIT_MS = 3000;
 
 function createServerLog({
   client,
@@ -17,6 +19,8 @@ function createServerLog({
   now = Date.now,
   memberEvents = false,
   dispatcher = null,
+  setTimer = setTimeout,
+  clearTimer = clearTimeout,
 }) {
   const runUnblocked = (fn) =>
     require("../services/permissionService").runUnblocked(fn);
@@ -140,11 +144,41 @@ function createServerLog({
       )
         rows.push(rowOf(message));
     store.removeMessages(ids);
-    const { embed, file } = format.bulkDeleted(
-      { channelId: channel.id, count: messages.size, rows },
-      now(),
-    );
-    emit(guildId, "chat", embed, file);
+    const at = now();
+    const send = (executor) => {
+      const { embed, file } = format.bulkDeleted(
+        { channelId: channel.id, count: messages.size, rows, executor },
+        at,
+      );
+      emit(guildId, "chat", embed, file);
+    };
+    // Người xóa nằm trong audit log, có thể đến trước hoặc sau sự kiện này.
+    const early = bulkExecutors.get(channel.id);
+    if (early && at - early.at <= BULK_WAIT_MS * 2) {
+      bulkExecutors.delete(channel.id);
+      return send(early.executor);
+    }
+    finishBulk(channel.id, null);
+    const timer = setTimer(() => finishBulk(channel.id, null), BULK_WAIT_MS);
+    timer?.unref?.();
+    pendingBulk.set(channel.id, { timer, send });
+  }
+  const pendingBulk = new Map();
+  const bulkExecutors = new Map();
+  function finishBulk(channelId, executor) {
+    const pending = pendingBulk.get(channelId);
+    if (!pending) return false;
+    pendingBulk.delete(channelId);
+    clearTimer(pending.timer);
+    pending.send(executor);
+    return true;
+  }
+  function onBulkAudit(channelId, executor) {
+    if (finishBulk(channelId, executor)) return;
+    for (const [id, value] of bulkExecutors)
+      if (now() - value.at > BULK_WAIT_MS * 2) bulkExecutors.delete(id);
+    if (bulkExecutors.size < 100)
+      bulkExecutors.set(channelId, { executor, at: now() });
   }
 
   // ---- Audit log: kiểm duyệt, role, biệt danh ----
@@ -259,8 +293,84 @@ function createServerLog({
         );
         return;
       }
+      case AuditLogEvent.MessageBulkDelete:
+        onBulkAudit(String(entry.targetId), executor);
+        return;
+      case AuditLogEvent.ChannelCreate:
+      case AuditLogEvent.ChannelUpdate:
+      case AuditLogEvent.ChannelDelete: {
+        const kind =
+          entry.action === AuditLogEvent.ChannelCreate
+            ? "create"
+            : entry.action === AuditLogEvent.ChannelDelete
+              ? "delete"
+              : "update";
+        // Kéo đổi thứ tự kênh hay đổi quyền gộp: không có thay đổi đáng ghi.
+        if (kind === "update" && !format.channelChanges(changes).length) return;
+        emit(
+          guild.id,
+          "mod",
+          format.channelEvent(
+            {
+              kind,
+              channel: channelInfo(guild, entry),
+              executor,
+              changes,
+              reason: entry.reason,
+            },
+            at,
+          ),
+        );
+        return;
+      }
+      case AuditLogEvent.ChannelOverwriteCreate:
+      case AuditLogEvent.ChannelOverwriteUpdate:
+      case AuditLogEvent.ChannelOverwriteDelete: {
+        const kind =
+          entry.action === AuditLogEvent.ChannelOverwriteCreate
+            ? "create"
+            : entry.action === AuditLogEvent.ChannelOverwriteDelete
+              ? "delete"
+              : "update";
+        const extra = entry.extra || {};
+        const subject = {
+          id: String(extra.id || ""),
+          guildId: guild.id,
+          isRole:
+            extra.type === AuditLogOptionsType.Role ||
+            (!extra.user && extra.type !== AuditLogOptionsType.Member),
+        };
+        if (!subject.id) return;
+        emit(
+          guild.id,
+          "mod",
+          format.overwriteEvent(
+            {
+              kind,
+              channel: channelInfo(guild, entry),
+              executor,
+              subject,
+              changes,
+              reason: entry.reason,
+            },
+            at,
+          ),
+        );
+        return;
+      }
       default:
     }
+  }
+  function channelInfo(guild, entry) {
+    const id = String(entry.targetId);
+    const cached = guild.channels?.cache?.get(id);
+    const name = (entry.changes || []).find((item) => item.key === "name");
+    const type = (entry.changes || []).find((item) => item.key === "type");
+    return {
+      id,
+      name: cached?.name || entry.target?.name || name?.new || name?.old || id,
+      type: cached?.type ?? entry.target?.type ?? type?.new ?? type?.old,
+    };
   }
 
   // ---- Voice log ----
@@ -380,6 +490,7 @@ function createServerLog({
   }
   async function stop() {
     clearInterval(pruneTimer);
+    for (const id of [...pendingBulk.keys()]) finishBulk(id, null);
     await out.flushAll().catch(() => {});
     out.stop();
   }

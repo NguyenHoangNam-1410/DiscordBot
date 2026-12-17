@@ -434,7 +434,7 @@
     [
       "mod",
       "Mod log",
-      "Ban, kick, timeout, mute: cả lệnh của bot lẫn thao tác tay.",
+      "Ban, kick, timeout, mute; tạo/sửa/xóa kênh và quyền riêng của kênh.",
     ],
     ["role", "Role log", "Tạo/sửa/xóa role, thêm/gỡ role của thành viên."],
     ["voice", "Voice log", "Vào, rời, chuyển kênh thoại."],

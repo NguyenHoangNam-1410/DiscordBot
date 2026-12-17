@@ -1,5 +1,18 @@
 [
   {
+    "id": "33d3b76e-aa92-451a-82f1-bdbc33356238",
+    "updatedAt": "2026-12-17T10:13:33.003Z",
+    "auditedAt": "2026-12-17T10:13:33.003Z",
+    "title": "Mod log ghi sự kiện kênh; xóa hàng loạt có người thực hiện",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Mod log ghi tạo, sửa (tên, chủ đề, slowmode, NSFW, danh mục, bitrate, giới hạn người) và xóa kênh, kèm người thực hiện.",
+      "Mod log ghi thêm, sửa, xóa quyền riêng của role hoặc thành viên trong kênh, hiện rõ quyền được cho phép hay bị từ chối.",
+      "Log xóa hàng loạt hiện thêm người đã xóa."
+    ]
+  },
+  {
     "id": "999c153e-f0a0-4228-a363-173d571fb88f",
     "updatedAt": "2026-12-17T10:06:27.230Z",
     "auditedAt": "2026-12-17T10:06:27.230Z",

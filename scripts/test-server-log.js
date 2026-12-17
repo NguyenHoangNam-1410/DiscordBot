@@ -177,12 +177,28 @@ function setupLog() {
     [MOD, user(MOD, "mod")],
   ]);
   const client = { user: { id: BOT }, users: { cache: users } };
-  const log = createServerLog({ client, store, dispatcher, now });
-  return { log, store, sent: dispatcher.sent };
+  const timers = [];
+  const log = createServerLog({
+    client,
+    store,
+    dispatcher,
+    now,
+    setTimer: (fn) => {
+      const timer = { fn, cleared: false };
+      timers.push(timer);
+      return timer;
+    },
+    clearTimer: (timer) => timer && (timer.cleared = true),
+  });
+  // Chạy các hẹn giờ còn hiệu lực (chờ audit log xóa hàng loạt).
+  const runTimers = () => {
+    for (const timer of timers.splice(0)) if (!timer.cleared) timer.fn();
+  };
+  return { log, store, sent: dispatcher.sent, runTimers };
 }
 
 function testChatLog() {
-  const { log, store, sent } = setupLog();
+  const { log, store, sent, runTimers } = setupLog();
   // Kênh không theo dõi và tin bot: không lưu.
   log.onMessageCreate(message("900000000000000010", C.quiet, "ở kênh khác"));
   log.onMessageCreate(
@@ -250,8 +266,12 @@ function testChatLog() {
     ["900000000000000098", { id: "900000000000000098", partial: true }],
   ]);
   log.onBulkDelete(bulk, { id: C.general, guildId: GUILD });
+  // Chờ audit log để biết ai xóa; quá hạn thì gửi với "Không rõ".
+  assert.equal(sent.length, 2);
+  runTimers();
   assert.equal(sent.length, 3);
   assert.match(sent[2].embed.description, /3 tin nhắn bị xóa hàng loạt/);
+  assert.equal(sent[2].embed.fields[0].value, "Không rõ");
   assert.match(sent[2].file.data, /trong luồng/);
   assert.match(sent[2].file.data, /mới/);
   // Kênh nhận log không tự theo dõi chính nó.
@@ -384,6 +404,102 @@ function testAuditAndVoice() {
     },
   );
   assert.equal(sent.length, 9);
+}
+
+function testChannelAndBulk() {
+  const { log, sent, runTimers } = setupLog();
+  const guild = {
+    id: GUILD,
+    roles: { cache: new Map() },
+    channels: {
+      cache: new Map([[C.general, { id: C.general, name: "chung", type: 0 }]]),
+    },
+  };
+  const entry = (action, extra = {}) => ({
+    action,
+    executorId: MOD,
+    executor: user(MOD, "mod"),
+    targetId: C.general,
+    reason: null,
+    changes: [],
+    createdTimestamp: clock,
+    ...extra,
+  });
+  // Audit log đến sau sự kiện xóa hàng loạt.
+  const bulk = new Map([["900000000000000050", { id: "900000000000000050" }]]);
+  log.onBulkDelete(bulk, { id: C.general, guildId: GUILD });
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.MessageBulkDelete, { extra: { count: 1 } }),
+    guild,
+  );
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].embed.fields[0].value, /<@200000000000000002>/);
+  runTimers();
+  assert.equal(sent.length, 1);
+  // Audit log đến trước.
+  log.onAuditLogEntry(entry(AuditLogEvent.MessageBulkDelete), guild);
+  log.onBulkDelete(bulk, { id: C.general, guildId: GUILD });
+  assert.equal(sent.length, 2);
+  assert.match(sent[1].embed.fields[0].value, /mod/);
+
+  // Kênh: đi chung mod log.
+  log.onAuditLogEntry(entry(AuditLogEvent.ChannelCreate), guild);
+  assert.equal(sent[2].channelId, C.modlog);
+  assert.match(sent[2].embed.description, /Kênh được tạo.*#chung/);
+  assert.equal(sent[2].embed.fields[0].value, "Kênh chữ");
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.ChannelUpdate, {
+      changes: [{ key: "position", old: 1, new: 2 }],
+    }),
+    guild,
+  );
+  assert.equal(sent.length, 3);
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.ChannelUpdate, {
+      changes: [
+        { key: "name", old: "chat", new: "chung" },
+        { key: "rate_limit_per_user", old: 0, new: 10 },
+      ],
+    }),
+    guild,
+  );
+  assert.equal(sent[3].embed.fields[0].value, "chat → chung");
+  assert.equal(sent[3].embed.fields[1].value, "Tắt → 10 giây");
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.ChannelDelete, {
+      targetId: "300000000000000077",
+      target: { id: "300000000000000077", name: "cu", type: 2 },
+    }),
+    guild,
+  );
+  assert.match(sent[4].embed.description, /Kênh bị xóa.*#cu/);
+  assert.equal(sent[4].embed.fields[0].value, "Kênh thoại");
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.ChannelOverwriteUpdate, {
+      extra: { id: GUILD, name: "@everyone", type: "0" },
+      changes: [
+        {
+          key: "deny",
+          old: "0",
+          new: String(PermissionFlagsBits.SendMessages),
+        },
+      ],
+    }),
+    guild,
+  );
+  assert.match(sent[5].embed.description, /@everyone/);
+  assert.equal(
+    sent[5].embed.fields.find((f) => f.name === "⛔ Từ chối").value,
+    "＋ SendMessages",
+  );
+  log.onAuditLogEntry(
+    entry(AuditLogEvent.ChannelOverwriteCreate, {
+      extra: { id: USER, user: { id: USER } },
+      changes: [{ key: "allow", new: String(PermissionFlagsBits.ViewChannel) }],
+    }),
+    guild,
+  );
+  assert.match(sent[6].embed.description, /<@200000000000000001>/);
 }
 
 function testFormat() {
@@ -528,6 +644,7 @@ async function testAdminBackend() {
   testStore();
   testChatLog();
   testAuditAndVoice();
+  testChannelAndBulk();
   testFormat();
   await testAdminBackend();
   console.log("server log tests passed");
