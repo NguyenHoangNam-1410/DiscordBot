@@ -178,11 +178,22 @@
     tickSession();
     render();
   }
+  // Tìm không dấu: "quan ly" khớp "Quản lý".
+  const fold = (text) =>
+    String(text)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase();
+  function paintRole(node, role) {
+    if (role.color) node.style.setProperty("--role", role.color);
+    else node.classList.add("plain");
+  }
   function roleChip(role, key, editable) {
     const chip = el("span", "role-chip");
-    const dot = el("span", "dot");
-    if (role.color) dot.style.background = role.color;
-    chip.append(dot, el("span", "", "@" + role.name));
+    paintRole(chip, role);
+    chip.append(el("span", "dot"), el("span", "role-name", role.name));
     if (editable) {
       const remove = el("button", "remove", "×");
       remove.type = "button";
@@ -194,6 +205,94 @@
       chip.append(remove);
     }
     return chip;
+  }
+  let pickerFocus = null;
+  function rolePicker(key, label) {
+    const box = el("div", "role-picker");
+    const input = el("input", "picker");
+    input.type = "search";
+    input.placeholder = "＋ Tìm role để thêm…";
+    input.autocomplete = "off";
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-label", `Thêm role cho quyền ${label}`);
+    const list = el("ul", "role-options");
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    box.append(input, list);
+    let options = [],
+      active = 0;
+    const choose = (role) => {
+      permDraft[key].add(role.id);
+      pickerFocus = key;
+      renderPerms();
+    };
+    const highlight = (index) => {
+      active = Math.max(0, Math.min(options.length - 1, index));
+      [...list.children].forEach((item, i) => {
+        item.classList.toggle("active", i === active);
+        item.setAttribute("aria-selected", String(i === active));
+        if (i === active) item.scrollIntoView({ block: "nearest" });
+      });
+    };
+    const open = () => {
+      const query = fold(input.value.trim());
+      options = perms.roles.filter(
+        (role) =>
+          !permDraft[key].has(role.id) && fold(role.name).includes(query),
+      );
+      list.replaceChildren();
+      if (!options.length)
+        list.append(
+          el(
+            "li",
+            "role-empty",
+            perms.roles.every((role) => permDraft[key].has(role.id))
+              ? "Đã thêm mọi role."
+              : "Không có role nào khớp.",
+          ),
+        );
+      options.forEach((role, index) => {
+        const item = el("li", "role-option");
+        item.setAttribute("role", "option");
+        paintRole(item, role);
+        item.append(el("span", "dot"), el("span", "role-name", role.name));
+        if (role.administrator)
+          item.append(el("span", "badge", "Administrator"));
+        // mousedown để chọn trước khi ô tìm kiếm mất focus.
+        item.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          choose(role);
+        });
+        item.addEventListener("mouseenter", () => highlight(index));
+        list.append(item);
+      });
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      highlight(0);
+    };
+    const close = () => {
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+    };
+    input.addEventListener("focus", open);
+    input.addEventListener("input", open);
+    input.addEventListener("blur", close);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (list.hidden) open();
+        else highlight(active + (event.key === "ArrowDown" ? 1 : -1));
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (!list.hidden && options[active]) choose(options[active]);
+      } else if (event.key === "Escape") {
+        close();
+        input.value = "";
+      }
+    });
+    if (pickerFocus === key) queueMicrotask(() => input.focus());
+    return box;
   }
   function renderPerms() {
     if (!perms) return;
@@ -231,37 +330,11 @@
           ),
         );
       card.append(chips);
-      if (perms.canEdit) {
-        const picker = el("select", "picker");
-        picker.setAttribute(
-          "aria-label",
-          `Thêm role cho quyền ${permission.label}`,
-        );
-        const first = el("option", "", "＋ Thêm role…");
-        first.value = "";
-        picker.append(first);
-        for (const role of perms.roles)
-          if (!permDraft[key].has(role.id)) {
-            const option = el(
-              "option",
-              "",
-              "@" +
-                role.name +
-                (role.administrator ? " (có Administrator)" : ""),
-            );
-            option.value = role.id;
-            picker.append(option);
-          }
-        picker.addEventListener("change", () => {
-          if (!picker.value) return;
-          permDraft[key].add(picker.value);
-          renderPerms();
-        });
-        card.append(picker);
-      }
+      if (perms.canEdit) card.append(rolePicker(key, permission.label));
       if (permChanged(key)) card.classList.add("changed");
       list.append(card);
     }
+    pickerFocus = null;
     updateBars();
   }
   function permChanged(key) {
