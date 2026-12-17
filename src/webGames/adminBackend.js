@@ -132,7 +132,81 @@ function createAdminBackend(client, { db } = {}) {
           );
     return permissions.setGrants(guild.id, grants, userId, db);
   }
+  // Role mute không được mang quyền quản trị: người có quyền mute sẽ gắn được role này cho người khác.
+  const DANGEROUS = [
+    "Administrator",
+    "ManageGuild",
+    "ManageRoles",
+    "ManageChannels",
+    "BanMembers",
+    "KickMembers",
+    "ModerateMembers",
+    "ManageMessages",
+    "ManageWebhooks",
+    "MentionEveryone",
+  ];
+  function muteRoleOptions(guild) {
+    const botTop = guild.members.me?.roles?.highest?.position ?? 0;
+    return assignableRoles(guild).map((role) => {
+      const source = guild.roles.cache.get(role.id);
+      const risky = DANGEROUS.some((flag) =>
+        source.permissions?.has?.(PermissionFlagsBits[flag]),
+      );
+      const aboveBot = role.position >= botTop;
+      return {
+        ...role,
+        eligible: !risky && !aboveBot,
+        note: risky ? "Có quyền quản trị" : aboveBot ? "Cao hơn bot" : null,
+      };
+    });
+  }
+  async function getModeration(guildId, userId) {
+    const guild = guildOf(guildId);
+    const { moderationStore } = require("../moderation/store");
+    const { memberEventsEnabled } = require("../moderation");
+    const roles = muteRoleOptions(guild);
+    const muteRoleId = moderationStore().muteRole(guild.id);
+    return {
+      roles,
+      muteRoleId: roles.some((role) => role.id === muteRoleId)
+        ? muteRoleId
+        : null,
+      memberEvents: memberEventsEnabled(),
+      canEdit: await canManagePermissions(guild.id, userId),
+    };
+  }
+  async function setModeration(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    if (!(await canManagePermissions(guild.id, userId)))
+      throw Object.assign(
+        new Error(
+          "Chỉ chủ bot hoặc người có quyền Administrator mới được sửa.",
+        ),
+        { httpStatus: 403 },
+      );
+    const roleId = input?.muteRoleId ?? null;
+    if (roleId !== null) {
+      const role = muteRoleOptions(guild).find(
+        (item) => item.id === String(roleId),
+      );
+      if (!role || !role.eligible)
+        throw Object.assign(
+          new Error(
+            role?.note
+              ? `Không dùng được role này làm role mute: ${role.note.toLowerCase()}.`
+              : "Role không hợp lệ. Hãy tải lại trang.",
+          ),
+          { httpStatus: 400 },
+        );
+    }
+    require("../moderation/store")
+      .moderationStore()
+      .setMuteRole(guild.id, roleId, userId);
+    return getModeration(guild.id, userId);
+  }
   return {
+    getModeration,
+    setModeration,
     isAdmin,
     listChannels,
     setBlocked,

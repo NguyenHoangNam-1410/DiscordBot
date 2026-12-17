@@ -167,6 +167,23 @@ function createAdminConsole({
       });
       return true;
     }
+    if (route === "/moderation" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      if (req.method === "POST") {
+        const input = await body(req, MAX_BODY);
+        await backend.setModeration(current.guildId, input, current.userId);
+        logger?.info(
+          { guildId: current.guildId, userId: current.userId },
+          "admin updated moderation settings",
+        );
+      }
+      json(
+        res,
+        200,
+        await backend.getModeration(current.guildId, current.userId),
+      );
+      return true;
+    }
     if (route === "/permissions" && ["GET", "POST"].includes(req.method)) {
       const current = await session(req, cookieValue);
       if (req.method === "POST") {
