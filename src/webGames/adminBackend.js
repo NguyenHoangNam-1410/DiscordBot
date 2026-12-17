@@ -206,6 +206,11 @@ function createAdminBackend(client, { db } = {}) {
   }
   // Nhật ký server: kênh nhận log phải là kênh chữ/thông báo bot gửi được.
   const LOG_TARGET_KINDS = new Set(["text", "announcement"]);
+  const missingOf = (guild, channelId) =>
+    require("../serverLog/permissions").missingLogPermissions(
+      guild.channels.cache.get(channelId),
+      guild.members.me,
+    );
   function getLogs(guildId) {
     const guild = guildOf(guildId);
     const { serverLogStore, TYPES } = require("../serverLog/store");
@@ -225,16 +230,19 @@ function createAdminBackend(client, { db } = {}) {
     }
     return {
       categories: view.categories,
-      channels: view.channels.map((channel) => ({
-        id: channel.id,
-        name: channel.name,
-        kind: channel.kind,
-        parentId: channel.parentId,
-        canLog:
-          LOG_TARGET_KINDS.has(channel.kind) &&
-          channel.botCanView !== false &&
-          channel.botCanSend !== false,
-      })),
+      channels: view.channels.map((channel) => {
+        const logTarget = LOG_TARGET_KINDS.has(channel.kind);
+        const missing = logTarget ? missingOf(guild, channel.id) : [];
+        return {
+          id: channel.id,
+          name: channel.name,
+          kind: channel.kind,
+          parentId: channel.parentId,
+          logTarget,
+          missing,
+          canLog: logTarget && !missing.length,
+        };
+      }),
       config: clean,
       memberEvents: memberEventsEnabled(),
     };
@@ -262,8 +270,11 @@ function createAdminBackend(client, { db } = {}) {
           throw bad(
             "Kênh nhận log phải là kênh chữ của server. Hãy tải lại trang.",
           );
-        if (channel.botCanView === false || channel.botCanSend === false)
-          throw bad(`Bot không gửi được tin vào #${channel.name}.`);
+        const missing = missingOf(guild, channel.id);
+        if (missing.length)
+          throw bad(
+            `Bot thiếu quyền ở #${channel.name}: ${missing.join(", ")}. Cấp cho role của bot rồi lưu lại.`,
+          );
       }
       if (value.watch.some((id) => !channels.has(id)))
         throw bad(

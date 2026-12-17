@@ -107,6 +107,23 @@ async function testDispatcher() {
   assert.equal(sends.length, 2);
   assert.equal(sends[1].payload.files[0].name, "x.txt");
   assert.equal(sends[1].payload.files[0].attachment.toString(), "nội dung");
+  // Discord từ chối 50013: ghi log kèm quyền thiếu và bỏ hàng chờ.
+  const warnings = [];
+  const denied = createDispatcher({
+    resolveChannel: async (id) => ({ id }),
+    send: async () => {
+      throw Object.assign(new Error("Missing Permissions"), { code: 50013 });
+    },
+    explain: () => ["Nhúng liên kết (Embed Links)"],
+    logger: { warn: (data) => warnings.push(data) },
+    setTimer: () => ({ unref() {} }),
+  });
+  denied.enqueue(C.log, { embed: { description: "a" } });
+  denied.enqueue(C.log, { embed: { description: "b" } });
+  await denied.flush(C.log);
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(warnings[0].missing, ["Nhúng liên kết (Embed Links)"]);
+  assert.equal(denied.pending(), 0);
 }
 
 function testStore() {
@@ -391,7 +408,11 @@ async function testAdminBackend() {
     type,
     parentId: null,
     rawPosition: Number(id.slice(-2)),
-    permissionsFor: () => ({ has: () => extra.canSend !== false }),
+    permissionsFor: () => ({
+      has: (flag) =>
+        extra.canSend !== false &&
+        !(extra.noEmbed && flag === PermissionFlagsBits.EmbedLinks),
+    }),
   });
   const channels = new Map(
     [
@@ -399,6 +420,7 @@ async function testAdminBackend() {
       channel(C.general, "chung", ChannelType.GuildText),
       channel(C.voice, "thoai", ChannelType.GuildVoice),
       channel(C.quiet, "kin", ChannelType.GuildText, { canSend: false }),
+      channel(C.modlog, "modlog", ChannelType.GuildText, { noEmbed: true }),
     ].map((item) => [item.id, item]),
   );
   const guild = {
@@ -415,6 +437,19 @@ async function testAdminBackend() {
   const view = backend.getLogs(GUILD);
   assert.equal(view.channels.find((c) => c.id === C.voice).canLog, false);
   assert.equal(view.channels.find((c) => c.id === C.quiet).canLog, false);
+  // Gửi được tin nhưng thiếu Embed Links: log (embed) sẽ bị Discord từ chối 50013.
+  const noEmbed = view.channels.find((c) => c.id === C.modlog);
+  assert.equal(noEmbed.canLog, false);
+  assert.deepEqual(noEmbed.missing, ["Nhúng liên kết (Embed Links)"]);
+  assert.throws(
+    () =>
+      backend.setLogs(
+        GUILD,
+        { mod: { enabled: true, channelId: C.modlog } },
+        MOD,
+      ),
+    /thiếu quyền ở #modlog: Nhúng liên kết \(Embed Links\)/,
+  );
   assert.throws(
     () =>
       backend.setLogs(
@@ -431,7 +466,7 @@ async function testAdminBackend() {
         { mod: { enabled: true, channelId: C.quiet } },
         MOD,
       ),
-    /không gửi được/,
+    /thiếu quyền ở #kin/,
   );
   assert.throws(
     () => backend.setLogs(GUILD, { mod: { enabled: true } }, MOD),

@@ -1,5 +1,17 @@
 [
   {
+    "id": "467330ef-18a3-4738-adec-a17903a4f73e",
+    "updatedAt": "2026-12-17T10:02:57.714Z",
+    "auditedAt": "2026-12-17T10:02:57.714Z",
+    "title": "Nhật ký server báo rõ khi bot thiếu quyền",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Kênh nhận log thiếu quyền Embed Links hoặc Attach Files không còn lưu được trong /admin web; trang ghi rõ bot đang thiếu quyền gì ở kênh đó.",
+      "Kênh đã chọn mà bot mất quyền sẽ hiện cảnh báo ngay trong mục Nhật ký."
+    ]
+  },
+  {
     "id": "6e2e0b68-413f-488f-842b-420a105970a5",
     "updatedAt": "2026-12-17T09:20:16.085Z",
     "auditedAt": "2026-12-17T09:20:16.085Z",

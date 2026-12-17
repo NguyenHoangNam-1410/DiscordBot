@@ -20,6 +20,7 @@ function embedSize(embed) {
 function createDispatcher({
   resolveChannel,
   send,
+  explain = () => undefined,
   logger = null,
   flushMs = 2500,
   maxQueue = 100,
@@ -108,7 +109,11 @@ function createDispatcher({
           });
         } catch (error) {
           logger?.warn(
-            { channelId, code: error.code || error.name },
+            {
+              channelId,
+              code: error.code || error.name,
+              missing: error.code === 50013 ? explain(channel) : undefined,
+            },
             "could not send server log",
           );
           // Không gửi được (mất quyền, kênh bị xóa…): bỏ lô này, không thử lại liên tục.

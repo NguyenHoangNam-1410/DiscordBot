@@ -30,6 +30,9 @@ function createServerLog({
       },
       // Kênh nhận log luôn được gửi, kể cả khi nằm trong danh sách kênh chặn bot.
       send: (channel, payload) => runUnblocked(() => channel.send(payload)),
+      // Ghi rõ quyền còn thiếu khi Discord trả 50013 (Missing Permissions).
+      explain: (channel) =>
+        require("./permissions").missingLogPermissions(channel),
     });
   let pruneTimer = null;
 
