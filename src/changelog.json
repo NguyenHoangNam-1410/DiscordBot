@@ -1,5 +1,17 @@
 [
   {
+    "id": "ec5c0d19-5c7c-421c-9371-98be6fa1c4cc",
+    "updatedAt": "2026-12-17T07:17:48.857Z",
+    "auditedAt": "2026-12-17T07:17:48.857Z",
+    "title": "Chọn role nhanh hơn trong Phân quyền lệnh",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Ô chọn role trong /admin web có tìm kiếm (gõ không dấu cũng được), bỏ ký tự @ và hiện màu của role cả trong danh sách lẫn nhãn đã chọn.",
+      "Dùng phím mũi tên lên/xuống và Enter để thêm role nhanh, Esc để đóng danh sách."
+    ]
+  },
+  {
     "id": "4f303cb9-ced2-4ffa-9cdd-fdb6399e9064",
     "updatedAt": "2026-12-17T07:09:22.520Z",
     "auditedAt": "2026-12-17T07:09:22.520Z",

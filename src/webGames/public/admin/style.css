@@ -421,27 +421,38 @@ main {
   margin-bottom: 10px;
 }
 .role-chip {
+  --role: var(--muted);
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--role) 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--role) 55%, var(--line));
   border-radius: 999px;
   padding: 3px 4px 3px 10px;
   font-size: 13px;
+  font-weight: 600;
   max-width: 100%;
 }
-.role-chip > span:nth-child(2) {
+.role-chip.plain {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+.role-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.role-chip .dot {
+.role-chip .dot,
+.role-option .dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--role, var(--muted));
   flex-shrink: 0;
+}
+.plain .dot {
+  background: transparent;
+  border: 2px solid var(--muted);
 }
 .role-chip .remove {
   border: 0;
@@ -452,15 +463,64 @@ main {
   padding: 0 6px;
   color: var(--muted);
 }
+.role-picker {
+  position: relative;
+  max-width: 340px;
+}
 .picker {
   width: 100%;
-  max-width: 320px;
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--text);
   font: inherit;
+}
+.role-options {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
+}
+.role-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  /* Pha với màu chữ để role màu nhạt (vàng, trắng) vẫn đọc được trên cả nền sáng và tối. */
+  color: color-mix(in srgb, var(--role, var(--text)) 72%, var(--text));
+}
+.role-option.plain {
+  color: var(--text);
+}
+.role-option .role-name {
+  flex: 1;
+  min-width: 0;
+}
+.role-option.active {
+  background: color-mix(
+    in srgb,
+    var(--role, var(--accent)) 16%,
+    var(--panel-2)
+  );
+}
+.role-empty {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 13px;
 }
 [hidden] {
   display: none !important;
