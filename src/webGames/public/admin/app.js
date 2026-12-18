@@ -399,15 +399,13 @@
       el(
         "p",
         "muted perm-note",
-        "Giới hạn slash command bất kỳ cho role chọn sẵn. Lệnh chưa cấp role nào thì ai cũng dùng được; nhóm admin luôn dùng được.",
+        "Giới hạn slash command hoặc lệnh chữ (gõ bằng prefix cũng bị giới hạn) cho role chọn sẵn. Lệnh chưa cấp role nào thì ai cũng dùng được; nhóm admin luôn dùng được.",
       ),
     );
-    const descriptions = new Map(
-      (perms.commands || []).map((command) => [
-        command.name,
-        command.description,
-      ]),
+    const catalog = new Map(
+      (perms.commands || []).map((command) => [command.name, command]),
     );
+    const display = (name) => `${catalog.get(name)?.text ? "!" : "/"}${name}`;
     const keys = Object.keys(permDraft)
       .filter((key) => key.startsWith("cmd:"))
       .sort();
@@ -415,8 +413,8 @@
       list.append(
         permCard(
           key,
-          `/${commandName(key)}`,
-          descriptions.get(commandName(key)),
+          display(commandName(key)),
+          catalog.get(commandName(key))?.description,
           {
             code: "lệnh",
             empty: "Chưa cấp role nào — ai cũng dùng được.",
@@ -445,7 +443,7 @@
         const option = el(
           "option",
           "",
-          `/${command.name} — ${command.description}`,
+          `${display(command.name)} — ${command.description}`,
         );
         option.value = command.name;
         select.append(option);

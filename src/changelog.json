@@ -1,5 +1,17 @@
 [
   {
+    "id": "79a9435d-2050-4524-9bb7-1968b1027e73",
+    "updatedAt": "2026-12-18T02:41:48.355Z",
+    "auditedAt": "2026-12-18T02:41:48.355Z",
+    "title": "Giới hạn được !steal và lệnh gõ bằng prefix",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Mục Lệnh tự chọn trong Phân quyền giờ có cả lệnh chữ !steal.",
+      "Lệnh đã giới hạn cho role cũng bị giới hạn khi gõ bằng prefix (ví dụ !poker, !xidach), không còn lách qua được."
+    ]
+  },
+  {
     "id": "7c7dc6bf-71f6-4b28-bdd9-4a6f56b757ab",
     "updatedAt": "2026-12-18T02:36:31.293Z",
     "auditedAt": "2026-12-18T02:36:31.293Z",

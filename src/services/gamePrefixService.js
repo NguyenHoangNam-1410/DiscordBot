@@ -192,6 +192,13 @@ async function handleGamePrefix(message) {
   }
   let command = COMMANDS[name];
   if (!command) return false;
+  if (
+    await require("./permissionService").denyMessageCommand(
+      message,
+      command.data?.name || name,
+    )
+  )
+    return true;
 
   let options = {};
   if (name === "blackjack") {

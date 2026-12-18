@@ -276,6 +276,10 @@ function createStickerHandler({
     if (!content.startsWith(prefix)) return false;
     const [command, ...args] = content.slice(prefix.length).trim().split(/\s+/);
     if (command.toLowerCase() !== "steal") return false;
+    if (
+      await require("./permissionService").denyMessageCommand(message, "steal")
+    )
+      return true;
     const mentions = { parse: [], repliedUser: false };
     const reply = (content) =>
       message.reply({ content, allowedMentions: mentions });
