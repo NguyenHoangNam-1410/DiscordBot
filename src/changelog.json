@@ -1,5 +1,17 @@
 [
   {
+    "id": "eb498e89-8188-4c9a-9fa3-67caeedebe82",
+    "updatedAt": "2026-12-18T01:28:02.609Z",
+    "auditedAt": "2026-12-18T01:28:02.609Z",
+    "title": "Chat log hiện ảnh và sticker của tin bị xóa",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Log tin bị xóa giờ hiện ảnh đính kèm (ảnh đầu tiên) và sticker giống Dyno; file khác hiện thành link.",
+      "Ảnh dùng link của Discord nên tin bị xóa quá khoảng 1 ngày có thể không còn ảnh; sticker động dạng Lottie chỉ ghi tên."
+    ]
+  },
+  {
     "id": "f3c39ef8-f663-4cba-8563-cac93d9b2988",
     "updatedAt": "2026-12-17T10:40:07.433Z",
     "auditedAt": "2026-12-17T10:40:07.433Z",

@@ -112,9 +112,17 @@ function createServerLog({
         message.author.username,
       authorAvatar: message.author.displayAvatarURL?.({ size: 128 }) || null,
       content: message.content || "",
-      attachments: [...(message.attachments?.values?.() || [])].map(
-        (file) => file.name,
-      ),
+      // Chỉ lưu link CDN của Discord (không tải file về), nên không tốn RAM hay băng thông.
+      attachments: [...(message.attachments?.values?.() || [])].map((file) => ({
+        name: file.name,
+        url: file.url || null,
+        type: file.contentType || null,
+      })),
+      stickers: [...(message.stickers?.values?.() || [])].map((sticker) => ({
+        id: sticker.id,
+        name: sticker.name,
+        format: sticker.format,
+      })),
       createdAt: message.createdTimestamp || now(),
     };
   }

@@ -73,6 +73,15 @@ function createServerLogStore(db, { now = Date.now } = {}) {
     CREATE INDEX IF NOT EXISTS idx_server_log_messages_created
       ON server_log_messages(created_at);
   `);
+  // Bảng cũ chưa có cột sticker.
+  const columns = db
+    .prepare("PRAGMA table_info(server_log_messages)")
+    .all()
+    .map((column) => column.name);
+  if (!columns.includes("stickers"))
+    db.exec(
+      "ALTER TABLE server_log_messages ADD COLUMN stickers TEXT NOT NULL DEFAULT '[]'",
+    );
   const cache = new Map();
   const statements = {
     getConfig: db.prepare(
@@ -84,9 +93,9 @@ function createServerLogStore(db, { now = Date.now } = {}) {
       setting_value=excluded.setting_value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
     ),
     save: db.prepare(
-      `INSERT INTO server_log_messages(message_id,guild_id,channel_id,author_id,author_name,author_avatar,content,attachments,created_at)
-      VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(message_id) DO UPDATE SET
-      content=excluded.content, attachments=excluded.attachments`,
+      `INSERT INTO server_log_messages(message_id,guild_id,channel_id,author_id,author_name,author_avatar,content,attachments,stickers,created_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(message_id) DO UPDATE SET
+      content=excluded.content, attachments=excluded.attachments, stickers=excluded.stickers`,
     ),
     get: db.prepare("SELECT * FROM server_log_messages WHERE message_id=?"),
     remove: db.prepare("DELETE FROM server_log_messages WHERE message_id=?"),
@@ -102,7 +111,13 @@ function createServerLogStore(db, { now = Date.now } = {}) {
           authorName: row.author_name,
           authorAvatar: row.author_avatar,
           content: row.content,
-          attachments: JSON.parse(row.attachments || "[]"),
+          // Bản cũ chỉ lưu tên file (chuỗi); bản mới lưu { name, url, type }.
+          attachments: JSON.parse(row.attachments || "[]").map((file) =>
+            typeof file === "string"
+              ? { name: file, url: null, type: null }
+              : file,
+          ),
+          stickers: JSON.parse(row.stickers || "[]"),
           createdAt: row.created_at,
         }
       : null;
@@ -143,6 +158,7 @@ function createServerLogStore(db, { now = Date.now } = {}) {
         message.authorAvatar || null,
         String(message.content || "").slice(0, MAX_CONTENT),
         JSON.stringify((message.attachments || []).slice(0, 10)),
+        JSON.stringify((message.stickers || []).slice(0, 3)),
         message.createdAt || now(),
       );
     },
