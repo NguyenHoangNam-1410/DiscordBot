@@ -52,7 +52,6 @@ function createAutomod({
     );
 
   function exempt(message, config) {
-    if (permissions.isAdminGroup(permissions.fromMessage(message))) return true;
     if (!config.exemptRoles.length) return false;
     const roles = message.member?.roles?.cache;
     return Boolean(roles && config.exemptRoles.some((id) => roles.has(id)));

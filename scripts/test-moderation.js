@@ -513,12 +513,42 @@ async function testWebConfig({ guild }) {
   );
 }
 
+// Bot tự xử lý (automod): chủ bot không được miễn, chỉ thứ tự role Discord chặn.
+async function testBotModerator() {
+  const service = createModeration({
+    store: createModerationStore(db),
+    now: () => Date.UTC(2026, 11, 18, 8, 0),
+  });
+  const guild = makeGuild();
+  service.start({
+    user: { id: BOT },
+    guilds: { cache: new Map([[GUILD, guild]]) },
+  });
+  const ctx = (targetId) => ({
+    guild,
+    moderator: guild.members.me,
+    targetId,
+    reason: "Automod: từ cấm",
+  });
+  await assert.rejects(service.run("kick", ctx(SERVER_OWNER)), {
+    code: "OWNER",
+  });
+  guild.addMember(HIGH, [R.bigMute]);
+  await assert.rejects(service.run("kick", ctx(HIGH)), {
+    code: "HIERARCHY",
+  });
+  await service.run("kick", ctx(OWNER_BOT));
+  assert.equal(guild.membersMap.has(OWNER_BOT), false);
+  service.stop();
+}
+
 async function main() {
   testDuration();
   testParse();
   const state = await testService();
   await testPrefix(state);
   await testWebConfig(state);
+  await testBotModerator();
   console.log("moderation tests passed");
 }
 

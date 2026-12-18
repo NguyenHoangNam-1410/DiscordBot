@@ -1,5 +1,17 @@
 [
   {
+    "id": "5bbf6394-d8d0-471b-ae1d-acb495afd68f",
+    "updatedAt": "2026-12-18T01:50:55.888Z",
+    "auditedAt": "2026-12-18T01:50:55.888Z",
+    "title": "Automod xét cả admin",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Automod không còn tự miễn cho admin và chủ bot: ai vi phạm cũng bị xóa tin và xử lý.",
+      "Chỉ role trong mục Miễn trừ được bỏ qua; mute/kick/ban chỉ bị chặn bởi thứ tự role của Discord (chủ server, người có role cao hơn bot)."
+    ]
+  },
+  {
     "id": "eb498e89-8188-4c9a-9fa3-67caeedebe82",
     "updatedAt": "2026-12-18T01:28:02.609Z",
     "auditedAt": "2026-12-18T01:28:02.609Z",

@@ -728,7 +728,7 @@
       el(
         "p",
         "muted",
-        "Người có role này không bị automod xử lý. Nhóm admin luôn được miễn.",
+        "Người có role này không bị automod xử lý. Admin không được miễn tự động: phải thêm role của họ vào đây.",
       ),
     );
     exempt.append(
@@ -1042,7 +1042,7 @@
           trap.enabled &&
           (trap.channelId !== before.channelId || !before.enabled) &&
           !window.confirm(
-            `Mọi người (trừ admin và role được miễn) chat ở #${channel?.name || "?"} sẽ bị ${trap.action === "ban" ? "ban" : "xử lý"}. Chắc chắn đây là kênh trống?`,
+            `Mọi người (trừ role được miễn, kể cả admin) chat ở #${channel?.name || "?"} sẽ bị ${trap.action === "ban" ? "ban" : "xử lý"}. Chắc chắn đây là kênh trống?`,
           )
         )
           return;
