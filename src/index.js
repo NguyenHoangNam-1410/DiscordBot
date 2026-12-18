@@ -47,11 +47,8 @@ const {
   installSendGuard,
   isChannelBlocked,
 } = require("./services/channelBlockService");
-const {
-  isAdminMessage,
-  runAsAdmin,
-  runUnblocked,
-} = require("./services/permissionService");
+const permissions = require("./services/permissionService");
+const { isAdminMessage, runAsAdmin, runUnblocked } = permissions;
 
 if (!process.env.DISCORD_TOKEN)
   throw new Error("Missing DISCORD_TOKEN in .env");
@@ -368,6 +365,18 @@ async function handleInteraction(interaction) {
     if (!command)
       return interaction.reply({
         content: "Lệnh này không có trong phiên bản game bot.",
+        flags: MessageFlags.Ephemeral,
+      });
+    // Lệnh tự chọn trong Phân quyền: chỉ role được cấp (và nhóm admin) dùng được.
+    if (
+      interaction.guildId &&
+      !permissions.canUseCommand(
+        permissions.fromInteraction(interaction),
+        interaction.commandName,
+      )
+    )
+      return interaction.reply({
+        content: `Bạn không có quyền dùng **/${interaction.commandName}** ở server này.`,
         flags: MessageFlags.Ephemeral,
       });
     await command.execute(interaction);
