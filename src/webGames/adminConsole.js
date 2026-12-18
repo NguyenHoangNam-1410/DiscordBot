@@ -36,6 +36,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/giveaway.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "giveaway.js")),
+      },
+    ],
+    [
       "/admin/style.css",
       {
         type: "text/css; charset=utf-8",
@@ -48,7 +55,8 @@ function createAdminConsole({
       for (const [key, value] of map)
         if (value.expires <= now()) map.delete(key);
   }
-  function issueTicket(guildId, userId) {
+  // options.path: trang mở sẵn sau khi đăng nhập, ví dụ "giveaway/12".
+  function issueTicket(guildId, userId, options = {}) {
     prune();
     for (const [key, value] of tickets)
       if (value.guildId === guildId && value.userId === userId)
@@ -62,7 +70,10 @@ function createAdminConsole({
       expires: now() + TICKET_MS,
     });
     // Mã nằm sau dấu # nên không đi vào request HTTP, log proxy hay Referer.
-    return `${config.origin}/admin/#ticket=${ticket}`;
+    const page = /^giveaway(?:\/\d{1,9})?$/.test(options.path || "")
+      ? options.path
+      : "";
+    return `${config.origin}/admin/${page}#ticket=${ticket}`;
   }
   function fail(status, message) {
     return Object.assign(new Error(message), { httpStatus: status });
@@ -78,7 +89,24 @@ function createAdminConsole({
         "Bạn không còn quyền admin trong server này hoặc bot đã rời server.",
       );
   }
-  async function session(req, cookieValue) {
+  // Người chỉ có quyền "giveaway" (không phải admin) chỉ vào được mục Giveaway.
+  async function hasGiveaway(guildId, userId) {
+    try {
+      if (await backend.isAdmin(guildId, userId)) return true;
+      return Boolean(await backend.canGiveaway?.(guildId, userId));
+    } catch {
+      return false;
+    }
+  }
+  async function requireAccess(guildId, userId, scope) {
+    if (scope !== "giveaway") return requireAdmin(guildId, userId);
+    if (!(await hasGiveaway(guildId, userId)))
+      throw fail(
+        403,
+        "Bạn không còn quyền quản lý giveaway trong server này hoặc bot đã rời server.",
+      );
+  }
+  async function session(req, cookieValue, scope = "full") {
     const sid = cookieValue(req, COOKIE);
     const value = sid && sessions.get(sid);
     if (!value || value.expires <= now()) {
@@ -88,13 +116,15 @@ function createAdminConsole({
         "Phiên quản trị đã hết hạn. Dùng lệnh /admin web trong Discord để lấy link mới.",
       );
     }
-    await requireAdmin(value.guildId, value.userId);
+    await requireAccess(value.guildId, value.userId, scope);
     return { sid, ...value };
   }
   // Trả về true nếu request thuộc trang quản trị.
   async function handle(req, res, url, { json, body, allowed, cookieValue }) {
-    if (req.method === "GET" && assets.has(url.pathname)) {
-      const asset = assets.get(url.pathname);
+    // Trang giveaway (/admin/giveaway, /admin/giveaway/12) dùng chung index.html.
+    const deepLink = /^\/admin\/giveaway(?:\/\d{1,9})?$/.test(url.pathname);
+    if (req.method === "GET" && (assets.has(url.pathname) || deepLink)) {
+      const asset = deepLink ? page : assets.get(url.pathname);
       res.writeHead(200, { "Content-Type": asset.type });
       res.end(asset.data);
       return true;
@@ -114,7 +144,7 @@ function createAdminConsole({
           "Link đã dùng hoặc hết hạn. Dùng lệnh /admin web trong Discord để lấy link mới.",
         );
       tickets.delete(ticket);
-      await requireAdmin(access.guildId, access.userId);
+      await requireAccess(access.guildId, access.userId, "giveaway");
       prune();
       if (sessions.size >= 1000) throw fail(503, "Máy chủ đang bận.");
       const sid = token();
@@ -138,6 +168,88 @@ function createAdminConsole({
         `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=0${config.secure ? "; Secure" : ""}`,
       );
       json(res, 200, { ok: true });
+      return true;
+    }
+    if (req.method === "GET" && route === "/session") {
+      const current = await session(req, cookieValue, "giveaway");
+      let full = false;
+      try {
+        full = await backend.isAdmin(current.guildId, current.userId);
+      } catch {}
+      json(res, 200, {
+        scope: full ? "full" : "giveaway",
+        userId: current.userId,
+        expiresAt: current.expires,
+      });
+      return true;
+    }
+    const giveawayRoute = route.match(
+      /^\/giveaways(?:\/(new|\d{1,9})(?:\/(start|end|cancel|reroll))?)?$/,
+    );
+    if (giveawayRoute) {
+      const current = await session(req, cookieValue, "giveaway");
+      const [, ref, action] = giveawayRoute;
+      const log = (what) =>
+        logger?.info(
+          { guildId: current.guildId, userId: current.userId, ref, what },
+          "admin giveaway action",
+        );
+      if (!ref && req.method === "GET") {
+        json(
+          res,
+          200,
+          await backend.listGiveaways(current.guildId, current.userId),
+        );
+        return true;
+      }
+      if (ref && ref !== "new" && !action && req.method === "GET") {
+        json(res, 200, await backend.getGiveaway(current.guildId, ref));
+        return true;
+      }
+      if (ref && req.method === "POST") {
+        const input = await body(req, 32 * 1024);
+        let result;
+        if (action) {
+          if (ref === "new") throw fail(400, "Hãy lưu giveaway trước.");
+          result = await backend.giveawayAction(
+            current.guildId,
+            ref,
+            action,
+            input,
+          );
+        } else
+          result = await backend.saveGiveaway(
+            current.guildId,
+            ref === "new" ? null : ref,
+            input.giveaway,
+            current.userId,
+          );
+        log(action || (ref === "new" ? "create" : "save"));
+        json(res, 200, result);
+        return true;
+      }
+    }
+    if (route === "/giveaway-config" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const { config: input } = await body(req, MAX_BODY);
+      const saved = await backend.setGiveawayConfig(
+        current.guildId,
+        input,
+        current.userId,
+      );
+      logger?.info(
+        { guildId: current.guildId, userId: current.userId },
+        "admin updated giveaway config",
+      );
+      json(res, 200, saved);
+      return true;
+    }
+    const userRoute = route.match(/^\/users\/(\d{17,20})$/);
+    if (userRoute && req.method === "GET") {
+      const current = await session(req, cookieValue, "giveaway");
+      const user = await backend.resolveUser(current.guildId, userRoute[1]);
+      if (!user) throw fail(404, "Không tìm thấy người dùng.");
+      json(res, 200, user);
       return true;
     }
     if (route === "/channels" && ["GET", "POST"].includes(req.method)) {

@@ -1,0 +1,1009 @@
+"use strict";
+
+// Tab Giveaway của trang quản trị. app.js gọi window.AdminGiveaway(kit) với các hàm dùng chung.
+window.AdminGiveaway = (kit) => {
+  const { $, el, api, status, rolePicker, roleChip, fold } = kit;
+  const LIMITS = {
+    title: 255,
+    content: 700,
+    prize: 50,
+    winners: 20,
+    roles: 10,
+  };
+  const STATUS = {
+    draft: ["Nháp", "draft"],
+    running: ["Đang chạy", "running"],
+    ended: ["Đã kết thúc", "ended"],
+    cancelled: ["Đã hủy", "cancelled"],
+  };
+  let list = null; // dữ liệu chung: kênh, role, cấu hình, danh sách
+  let current = null; // giveaway đang mở (null = trang danh sách)
+  let draft = null;
+  let savedJson = "";
+  let configDraft = null;
+  let busy = false;
+
+  // ---- Cú pháp Discord: <#id>, <@&id>, <@id>, @id, #id, ID thô ----------------
+  function refIds(text) {
+    const ids = [];
+    for (const match of String(text || "").matchAll(
+      /<(?:#|@&|@!?)(\d{17,20})>|[@#]?(\d{17,20})/g,
+    ))
+      ids.push(match[1] || match[2]);
+    return ids;
+  }
+  const vnParts = (ms) => {
+    const date = new Date(ms + 7 * 3_600_000);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+  };
+  const fromVn = (value) => {
+    const match = String(value || "").match(
+      /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/,
+    );
+    if (!match) return null;
+    const [y, mo, d, h, mi] = match.slice(1).map(Number);
+    return Date.UTC(y, mo - 1, d, h - 7, mi);
+  };
+  const vnText = (ms) =>
+    new Intl.DateTimeFormat("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(ms);
+  const roleById = (id) => list.roles.find((role) => role.id === id);
+  const channelItems = () =>
+    list.channels.map((channel) => ({
+      id: channel.id,
+      name: (channel.kind === "announcement" ? "📢 " : "#") + channel.name,
+      color: null,
+    }));
+
+  function badge(state) {
+    const [text, kind] = STATUS[state] || [state, ""];
+    return el("span", `ga-status ${kind}`, text);
+  }
+  function dirty() {
+    return Boolean(current && draft && JSON.stringify(draft) !== savedJson);
+  }
+
+  // ---- Danh sách -----------------------------------------------------------
+  function renderList() {
+    const body = $("giveaway-body");
+    body.replaceChildren();
+    const head = el("div", "ga-head");
+    head.append(el("h2", "", "Giveaway"));
+    const create = el("button", "primary", "＋ Tạo giveaway");
+    create.type = "button";
+    create.addEventListener("click", () => open("new"));
+    head.append(create);
+    body.append(head);
+    body.append(
+      el(
+        "p",
+        "muted",
+        "Tạo nhanh bằng /giveaway tao trong Discord hoặc bấm Tạo giveaway. Người dùng bấm nút trên hộp giveaway để tham gia; bot tự công bố kết quả khi hết giờ.",
+      ),
+    );
+    if (list.canConfigure) body.append(configCard());
+    const items = el("div", "ga-list");
+    if (!list.giveaways.length)
+      items.append(el("p", "muted", "Chưa có giveaway nào."));
+    for (const item of list.giveaways) {
+      const row = el("button", "ga-row");
+      row.type = "button";
+      row.append(el("span", "ga-seq", `#${item.seq}`));
+      const info = el("span", "ga-info");
+      info.append(el("span", "ga-title", item.title || "Chưa có tiêu đề"));
+      const meta = [];
+      if (item.prize) meta.push(`🎁 ${item.prize}`);
+      if (item.status === "running")
+        meta.push(`⏰ ${vnText(item.endsAt)}`, `👥 ${item.entries}`);
+      if (item.status === "ended")
+        meta.push(
+          `🏆 ${item.winnerIds.length}/${item.winners}`,
+          `👥 ${item.entries}`,
+        );
+      info.append(el("span", "muted ga-meta", meta.join(" · ")));
+      row.append(info, badge(item.status));
+      row.addEventListener("click", () => open(item.seq));
+      items.append(row);
+    }
+    body.append(items);
+  }
+
+  function configCard() {
+    const saved = JSON.stringify(list.config);
+    configDraft = configDraft || JSON.parse(saved);
+    const card = el("section", "perm");
+    const head = el("div", "perm-head");
+    head.append(el("div", "perm-title", "Cấu hình chung"));
+    card.append(head);
+    card.append(
+      el(
+        "p",
+        "muted",
+        "Lời nhắn gửi kèm hộp giveaway khi bắt đầu. {ping} = role đề cập (mặc định là role ping này), {title} = tiêu đề, {prize} = phần thưởng.",
+      ),
+    );
+    card.append(
+      singleRole("Role ping", configDraft.pingRoleId, (id) => {
+        configDraft.pingRoleId = id;
+        renderList();
+      }),
+    );
+    const area = el("textarea", "am-words ga-announce");
+    area.maxLength = 500;
+    area.value = configDraft.announce;
+    area.setAttribute("aria-label", "Lời nhắn khi bắt đầu");
+    area.addEventListener("input", () => {
+      configDraft.announce = area.value;
+      save.disabled = JSON.stringify(configDraft) === saved;
+    });
+    card.append(area);
+    const save = el("button", "primary", "Lưu cấu hình chung");
+    save.type = "button";
+    save.disabled = JSON.stringify(configDraft) === saved;
+    save.addEventListener("click", async () => {
+      try {
+        list.config = await api("/giveaway-config", {
+          method: "POST",
+          body: JSON.stringify({ config: configDraft }),
+        });
+        configDraft = null;
+        status("✅ Đã lưu cấu hình giveaway.", "ok");
+        renderList();
+      } catch (error) {
+        status(error.message, "error");
+      }
+    });
+    const row = el("div", "ga-actions");
+    row.append(save);
+    card.append(row);
+    if (JSON.stringify(configDraft) !== saved) card.classList.add("changed");
+    return card;
+  }
+
+  // ---- Ô chọn role/kênh (gõ tên hoặc dán <@&id>, <#id>) ------------------------
+  function pickerWithRefs(key, label, options) {
+    const box = rolePicker(key, label, options);
+    const input = box.querySelector("input");
+    // Dán cú pháp Discord rồi Enter: thêm thẳng theo ID.
+    input.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Enter") return;
+        const ids = refIds(input.value);
+        if (!ids.length) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const items = options.roles.filter(
+          (item) => ids.includes(item.id) && !options.taken(item),
+        );
+        if (!items.length) {
+          status(
+            `Không tìm thấy ${label.toLowerCase()} theo ID đã nhập.`,
+            "error",
+          );
+          return;
+        }
+        if (options.onChooseMany) options.onChooseMany(items);
+        else options.onChoose(items[0]);
+      },
+      true,
+    );
+    return box;
+  }
+  function singleRole(label, value, set, disabled = false) {
+    const wrap = el("div");
+    const row = el("div", "log-row");
+    row.append(el("span", "", label));
+    wrap.append(row);
+    const chips = el("div", "chips");
+    const role = value && roleById(value);
+    if (role) chips.append(roleChip(role, label, !disabled, () => set(null)));
+    else chips.append(el("span", "muted", "Chưa chọn."));
+    wrap.append(chips);
+    if (!disabled)
+      wrap.append(
+        pickerWithRefs("ga-" + label, label, {
+          roles: list.roles,
+          taken: (item) => item.id === value,
+          onChoose: (item) => set(item.id),
+          placeholder: "＋ Tìm role hoặc dán <@&ID>…",
+          ariaLabel: label,
+        }),
+      );
+    return wrap;
+  }
+  function multiRole(label, ids, set, { exclude = [], hint = "" } = {}) {
+    const wrap = el("div");
+    const row = el("div", "log-row");
+    row.append(el("span", "", `${label} (${ids.length}/${LIMITS.roles})`));
+    wrap.append(row);
+    if (hint) wrap.append(el("p", "muted small-note", hint));
+    const chips = el("div", "chips");
+    for (const id of ids) {
+      const role = roleById(id);
+      if (role)
+        chips.append(
+          roleChip(role, label, true, () =>
+            set(ids.filter((other) => other !== id)),
+          ),
+        );
+    }
+    if (!ids.length) chips.append(el("span", "muted", "Không có."));
+    wrap.append(chips);
+    if (ids.length < LIMITS.roles)
+      wrap.append(
+        pickerWithRefs("ga-" + label, label, {
+          roles: list.roles,
+          taken: (item) => ids.includes(item.id) || exclude.includes(item.id),
+          onChoose: (item) => set([...ids, item.id].sort()),
+          onChooseMany: (items) =>
+            set(
+              [...new Set([...ids, ...items.map((item) => item.id)])]
+                .slice(0, LIMITS.roles)
+                .sort(),
+            ),
+          placeholder: "＋ Tìm role hoặc dán <@&ID>…",
+          ariaLabel: `Thêm ${label.toLowerCase()}`,
+        }),
+      );
+    return wrap;
+  }
+
+  // ---- Trình sửa -------------------------------------------------------------
+  function toDraft(giveaway) {
+    return {
+      channelId: giveaway.channelId || null,
+      title: giveaway.title || "",
+      content: giveaway.content || "",
+      prize: giveaway.prize || "",
+      winners: giveaway.winners || 1,
+      timeMode: giveaway.duration || !giveaway.endsAt ? "duration" : "at",
+      duration: giveaway.duration || "",
+      at: giveaway.endsAt ? vnParts(giveaway.endsAt) : "",
+      emoji: giveaway.emoji || "🎉",
+      requiredRoles: giveaway.requiredRoles || [],
+      bannedRoles: giveaway.bannedRoles || [],
+      mentionRoles: giveaway.mentionRoles ?? null,
+      rewardRoleId: giveaway.rewardRoleId || null,
+      sponsorId: giveaway.sponsorId || null,
+      sponsor: giveaway.sponsor || null,
+    };
+  }
+  function payload() {
+    const out = {
+      channelId: draft.channelId,
+      title: draft.title,
+      content: draft.content,
+      prize: draft.prize,
+      winners: Number(draft.winners),
+      emoji: draft.emoji,
+      requiredRoles: draft.requiredRoles,
+      bannedRoles: draft.bannedRoles,
+      mentionRoles: draft.mentionRoles,
+      rewardRoleId: draft.rewardRoleId,
+      sponsorId: draft.sponsorId,
+    };
+    const timingChanged =
+      !current.id ||
+      current.status === "draft" ||
+      JSON.stringify([draft.timeMode, draft.duration, draft.at]) !==
+        JSON.stringify(
+          (({ timeMode, duration, at }) => [timeMode, duration, at])(
+            JSON.parse(savedJson),
+          ),
+        );
+    if (timingChanged) {
+      if (draft.timeMode === "at") out.endsAt = fromVn(draft.at);
+      else out.duration = draft.duration.trim();
+    }
+    if (current.status === "running") delete out.channelId;
+    return out;
+  }
+  function field(label, node, note) {
+    const wrap = el("label", "ga-field");
+    const head = el("span", "ga-label", label);
+    wrap.append(head, node);
+    if (note) wrap.append(el("span", "muted small-note", note));
+    return wrap;
+  }
+  function counter(input, max) {
+    const count = el("span", "ga-count", `${input.value.length}/${max}`);
+    input.addEventListener("input", () => {
+      count.textContent = `${input.value.length}/${max}`;
+    });
+    return count;
+  }
+  function textInput(key, max, { area = false, placeholder = "" } = {}) {
+    const input = el(
+      area ? "textarea" : "input",
+      area ? "am-words" : "ga-input",
+    );
+    input.maxLength = max;
+    input.value = draft[key];
+    input.placeholder = placeholder;
+    input.disabled = locked();
+    input.addEventListener("input", () => {
+      draft[key] = input.value;
+      changed();
+    });
+    const wrap = el("div", "ga-text");
+    wrap.append(input, counter(input, max));
+    return wrap;
+  }
+  const locked = () =>
+    current.status === "ended" || current.status === "cancelled";
+
+  function renderEditor() {
+    const body = $("giveaway-body");
+    body.replaceChildren();
+    const back = el("button", "ghost small", "← Danh sách");
+    back.type = "button";
+    back.addEventListener("click", () => {
+      if (dirty() && !confirm("Bỏ các thay đổi chưa lưu?")) return;
+      close();
+    });
+    const head = el("div", "ga-head");
+    const title = el(
+      "h2",
+      "",
+      current.id ? `Giveaway #${current.seq}` : "Giveaway mới",
+    );
+    head.append(back, title);
+    if (current.id) head.append(badge(current.status));
+    body.append(head);
+    if (current.status === "running")
+      body.append(
+        el(
+          "p",
+          "muted",
+          `Đang chạy · ${current.entries} người tham gia · kết thúc ${vnText(current.endsAt)} (giờ VN). Sửa nội dung sẽ cập nhật ngay hộp giveaway.`,
+        ),
+      );
+    if (current.status === "ended") {
+      const won = (current.winnerUsers || []).filter(Boolean);
+      body.append(
+        el(
+          "p",
+          "muted",
+          `Đã kết thúc ${vnText(current.endedAt)} · ${current.entries} người tham gia · người thắng: ${
+            won.length ? won.map((user) => user.name).join(", ") : "không có"
+          }`,
+        ),
+      );
+    }
+
+    const grid = el("div", "ga-grid");
+    const form = el("section", "perm ga-form");
+    // Kênh
+    const channelWrap = el("div");
+    const chosen = channelItems().find((item) => item.id === draft.channelId);
+    const chips = el("div", "chips");
+    if (chosen)
+      chips.append(
+        roleChip(
+          chosen,
+          "kênh",
+          !locked() && current.status !== "running",
+          () => {
+            draft.channelId = null;
+            changed(true);
+          },
+        ),
+      );
+    else chips.append(el("span", "muted", "Chưa chọn kênh."));
+    channelWrap.append(chips);
+    if (!locked() && current.status !== "running")
+      channelWrap.append(
+        pickerWithRefs("ga-channel", "Kênh", {
+          roles: channelItems(),
+          taken: (item) => item.id === draft.channelId,
+          onChoose: (item) => {
+            draft.channelId = item.id;
+            changed(true);
+          },
+          placeholder: chosen
+            ? "Đổi kênh: tìm tên hoặc dán <#ID>…"
+            : "＋ Tìm kênh hoặc dán <#ID>…",
+          ariaLabel: "Chọn kênh giveaway",
+        }),
+      );
+    form.append(
+      field(
+        "Kênh",
+        channelWrap,
+        current.status === "running"
+          ? "Giveaway đang chạy, không đổi kênh được."
+          : "",
+      ),
+    );
+    form.append(
+      field(
+        "Tiêu đề",
+        textInput("title", LIMITS.title, {
+          placeholder: "Ví dụ: Quà Giáng sinh",
+        }),
+        "Hiện in hoa, in đậm trên cùng hộp.",
+      ),
+    );
+    form.append(
+      field(
+        "Nội dung",
+        textInput("content", LIMITS.content, {
+          area: true,
+          placeholder: "Mô tả, luật chơi, cách nhận thưởng…",
+        }),
+      ),
+    );
+    form.append(
+      field(
+        "Phần thưởng",
+        textInput("prize", LIMITS.prize, {
+          placeholder: "Ví dụ: Nitro 1 tháng",
+        }),
+      ),
+    );
+
+    const winners = el("input", "am-number");
+    winners.type = "number";
+    winners.min = 1;
+    winners.max = LIMITS.winners;
+    winners.value = draft.winners;
+    winners.disabled = locked();
+    winners.addEventListener("input", () => {
+      draft.winners = winners.value;
+      changed();
+    });
+    form.append(
+      field(
+        "Số người thắng",
+        winners,
+        `1–${LIMITS.winners} người, không trùng nhau.`,
+      ),
+    );
+
+    // Thời gian: thời lượng hoặc chọn thời điểm trên lịch.
+    const timing = el("div", "ga-timing");
+    const modes = el("div", "ga-modes");
+    for (const [mode, text] of [
+      ["duration", "Thời lượng"],
+      ["at", "Chọn thời điểm"],
+    ]) {
+      const option = el("label", "ga-mode");
+      const radio = el("input");
+      radio.type = "radio";
+      radio.name = "ga-time";
+      radio.checked = draft.timeMode === mode;
+      radio.disabled = locked();
+      radio.addEventListener("change", () => {
+        draft.timeMode = mode;
+        changed(true);
+      });
+      option.append(radio, el("span", "", text));
+      modes.append(option);
+    }
+    timing.append(modes);
+    if (draft.timeMode === "duration") {
+      const input = el("input", "am-duration");
+      input.value = draft.duration;
+      input.placeholder = "1d12h";
+      input.disabled = locked();
+      input.setAttribute("aria-label", "Thời lượng");
+      input.addEventListener("input", () => {
+        draft.duration = input.value;
+        changed();
+      });
+      timing.append(input);
+    } else {
+      const input = el("input", "ga-input ga-datetime");
+      input.type = "datetime-local";
+      input.value = draft.at;
+      input.min = vnParts(Date.now() + 60_000);
+      input.disabled = locked();
+      input.setAttribute("aria-label", "Thời điểm kết thúc (giờ Việt Nam)");
+      input.addEventListener("input", () => {
+        draft.at = input.value;
+        changed();
+      });
+      timing.append(input);
+    }
+    form.append(
+      field(
+        "Kết thúc",
+        timing,
+        locked()
+          ? ""
+          : draft.timeMode === "duration"
+            ? current.status === "running"
+              ? "Tính lại từ lúc lưu. Ví dụ 30m, 2h, 1d12h."
+              : "Tính từ lúc bấm Bắt đầu. Ví dụ 30m, 2h, 1d12h."
+            : "Giờ Việt Nam (UTC+7).",
+      ),
+    );
+
+    const emoji = el("input", "ga-input ga-emoji");
+    emoji.value = draft.emoji;
+    emoji.maxLength = 64;
+    emoji.disabled = locked();
+    emoji.placeholder = "🎉";
+    emoji.addEventListener("input", () => {
+      // :ten: → emoji của server.
+      const named = emoji.value.trim().match(/^:([\w~]{2,32}):$/);
+      const found = named && list.emojis.find((item) => item.name === named[1]);
+      draft.emoji = found
+        ? `<${found.animated ? "a" : ""}:${found.name}:${found.id}>`
+        : emoji.value.trim();
+      changed();
+    });
+    form.append(
+      field(
+        "Emoji nút tham gia",
+        emoji,
+        "Emoji thường (🎉) hoặc emoji server: :tên: hoặc <:tên:ID>.",
+      ),
+    );
+    grid.append(form);
+
+    // Xem trước hộp giveaway.
+    grid.append(preview());
+    body.append(grid);
+
+    // Nâng cao
+    const advanced = el("details", "perm ga-advanced");
+    advanced.open =
+      draft.requiredRoles.length ||
+      draft.bannedRoles.length ||
+      draft.mentionRoles ||
+      draft.rewardRoleId ||
+      draft.sponsorId
+        ? true
+        : false;
+    advanced.append(
+      el("summary", "perm-title", "Cấu hình nâng cao (không bắt buộc)"),
+    );
+    if (!locked()) {
+      advanced.append(
+        multiRole(
+          "Role chỉ định",
+          draft.requiredRoles,
+          (ids) => {
+            draft.requiredRoles = ids;
+            changed(true);
+          },
+          {
+            exclude: draft.bannedRoles,
+            hint: "Có chọn thì chỉ người có ít nhất một role này được tham gia.",
+          },
+        ),
+      );
+      advanced.append(
+        multiRole(
+          "Role cấm",
+          draft.bannedRoles,
+          (ids) => {
+            draft.bannedRoles = ids;
+            changed(true);
+          },
+          {
+            exclude: draft.requiredRoles,
+            hint: "Có role này thì không được tham gia, kể cả khi có role chỉ định.",
+          },
+        ),
+      );
+      advanced.append(mentionEditor());
+      advanced.append(
+        singleRole("Role thưởng", draft.rewardRoleId, (id) => {
+          draft.rewardRoleId = id;
+          changed(true);
+        }),
+      );
+      advanced.append(
+        el(
+          "p",
+          "muted small-note",
+          "Người thắng được bot cấp role này (bot cần quyền Quản lý role, role bot phải cao hơn).",
+        ),
+      );
+      advanced.append(sponsorEditor());
+    } else advanced.append(el("p", "muted", "Giveaway đã kết thúc."));
+    body.append(advanced);
+
+    body.append(actions());
+  }
+
+  function mentionEditor() {
+    const wrap = el("div");
+    const auto = draft.mentionRoles === null;
+    const defaults = draft.requiredRoles.length
+      ? draft.requiredRoles
+      : list.config.pingRoleId
+        ? [list.config.pingRoleId]
+        : [];
+    const row = el("label", "perm-above");
+    const toggle = el("span", "switch toggle");
+    const input = el("input");
+    input.type = "checkbox";
+    input.checked = auto;
+    input.setAttribute("aria-label", "Role đề cập tự động");
+    input.addEventListener("change", () => {
+      draft.mentionRoles = input.checked ? null : [...defaults];
+      changed(true);
+    });
+    toggle.append(input, el("span"));
+    row.append(
+      toggle,
+      el(
+        "span",
+        "",
+        "Role đề cập tự động: role chỉ định, nếu không có thì role ping chung",
+      ),
+    );
+    if (auto) {
+      const head = el("div", "log-row");
+      head.append(el("span", "", "Role đề cập"));
+      wrap.append(head);
+      const chips = el("div", "chips");
+      for (const id of defaults) {
+        const role = roleById(id);
+        if (role) chips.append(roleChip(role, "mention", false));
+      }
+      if (!defaults.length) chips.append(el("span", "muted", "Không ping ai."));
+      wrap.append(chips, row);
+      return wrap;
+    }
+    wrap.append(
+      multiRole("Role đề cập", draft.mentionRoles, (ids) => {
+        draft.mentionRoles = ids;
+        changed(true);
+      }),
+      row,
+    );
+    return wrap;
+  }
+
+  function sponsorEditor() {
+    const wrap = el("div");
+    const head = el("div", "log-row");
+    head.append(el("span", "", "Tài trợ bởi"));
+    wrap.append(head);
+    const chips = el("div", "chips");
+    if (draft.sponsorId) {
+      const user = draft.sponsor || {
+        id: draft.sponsorId,
+        name: draft.sponsorId,
+      };
+      const chip = el("span", "role-chip plain user-chip");
+      if (user.avatar) {
+        const img = el("img", "avatar");
+        img.src = user.avatar;
+        img.alt = "";
+        chip.append(img);
+      }
+      chip.append(el("span", "role-name", user.name));
+      const remove = el("button", "remove", "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Bỏ nhà tài trợ");
+      remove.addEventListener("click", () => {
+        draft.sponsorId = null;
+        draft.sponsor = null;
+        changed(true);
+      });
+      chip.append(remove);
+      chips.append(chip);
+    } else chips.append(el("span", "muted", "Không có."));
+    wrap.append(chips);
+    const input = el("input", "picker");
+    input.placeholder = "Dán <@ID>, @ID hoặc ID người dùng rồi Enter";
+    input.setAttribute("aria-label", "Nhà tài trợ");
+    const lookup = async () => {
+      const [id] = refIds(input.value);
+      if (!id) return;
+      try {
+        draft.sponsor = await api(`/users/${id}`);
+        draft.sponsorId = draft.sponsor.id;
+        changed(true);
+      } catch (error) {
+        status(error.message, "error");
+      }
+    };
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        lookup();
+      }
+    });
+    input.addEventListener("change", lookup);
+    const box = el("div", "role-picker");
+    box.append(input);
+    wrap.append(box);
+    return wrap;
+  }
+
+  // Bản xem trước gần giống hộp trong Discord.
+  function preview() {
+    const box = el("section", "ga-preview");
+    box.append(el("div", "ga-preview-label", "Xem trước"));
+    const roles =
+      draft.mentionRoles ??
+      (draft.requiredRoles.length
+        ? draft.requiredRoles
+        : list.config.pingRoleId
+          ? [list.config.pingRoleId]
+          : []);
+    const ping = roles.map((id) => "@" + (roleById(id)?.name || id)).join(" ");
+    const announce = list.config.announce
+      .replaceAll("{ping}", ping)
+      .replaceAll("{title}", draft.title)
+      .replaceAll("{prize}", draft.prize)
+      .trim();
+    if (announce && current.status !== "ended")
+      box.append(el("p", "ga-announce-text", announce));
+    const embed = el(
+      "div",
+      "ga-embed" +
+        (current.status === "running" || current.status === "draft"
+          ? ""
+          : " done"),
+    );
+    embed.append(
+      el("div", "ga-embed-title", (draft.title || "Giveaway").toUpperCase()),
+    );
+    if (draft.content) embed.append(el("div", "ga-embed-desc", draft.content));
+    const fields = el("div", "ga-embed-fields");
+    const add = (name, value, wide = false) => {
+      const item = el("div", "ga-embed-field" + (wide ? " wide" : ""));
+      item.append(el("div", "ga-embed-name", name), el("div", "", value));
+      fields.append(item);
+    };
+    if (draft.prize) add("🎁 Phần thưởng", draft.prize);
+    if (current.status === "ended") {
+      const won = (current.winnerUsers || []).filter(Boolean);
+      add(
+        "🏆 Người thắng",
+        won.length
+          ? won.map((user) => "@" + user.name).join(", ")
+          : "Không có ai đủ điều kiện",
+      );
+      add("👥 Tham gia", `${current.entries} người`);
+    } else {
+      add("🏆 Số giải", `${draft.winners || 1} người thắng`);
+      let ends = "";
+      if (draft.timeMode === "at" && fromVn(draft.at))
+        ends = vnText(fromVn(draft.at));
+      else if (draft.duration) ends = `sau ${draft.duration} kể từ lúc bắt đầu`;
+      if (current.status === "running" && savedJson === JSON.stringify(draft))
+        ends = vnText(current.endsAt);
+      add("⏰ Kết thúc", ends || "chưa đặt");
+    }
+    const rules = [];
+    if (draft.requiredRoles.length)
+      rules.push(
+        "Chỉ dành cho " +
+          draft.requiredRoles
+            .map((id) => "@" + (roleById(id)?.name || id))
+            .join(" "),
+      );
+    if (draft.bannedRoles.length)
+      rules.push(
+        "Không dành cho " +
+          draft.bannedRoles
+            .map((id) => "@" + (roleById(id)?.name || id))
+            .join(" "),
+      );
+    if (rules.length && current.status !== "ended")
+      add("📋 Điều kiện", rules.join("\n"), true);
+    if (draft.rewardRoleId)
+      add(
+        "🎖️ Role thưởng",
+        "@" + (roleById(draft.rewardRoleId)?.name || draft.rewardRoleId),
+      );
+    if (draft.sponsorId)
+      add("🤝 Tài trợ bởi", "@" + (draft.sponsor?.name || draft.sponsorId));
+    embed.append(fields);
+    embed.append(
+      el(
+        "div",
+        "ga-embed-footer",
+        `Giveaway #${current.seq || "?"} · ${current.status === "ended" ? "Đã kết thúc" : current.status === "cancelled" ? "Đã hủy" : "Kết thúc"}`,
+      ),
+    );
+    box.append(embed);
+    const button = el(
+      "span",
+      "ga-embed-button" +
+        (current.status === "running" || current.status === "draft"
+          ? ""
+          : " done"),
+    );
+    const emoji = /^<a?:/.test(draft.emoji) ? "🙂" : draft.emoji || "🎉";
+    button.textContent =
+      current.status === "ended"
+        ? `${emoji} Đã kết thúc · ${current.entries} người tham gia`
+        : current.status === "cancelled"
+          ? `${emoji} Đã hủy`
+          : `${emoji} Tham gia (${current.entries || 0})`;
+    box.append(button);
+    return box;
+  }
+
+  function actions() {
+    const bar = el("div", "ga-actions ga-bar");
+    const button = (text, kind, handler) => {
+      const node = el("button", kind, text);
+      node.type = "button";
+      node.disabled = busy;
+      node.addEventListener("click", handler);
+      bar.append(node);
+      return node;
+    };
+    const state = current.status || "draft";
+    if (state === "draft" || state === "running") {
+      const save = button(current.id ? "Lưu" : "Lưu nháp", "primary", () =>
+        saveDraft(),
+      );
+      save.disabled = busy || (current.id && !dirty());
+    }
+    if (state === "draft")
+      button("🚀 Bắt đầu ngay", "primary go", async () => {
+        const channel = channelItems().find(
+          (item) => item.id === draft.channelId,
+        );
+        if (
+          !confirm(
+            `Đăng giveaway vào ${channel?.name || "kênh đã chọn"} và ping role đề cập ngay bây giờ?`,
+          )
+        )
+          return;
+        if (dirty() || !current.id) {
+          if (!(await saveDraft({ quiet: true }))) return;
+        }
+        await act("start", "🚀 Đã bắt đầu giveaway.");
+      });
+    if (state === "running") {
+      button("Kết thúc ngay", "ghost", async () => {
+        if (dirty()) return status("Hãy lưu thay đổi trước.", "error");
+        if (confirm("Kết thúc ngay và công bố người thắng?"))
+          await act("end", "✅ Đã kết thúc và công bố kết quả.");
+      });
+      button("Hủy giveaway", "ghost danger", async () => {
+        if (
+          confirm(
+            "Hủy giveaway này? Không ai thắng, hộp giveaway chuyển sang Đã hủy.",
+          )
+        )
+          await act("cancel", "Đã hủy giveaway.");
+      });
+    }
+    if (state === "draft" && current.id)
+      button("Xóa nháp", "ghost danger", async () => {
+        if (confirm("Xóa giveaway nháp này?"))
+          await act("cancel", "Đã xóa nháp.");
+      });
+    if (state === "ended") {
+      const count = el("input", "am-number");
+      count.type = "number";
+      count.min = 1;
+      count.max = LIMITS.winners;
+      count.value = current.winners || 1;
+      count.setAttribute("aria-label", "Số người reroll");
+      bar.append(el("span", "muted", "Reroll"), count);
+      button("🔁 Reroll", "primary", async () => {
+        if (
+          confirm(
+            `Chọn thêm ${count.value} người thắng mới (không trùng người đã thắng)?`,
+          )
+        )
+          await act("reroll", "🔁 Đã reroll, kết quả đăng ở kênh giveaway.", {
+            count: Number(count.value),
+          });
+      });
+    }
+    return bar;
+  }
+
+  async function saveDraft({ quiet = false } = {}) {
+    busy = true;
+    try {
+      const view = await api(`/giveaways/${current.id ? current.seq : "new"}`, {
+        method: "POST",
+        body: JSON.stringify({ giveaway: payload() }),
+      });
+      setCurrent(view);
+      if (!quiet) status("✅ Đã lưu giveaway.", "ok");
+      return true;
+    } catch (error) {
+      status(error.message, "error");
+      return false;
+    } finally {
+      busy = false;
+      renderEditor();
+    }
+  }
+  async function act(action, message, body = {}) {
+    busy = true;
+    try {
+      const view = await api(`/giveaways/${current.seq}/${action}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      status(message, "ok");
+      if (view.deleted) {
+        close();
+        return;
+      }
+      setCurrent(view);
+    } catch (error) {
+      status(error.message, "error");
+    } finally {
+      busy = false;
+      if (current) renderEditor();
+    }
+  }
+
+  function setCurrent(view) {
+    current = view;
+    draft = toDraft(view);
+    savedJson = JSON.stringify(draft);
+    history.replaceState(null, "", `/admin/giveaway/${view.seq}`);
+  }
+  function changed(rerender = false) {
+    if (rerender) renderEditor();
+    else {
+      // Cập nhật xem trước và nút Lưu mà không vẽ lại ô đang gõ.
+      const old = document.querySelector(".ga-preview");
+      if (old) old.replaceWith(preview());
+      const bar = document.querySelector(".ga-bar");
+      if (bar) bar.replaceWith(actions());
+    }
+  }
+  async function refreshList() {
+    list = await api("/giveaways");
+    kit.setGuild?.(list.guild);
+  }
+  async function open(ref) {
+    try {
+      if (!list) await refreshList();
+      if (ref === "new") {
+        current = { status: "draft", entries: 0, winnerUsers: [] };
+        draft = toDraft({ channelId: null, winners: 1 });
+        savedJson = JSON.stringify(draft);
+        history.replaceState(null, "", "/admin/giveaway");
+      } else setCurrent(await api(`/giveaways/${ref}`));
+      renderEditor();
+    } catch (error) {
+      status(error.message, "error");
+    }
+  }
+  async function close() {
+    current = null;
+    draft = null;
+    history.replaceState(null, "", "/admin/giveaway");
+    try {
+      await refreshList();
+    } catch (error) {
+      status(error.message, "error");
+    }
+    renderList();
+  }
+  async function show(ref = null) {
+    if (ref) return open(ref);
+    if (current) return renderEditor();
+    try {
+      await refreshList();
+      renderList();
+    } catch (error) {
+      status(error.message, "error");
+    }
+  }
+  return {
+    show,
+    dirty,
+    reset() {
+      list = current = draft = configDraft = null;
+    },
+    fold,
+  };
+};

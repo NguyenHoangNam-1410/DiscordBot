@@ -753,3 +753,254 @@ main {
   gap: 4px 22px;
   margin-bottom: 6px;
 }
+
+/* Giveaway */
+.ga-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.ga-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.ga-head .primary {
+  margin-left: auto;
+}
+.ga-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ga-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.ga-row:hover {
+  border-color: var(--accent);
+}
+.ga-seq {
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 36px;
+}
+.ga-info {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.ga-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ga-meta {
+  font-size: 13px;
+}
+.ga-status {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--line);
+  color: var(--muted);
+}
+.ga-status.running {
+  background: var(--ok);
+  color: #fff;
+}
+.ga-status.draft {
+  background: var(--warn-text);
+  color: #fff;
+}
+.ga-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .ga-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ga-form {
+  display: grid;
+  gap: 14px;
+}
+.ga-field {
+  display: grid;
+  gap: 6px;
+}
+.ga-label {
+  font-weight: 600;
+  font-size: 14px;
+}
+.ga-text {
+  position: relative;
+}
+.ga-text .am-words {
+  min-height: 110px;
+  margin-top: 0;
+}
+.ga-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.ga-count {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.ga-emoji,
+.ga-datetime {
+  max-width: 240px;
+}
+.small-note {
+  font-size: 12px;
+  margin: 0;
+}
+.ga-timing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.ga-modes {
+  display: flex;
+  gap: 14px;
+}
+.ga-mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.ga-advanced {
+  margin-top: 16px;
+  display: grid;
+  gap: 14px;
+}
+.ga-advanced summary {
+  cursor: pointer;
+}
+.ga-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ga-bar {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: var(--bg);
+}
+.ghost.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.user-chip .avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+/* Xem trước kiểu Discord */
+.ga-preview {
+  position: sticky;
+  top: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #313338;
+  color: #dbdee1;
+  font-size: 14px;
+}
+.ga-preview-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #949ba4;
+  margin-bottom: 8px;
+}
+.ga-announce-text {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+.ga-embed {
+  border-left: 4px solid #f5a623;
+  background: #2b2d31;
+  border-radius: 4px;
+  padding: 10px 14px;
+  display: grid;
+  gap: 8px;
+}
+.ga-embed.done {
+  border-left-color: #99aab5;
+}
+.ga-embed-title {
+  font-weight: 700;
+  font-size: 16px;
+  color: #f2f3f5;
+  overflow-wrap: anywhere;
+}
+.ga-embed-desc {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ga-embed-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px 12px;
+}
+.ga-embed-field {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ga-embed-field.wide {
+  grid-column: 1 / -1;
+}
+.ga-embed-name {
+  font-weight: 600;
+  color: #f2f3f5;
+  font-size: 13px;
+}
+.ga-embed-footer {
+  font-size: 12px;
+  color: #949ba4;
+}
+.ga-embed-button {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 6px 14px;
+  border-radius: 4px;
+  background: #5865f2;
+  color: #fff;
+  font-weight: 500;
+}
+.ga-embed-button.done {
+  background: #4e5058;
+  opacity: 0.7;
+}

@@ -211,7 +211,7 @@ function createRuntime({ games, legacyGame = null, webhooks = [] }) {
       );
     return web.issueTicket(gameId, roomId, userId);
   }
-  function issueAdminTicket(guildId, userId) {
+  function issueAdminTicket(guildId, userId, options) {
     if (!web?.issueAdminTicket)
       throw Object.assign(
         new Error(
@@ -219,7 +219,7 @@ function createRuntime({ games, legacyGame = null, webhooks = [] }) {
         ),
         { code: "WEB_DISABLED" },
       );
-    return web.issueAdminTicket(guildId, userId);
+    return web.issueAdminTicket(guildId, userId, options);
   }
   function roomUrl(gameId, id) {
     const module = game(gameId);

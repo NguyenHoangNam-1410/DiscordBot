@@ -106,6 +106,7 @@ const serverLog = createServerLog({
 });
 serverLog.attach();
 moderation.service.onAction(serverLog.onModAction);
+const giveawayService = require("./giveaway/service").giveaways({ logger });
 const automod = createAutomod({
   client,
   moderation: moderation.service,
@@ -142,6 +143,7 @@ async function shutdown(signal, exitCode = 0) {
   for (const timer of maintenanceTimers) clearInterval(timer);
   moderation.service.stop();
   automod.stop();
+  giveawayService.stop();
   await serverLog.stop();
   rateLimiter.stop();
   await bankPayments.stop();
@@ -248,6 +250,7 @@ client.once(Events.ClientReady, async () => {
     logger.error({ err: error }, "revive ticket refund failed");
   }
   moderation.service.start(client);
+  giveawayService.attach(client);
   maintenanceTimers.push(startTimedChallengeMaintenance(client, logger));
   maintenanceTimers.push(startCommerceMaintenance(client, logger));
   maintenanceTimers.push(startBlackjackDuelMaintenance(client, logger));

@@ -223,7 +223,9 @@
               ? amChangedCount()
               : tab === "commands"
                 ? cmdChangedCount()
-                : changedCount();
+                : tab === "giveaway"
+                  ? 0
+                  : changedCount();
     $("savebar").hidden = count === 0;
     $("dirty-text").textContent = `${count} thay đổi chưa lưu`;
     const total = data ? data.channels.length : 0;
@@ -398,9 +400,14 @@
       });
     };
     const open = () => {
-      const query = fold(input.value.trim());
+      // Gõ tên (bỏ @/# đầu) hoặc dán <@&ID>, <#ID>, ID.
+      const raw = input.value.trim();
+      const id = raw.match(/(\d{17,20})/)?.[1];
+      const query = fold(raw.replace(/^[@#]/, ""));
       matches = roles.filter(
-        (role) => !taken(role) && fold(role.name).includes(query),
+        (role) =>
+          !taken(role) &&
+          (id ? role.id === id : fold(role.name).includes(query)),
       );
       list.replaceChildren();
       if (!matches.length)
@@ -1240,7 +1247,7 @@
     $("mod-readonly").hidden = view.canEdit;
     renderMod();
   }
-  async function showTab(name) {
+  async function showTab(name, options = {}) {
     tab = name;
     for (const button of document.querySelectorAll("[data-tab]")) {
       const active = button.dataset.tab === name;
@@ -1254,6 +1261,10 @@
     $("log-panel").hidden = name !== "logs";
     $("automod-panel").hidden = name !== "automod";
     $("commands-panel").hidden = name !== "commands";
+    $("giveaway-panel").hidden = name !== "giveaway";
+    if (name !== "giveaway" && location.pathname !== "/admin/")
+      history.replaceState(null, "", "/admin/");
+    if (name === "giveaway") await giveaway?.show(options.ref);
     if (name === "commands" && !cmds) {
       try {
         loadCommands(await api("/commands"));
@@ -1393,8 +1404,23 @@
           method: "POST",
           body: JSON.stringify({ ticket }),
         });
+      const session = await api("/session");
+      expiresAt = session.expiresAt || expiresAt;
+      const deep = location.pathname.match(/^\/admin\/giveaway(?:\/(\d+))?$/);
+      if (session.scope === "giveaway") {
+        // Chỉ có quyền giveaway: ẩn các mục quản trị khác.
+        for (const button of document.querySelectorAll("[data-tab]"))
+          button.hidden = button.dataset.tab !== "giveaway";
+        $("tabs").hidden = false;
+        $("logout").hidden = false;
+        tickSession();
+        status("");
+        await showTab("giveaway", { ref: deep?.[1] || null });
+        return;
+      }
       load(await api("/channels"));
       status("");
+      if (deep) await showTab("giveaway", { ref: deep[1] || null });
     } catch (error) {
       $("session-info").textContent = "Chưa đăng nhập";
       status(error.message, "error");
@@ -1454,6 +1480,8 @@
     $("log-panel").hidden = true;
     $("automod-panel").hidden = true;
     $("commands-panel").hidden = true;
+    $("giveaway-panel").hidden = true;
+    giveaway?.reset();
     cmds = null;
     mod = null;
     logs = null;
@@ -1471,9 +1499,23 @@
       modChangedCount() ||
       logChangedCount() ||
       amChangedCount() ||
-      cmdChangedCount()
+      cmdChangedCount() ||
+      giveaway?.dirty()
     )
       event.preventDefault();
+  });
+  const giveaway = window.AdminGiveaway?.({
+    $,
+    el,
+    api,
+    status,
+    rolePicker,
+    roleChip,
+    fold,
+    setGuild(guild) {
+      $("guild-name").textContent = guild.name;
+      document.title = `Quản trị · ${guild.name}`;
+    },
   });
   setInterval(tickSession, 30_000);
   start();

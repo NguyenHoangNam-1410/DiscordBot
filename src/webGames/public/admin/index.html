@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex" />
     <title>Quản trị server</title>
     <link rel="stylesheet" href="/admin/style.css" />
+    <script src="/admin/giveaway.js" defer></script>
     <script src="/admin/app.js" defer></script>
   </head>
   <body>
@@ -70,8 +71,8 @@
           </svg>
           <span>Nhật ký</span>
         </button>
-        <p class="nav-label">Sắp có</p>
-        <button type="button" class="nav-item soon" disabled title="Sắp có">
+        <p class="nav-label">Sự kiện</p>
+        <button type="button" class="nav-item" data-tab="giveaway">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"
@@ -79,6 +80,7 @@
           </svg>
           <span>Giveaway</span>
         </button>
+        <p class="nav-label">Sắp có</p>
         <button type="button" class="nav-item soon" disabled title="Sắp có">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9" />
@@ -159,6 +161,9 @@
             Chỉ đọc — chỉ chủ bot hoặc Administrator được sửa.
           </div>
           <div id="mod-body"></div>
+        </section>
+        <section id="giveaway-panel" hidden>
+          <div id="giveaway-body"></div>
         </section>
         <section id="commands-panel" hidden>
           <div class="intro">

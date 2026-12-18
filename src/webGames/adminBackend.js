@@ -5,7 +5,9 @@ const { PermissionFlagsBits } = require("discord.js");
 const blocks = require("../services/channelBlockService");
 const permissions = require("../services/permissionService");
 
-function createAdminBackend(client, { db } = {}) {
+function createAdminBackend(client, { db, giveaways = null } = {}) {
+  const giveawayService = () =>
+    giveaways || require("../giveaway/service").giveaways();
   function guildOf(guildId) {
     const guild = client.guilds.cache.get(String(guildId));
     if (!guild)
@@ -23,6 +25,21 @@ function createAdminBackend(client, { db } = {}) {
       member &&
       permissions.isAdminGroup(
         { ...permissions.fromMember(member), guildId: guild.id },
+        db,
+      ),
+    );
+  }
+  // Quản lý giveaway: nhóm admin hoặc role được cấp quyền "giveaway".
+  async function canGiveaway(guildId, userId) {
+    const guild = client.guilds.cache.get(String(guildId));
+    if (!guild) return false;
+    if (permissions.isBotOwner(userId)) return true;
+    const member = await guild.members.fetch(String(userId)).catch(() => null);
+    return Boolean(
+      member &&
+      permissions.can(
+        { ...permissions.fromMember(member), guildId: guild.id, guild },
+        "giveaway",
         db,
       ),
     );
@@ -454,7 +471,165 @@ function createAdminBackend(client, { db } = {}) {
     embedService.setEmbedConfig(guild.id, input.embed, userId);
     return getCommands(guild.id);
   }
+  // ---- Giveaway -------------------------------------------------------------
+  const GIVEAWAY_KINDS = new Set(["text", "announcement"]);
+  function giveawayChannels(guild) {
+    const view = blocks.listGuildChannels(guild, db);
+    return view.channels
+      .filter((channel) => GIVEAWAY_KINDS.has(channel.kind))
+      .map(({ id, name, kind, parentId }) => ({ id, name, kind, parentId }));
+  }
+  function userView(user, member) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      name: member?.displayName || user.globalName || user.username,
+      username: user.username,
+      avatar: user.displayAvatarURL?.({ size: 64 }) || null,
+    };
+  }
+  async function lookupUser(guild, userId) {
+    if (!/^\d{17,20}$/.test(String(userId || ""))) return null;
+    const member = await guild.members.fetch(String(userId)).catch(() => null);
+    const user =
+      member?.user ||
+      (await client.users?.fetch?.(String(userId)).catch(() => null));
+    return userView(user, member);
+  }
+  function giveawayView(giveaway) {
+    const service = giveawayService();
+    return {
+      ...giveaway,
+      entries: service.store.count(giveaway.id),
+      defaultMentions: service.effectiveMentions({
+        ...giveaway,
+        mentionRoles: null,
+      }),
+    };
+  }
+  async function listGiveaways(guildId, userId) {
+    const guild = guildOf(guildId);
+    const service = giveawayService();
+    return {
+      guild: { id: guild.id, name: guild.name },
+      config: service.store.config(guild.id),
+      canConfigure: await isAdmin(guild.id, userId),
+      channels: giveawayChannels(guild),
+      roles: assignableRoles(guild),
+      emojis: [...(guild.emojis?.cache?.values?.() || [])]
+        .slice(0, 200)
+        .map((emoji) => ({
+          id: emoji.id,
+          name: emoji.name,
+          animated: Boolean(emoji.animated),
+        })),
+      giveaways: service.store.list(guild.id, 100).map(giveawayView),
+    };
+  }
+  async function getGiveaway(guildId, ref) {
+    const guild = guildOf(guildId);
+    const giveaway = giveawayService().store.find(guild.id, ref);
+    if (!giveaway)
+      throw Object.assign(new Error("Không tìm thấy giveaway."), {
+        httpStatus: 404,
+      });
+    const view = giveawayView(giveaway);
+    view.sponsor = await lookupUser(guild, giveaway.sponsorId);
+    view.host = await lookupUser(guild, giveaway.hostId);
+    view.winnerUsers = await Promise.all(
+      giveaway.winnerIds.slice(0, 40).map((id) => lookupUser(guild, id)),
+    );
+    return view;
+  }
+  // Kiểm tra kênh/role/người trong input thuộc server.
+  async function checkGiveawayInput(guild, input) {
+    const bad = (message) =>
+      Object.assign(new Error(message), { httpStatus: 400 });
+    if (!input || typeof input !== "object") throw bad("Dữ liệu không hợp lệ.");
+    if (input.channelId) {
+      const ok = giveawayChannels(guild).some(
+        (channel) => channel.id === String(input.channelId),
+      );
+      if (!ok)
+        throw bad(
+          "Kênh không thuộc server, đã bị xóa hoặc không phải kênh chữ.",
+        );
+    }
+    const roleIds = new Set(assignableRoles(guild).map((role) => role.id));
+    for (const key of ["requiredRoles", "bannedRoles", "mentionRoles"])
+      if (
+        Array.isArray(input[key]) &&
+        input[key].some((id) => !roleIds.has(String(id)))
+      )
+        throw bad(
+          "Có role không thuộc server, đã bị xóa hoặc là role của bot.",
+        );
+    if (input.rewardRoleId && !roleIds.has(String(input.rewardRoleId)))
+      throw bad("Role thưởng không thuộc server hoặc là role của bot.");
+    if (input.sponsorId && !(await lookupUser(guild, input.sponsorId)))
+      throw bad("Không tìm thấy người tài trợ theo ID này.");
+    const custom = String(input.emoji || "").match(
+      /^<a?:[\w~]{2,32}:(\d{17,20})>$/,
+    );
+    if (custom && !guild.emojis?.cache?.has?.(custom[1]))
+      throw bad("Emoji tùy chỉnh phải là emoji của server này.");
+  }
+  async function saveGiveaway(guildId, ref, input, userId) {
+    const guild = guildOf(guildId);
+    await checkGiveawayInput(guild, input);
+    const service = giveawayService();
+    const giveaway = ref
+      ? await service.edit(guild.id, ref, input)
+      : service.create(guild.id, userId, input);
+    return getGiveaway(guild.id, giveaway.seq);
+  }
+  async function giveawayAction(guildId, ref, action, input = {}) {
+    const guild = guildOf(guildId);
+    const service = giveawayService();
+    if (action === "start") await service.start(guild.id, ref);
+    else if (action === "end") await service.finish(guild.id, ref);
+    else if (action === "cancel") {
+      const result = await service.cancel(guild.id, ref);
+      if (!result) return { deleted: true };
+    } else if (action === "reroll") {
+      const count =
+        input?.count === undefined ||
+        input?.count === null ||
+        input?.count === ""
+          ? null
+          : Number(input.count);
+      await service.reroll(guild.id, ref, count);
+    } else
+      throw Object.assign(new Error("Thao tác không hợp lệ."), {
+        httpStatus: 400,
+      });
+    return getGiveaway(guild.id, ref);
+  }
+  function setGiveawayConfig(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    if (
+      input?.pingRoleId &&
+      !assignableRoles(guild).some(
+        (role) => role.id === String(input.pingRoleId),
+      )
+    )
+      throw Object.assign(
+        new Error("Role ping không thuộc server hoặc là role của bot."),
+        { httpStatus: 400 },
+      );
+    return giveawayService().store.setConfig(guild.id, input, userId);
+  }
+  async function resolveUser(guildId, userId) {
+    return lookupUser(guildOf(guildId), userId);
+  }
   return {
+    canGiveaway,
+    listGiveaways,
+    getGiveaway,
+    saveGiveaway,
+    giveawayAction,
+    setGiveawayConfig,
+    resolveUser,
     getCommands,
     setCommands,
     getAutomod,
