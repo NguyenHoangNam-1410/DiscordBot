@@ -184,6 +184,19 @@ function createAdminConsole({
       );
       return true;
     }
+    if (route === "/commands" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      if (req.method === "POST") {
+        const input = await body(req, 32 * 1024);
+        await backend.setCommands(current.guildId, input, current.userId);
+        logger?.info(
+          { guildId: current.guildId, userId: current.userId },
+          "admin updated command settings",
+        );
+      }
+      json(res, 200, await backend.getCommands(current.guildId));
+      return true;
+    }
     if (route === "/automod" && ["GET", "POST"].includes(req.method)) {
       const current = await session(req, cookieValue);
       if (req.method === "POST") {
