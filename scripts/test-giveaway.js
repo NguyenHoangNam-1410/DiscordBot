@@ -284,14 +284,21 @@ async function testService() {
   assert.equal(embed.footer.text, "Giveaway #1 · Kết thúc");
   const names = embed.fields.map((field) => field.name);
   assert.deepEqual(names, [
-    "🎁 Phần thưởng",
-    "🏆 Số giải",
-    "⏰ Kết thúc",
-    "📋 Điều kiện",
-    "🎖️ Role thưởng",
-    "🤝 Tài trợ bởi",
+    "Phần thưởng",
+    "Số người thắng",
+    "\u200b",
+    "Kết thúc",
+    "Tài trợ bởi",
+    "\u200b",
+    "Role thưởng",
+    "Điều kiện",
   ]);
-  assert.match(embed.fields[3].value, /Chỉ dành cho <@&400000000000000001>/);
+  assert.match(embed.fields[7].value, /Chỉ dành cho <@&400000000000000001>/);
+  // Tối đa 2 ô cạnh nhau, ô thứ ba là ô trống giữ chỗ.
+  assert.deepEqual(
+    embed.fields.map((field) => Boolean(field.inline)),
+    [true, true, true, true, true, true, true, false],
+  );
   const button = post.components[0].toJSON().components[0];
   assert.equal(button.custom_id, `giveaway:join:${running.id}`);
   assert.equal(button.label, "Tham gia (0)");
@@ -375,7 +382,18 @@ async function testService() {
   assert.equal(w.roleAdds.length, 2);
   const endedEmbed = w.edits.at(-1).payload.embeds[0].toJSON();
   assert.equal(endedEmbed.footer.text, "Giveaway #1 · Đã kết thúc");
-  assert.equal(endedEmbed.fields[1].name, "🏆 Người thắng");
+  assert.deepEqual(
+    endedEmbed.fields.map((field) => field.name),
+    [
+      "Phần thưởng",
+      "Tham gia",
+      "\u200b",
+      "Tài trợ bởi",
+      "Role thưởng",
+      "\u200b",
+      "Người thắng",
+    ],
+  );
   const endedButton = w.edits.at(-1).payload.components[0].toJSON()
     .components[0];
   assert.equal(endedButton.disabled, true);

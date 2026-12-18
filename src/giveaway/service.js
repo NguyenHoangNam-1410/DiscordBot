@@ -88,58 +88,45 @@ function createGiveawayService({
       .setColor(done ? COLOR_DONE : COLOR_RUNNING)
       .setTitle((giveaway.title || "Giveaway").toUpperCase().slice(0, 256));
     if (giveaway.content) embed.setDescription(giveaway.content);
-    const fields = [];
-    if (giveaway.prize)
-      fields.push({
-        name: "🎁 Phần thưởng",
-        value: giveaway.prize,
-        inline: true,
-      });
+    // Tối đa 2 cột: ô nhỏ xếp theo cặp, ô trống thứ ba giữ chỗ để Discord không xếp 3 cột.
+    const cells = [];
+    const wide = [];
+    if (giveaway.prize) cells.push(["Phần thưởng", giveaway.prize]);
     if (giveaway.status === "ended") {
-      fields.push({
-        name: "🏆 Người thắng",
-        value: giveaway.winnerIds.length
+      cells.push(["Tham gia", `${count} người`]);
+      wide.push([
+        "Người thắng",
+        giveaway.winnerIds.length
           ? mentionUsers(giveaway.winnerIds).slice(0, 1024)
           : "Không có ai đủ điều kiện",
-        inline: !giveaway.winnerIds.length || giveaway.winnerIds.length <= 3,
-      });
-      fields.push({
-        name: "👥 Tham gia",
-        value: `${count} người`,
-        inline: true,
-      });
+      ]);
     } else {
-      fields.push({
-        name: "🏆 Số giải",
-        value: `${giveaway.winners} người thắng`,
-        inline: true,
-      });
+      cells.push(["Số người thắng", String(giveaway.winners)]);
       if (giveaway.status === "running")
-        fields.push({
-          name: "⏰ Kết thúc",
-          value: `${ts(giveaway.endsAt)}\n${ts(giveaway.endsAt, "f")}`,
-          inline: true,
-        });
+        cells.push([
+          "Kết thúc",
+          `${ts(giveaway.endsAt, "f")}\n${ts(giveaway.endsAt)}`,
+        ]);
     }
+    if (giveaway.sponsorId)
+      cells.push(["Tài trợ bởi", `<@${giveaway.sponsorId}>`]);
+    if (giveaway.rewardRoleId)
+      cells.push(["Role thưởng", `<@&${giveaway.rewardRoleId}>`]);
     const rules = [];
     if (giveaway.requiredRoles.length)
       rules.push(`Chỉ dành cho ${mentionRoles(giveaway.requiredRoles)}`);
     if (giveaway.bannedRoles.length)
       rules.push(`Không dành cho ${mentionRoles(giveaway.bannedRoles)}`);
-    if (rules.length && !done)
-      fields.push({ name: "📋 Điều kiện", value: rules.join("\n") });
-    if (giveaway.rewardRoleId)
-      fields.push({
-        name: "🎖️ Role thưởng",
-        value: `<@&${giveaway.rewardRoleId}>`,
-        inline: true,
-      });
-    if (giveaway.sponsorId)
-      fields.push({
-        name: "🤝 Tài trợ bởi",
-        value: `<@${giveaway.sponsorId}>`,
-        inline: true,
-      });
+    if (rules.length && !done) wide.push(["Điều kiện", rules.join("\n")]);
+    const fields = [];
+    for (let i = 0; i < cells.length; i += 2) {
+      const pair = cells.slice(i, i + 2);
+      for (const [name, value] of pair)
+        fields.push({ name, value, inline: true });
+      if (pair.length === 2)
+        fields.push({ name: "\u200b", value: "\u200b", inline: true });
+    }
+    for (const [name, value] of wide) fields.push({ name, value });
     embed.addFields(fields);
     const state =
       giveaway.status === "ended"

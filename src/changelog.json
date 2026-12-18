@@ -1,5 +1,17 @@
 [
   {
+    "id": "bed0054c-a3b8-439e-a48d-c420fa5087a2",
+    "updatedAt": "2026-12-18T05:02:14.257Z",
+    "auditedAt": "2026-12-18T05:02:14.257Z",
+    "title": "Hộp giveaway gọn hơn, trang quản trị rộng hơn",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Hộp giveaway hiển thị tối đa 2 cột, bỏ bớt biểu tượng, thông tin dài (người thắng, điều kiện) nằm riêng phía dưới.",
+      "Trang quản trị trên máy tính dùng hết chiều ngang: các thẻ cấu hình xếp thành lưới nhiều cột, form giveaway và cấu hình nâng cao chia 2 cột."
+    ]
+  },
+  {
     "id": "e17f0d0c-db20-406d-8d11-80204d5fdceb",
     "updatedAt": "2026-12-18T03:51:47.286Z",
     "auditedAt": "2026-12-18T03:51:47.286Z",
