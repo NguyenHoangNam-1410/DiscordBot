@@ -26,6 +26,8 @@
   let perms = null;
   let permSaved = {};
   let permDraft = {};
+  let aboveSaved = new Set();
+  let aboveDraft = new Set();
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -63,11 +65,17 @@
   }
   function permChangedCount() {
     let count = 0;
-    for (const key of Object.keys(permDraft)) {
-      const a = permDraft[key],
+    const keys = new Set([
+      ...Object.keys(permDraft),
+      ...Object.keys(permSaved),
+    ]);
+    for (const key of keys) {
+      const a = permDraft[key] || new Set(),
         b = permSaved[key] || new Set();
       for (const id of a) if (!b.has(id)) count++;
       for (const id of b) if (!a.has(id)) count++;
+      // Cờ chỉ có nghĩa khi quyền còn role.
+      if (a.size && aboveDraft.has(key) !== aboveSaved.has(key)) count++;
     }
     return count;
   }
@@ -314,54 +322,167 @@
     if (pickerFocus === key) queueMicrotask(() => input.focus());
     return box;
   }
+  const commandName = (key) => key.slice(4);
+  // Cờ "mọi role cao hơn": người có role cao hơn role thấp nhất được cấp cũng được dùng.
+  function aboveToggle(key, label, selected) {
+    const row = el("label", "perm-above");
+    const toggle = el("span", "switch toggle");
+    const input = el("input");
+    input.type = "checkbox";
+    input.checked = aboveDraft.has(key);
+    input.disabled = !perms.canEdit || !selected.length;
+    input.setAttribute("aria-label", `Áp dụng cho mọi role cao hơn — ${label}`);
+    input.addEventListener("change", () => {
+      input.checked ? aboveDraft.add(key) : aboveDraft.delete(key);
+      renderPerms();
+    });
+    toggle.append(input, el("span"));
+    const lowest = selected[selected.length - 1];
+    row.append(
+      toggle,
+      el(
+        "span",
+        "",
+        lowest && aboveDraft.has(key)
+          ? `Mọi role từ ${lowest.name} trở lên đều được dùng`
+          : "Áp dụng cho mọi role cao hơn role được chọn",
+      ),
+    );
+    return row;
+  }
+  function permCard(key, title, description, extra = {}) {
+    const roles = new Map(perms.roles.map((role) => [role.id, role]));
+    const card = el("section", "perm" + (key === "admin" ? " admin" : ""));
+    const head = el("div", "perm-head");
+    head.append(el("div", "perm-title", title));
+    head.append(el("code", "perm-key", extra.code || key));
+    if (extra.onRemove && perms.canEdit) {
+      const remove = el("button", "small", "Bỏ lệnh");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Bỏ giới hạn ${title}`);
+      remove.addEventListener("click", extra.onRemove);
+      head.append(remove);
+    }
+    card.append(head);
+    if (description) card.append(el("p", "muted", description));
+    const chips = el("div", "chips");
+    const selected = [...permDraft[key]]
+      .map((id) => roles.get(id))
+      .filter(Boolean)
+      .sort((a, b) => b.position - a.position);
+    for (const role of selected)
+      chips.append(roleChip(role, key, perms.canEdit));
+    if (!selected.length)
+      chips.append(el("span", "muted", extra.empty || "Chưa cấp role nào."));
+    card.append(chips);
+    if (perms.canEdit) card.append(rolePicker(key, title));
+    card.append(aboveToggle(key, title, selected));
+    if (permChanged(key)) card.classList.add("changed");
+    return card;
+  }
   function renderPerms() {
     if (!perms) return;
     const list = $("perm-list");
     list.replaceChildren();
-    const roles = new Map(perms.roles.map((role) => [role.id, role]));
     let group = null;
     for (const permission of perms.catalog) {
       if (permission.group !== group) {
         group = permission.group;
         list.append(el("h3", "perm-group", group));
       }
-      const key = permission.key;
-      const card = el("section", "perm" + (key === "admin" ? " admin" : ""));
-      const head = el("div", "perm-head");
-      head.append(el("div", "perm-title", permission.label));
-      head.append(el("code", "perm-key", key));
-      card.append(head);
-      card.append(el("p", "muted", permission.description));
-      const chips = el("div", "chips");
-      const selected = [...permDraft[key]]
-        .map((id) => roles.get(id))
-        .filter(Boolean)
-        .sort((a, b) => b.position - a.position);
-      for (const role of selected)
-        chips.append(roleChip(role, key, perms.canEdit));
-      if (!selected.length)
-        chips.append(el("span", "muted", "Chưa cấp role nào."));
-      card.append(chips);
-      if (perms.canEdit) card.append(rolePicker(key, permission.label));
-      if (permChanged(key)) card.classList.add("changed");
-      list.append(card);
+      list.append(
+        permCard(permission.key, permission.label, permission.description),
+      );
+    }
+    list.append(el("h3", "perm-group", "Lệnh tự chọn"));
+    list.append(
+      el(
+        "p",
+        "muted perm-note",
+        "Giới hạn slash command bất kỳ cho role chọn sẵn. Lệnh chưa cấp role nào thì ai cũng dùng được; nhóm admin luôn dùng được.",
+      ),
+    );
+    const descriptions = new Map(
+      (perms.commands || []).map((command) => [
+        command.name,
+        command.description,
+      ]),
+    );
+    const keys = Object.keys(permDraft)
+      .filter((key) => key.startsWith("cmd:"))
+      .sort();
+    for (const key of keys)
+      list.append(
+        permCard(
+          key,
+          `/${commandName(key)}`,
+          descriptions.get(commandName(key)),
+          {
+            code: "lệnh",
+            empty: "Chưa cấp role nào — ai cũng dùng được.",
+            onRemove: () => {
+              delete permDraft[key];
+              aboveDraft.delete(key);
+              renderPerms();
+            },
+          },
+        ),
+      );
+    if (perms.canEdit) {
+      const free = (perms.commands || []).filter(
+        (command) => !(`cmd:${command.name}` in permDraft),
+      );
+      const select = el("select", "log-select perm-add");
+      select.setAttribute("aria-label", "Thêm lệnh cần giới hạn");
+      const first = el(
+        "option",
+        "",
+        free.length ? "＋ Thêm lệnh cần giới hạn…" : "Đã thêm mọi lệnh",
+      );
+      first.value = "";
+      select.append(first);
+      for (const command of free) {
+        const option = el(
+          "option",
+          "",
+          `/${command.name} — ${command.description}`,
+        );
+        option.value = command.name;
+        select.append(option);
+      }
+      select.disabled = !free.length;
+      select.addEventListener("change", () => {
+        if (!select.value) return;
+        const key = `cmd:${select.value}`;
+        permDraft[key] = new Set();
+        pickerFocus = key;
+        renderPerms();
+      });
+      list.append(select);
     }
     pickerFocus = null;
     updateBars();
   }
   function permChanged(key) {
-    const a = permDraft[key],
-      b = permSaved[key];
+    const a = permDraft[key] || new Set(),
+      b = permSaved[key] || new Set();
+    if (a.size && aboveDraft.has(key) !== aboveSaved.has(key)) return true;
     return a.size !== b.size || [...a].some((id) => !b.has(id));
   }
   function loadPerms(view) {
     perms = view;
     permSaved = {};
     permDraft = {};
-    for (const { key } of view.catalog) {
+    const keys = [
+      ...view.catalog.map(({ key }) => key),
+      ...Object.keys(view.grants).filter((key) => key.startsWith("cmd:")),
+    ];
+    for (const key of keys) {
       permSaved[key] = new Set(view.grants[key] || []);
       permDraft[key] = new Set(permSaved[key]);
     }
+    aboveSaved = new Set(view.above || []);
+    aboveDraft = new Set(aboveSaved);
     $("perm-readonly").hidden = view.canEdit;
     $("perm-missing").hidden = !view.missingRoles;
     $("perm-missing").textContent = view.missingRoles
@@ -1077,8 +1198,13 @@
       }
       if (tab === "perms") {
         const grants = {};
-        for (const key of Object.keys(permDraft))
-          grants[key] = [...permDraft[key]];
+        for (const key of Object.keys(permDraft)) {
+          const roles = [...permDraft[key]];
+          grants[key] = {
+            roles,
+            above: roles.length > 0 && aboveDraft.has(key),
+          };
+        }
         loadPerms(
           await api("/permissions", {
             method: "POST",
@@ -1142,8 +1268,10 @@
       return;
     }
     if (tab === "perms") {
+      permDraft = {};
       for (const key of Object.keys(permSaved))
         permDraft[key] = new Set(permSaved[key]);
+      aboveDraft = new Set(aboveSaved);
       renderPerms();
       return;
     }

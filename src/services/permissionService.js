@@ -5,12 +5,17 @@
 // 2. Nhóm admin = người có quyền Administrator của Discord hoặc có role được cấp quyền "admin".
 //    Nhóm admin có mọi quyền bên dưới và bỏ qua danh sách kênh bot bị chặn.
 // 3. Người còn lại chỉ dùng được lệnh khi có role được cấp đúng quyền đó.
+// Mỗi quyền có cờ "above": người có role cao hơn (hoặc bằng) role thấp nhất được cấp cũng được dùng.
+// Lệnh tự chọn ("cmd:<tên slash command>"): chưa cấp role nào thì ai cũng dùng được;
+// đã cấp thì chỉ nhóm admin và role được cấp dùng được.
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { PermissionFlagsBits } = require("discord.js");
 
 const SETTING_KEY = "command_permissions";
 const SNOWFLAKE = /^\d{17,20}$/;
 const MAX_ROLES_PER_PERMISSION = 50;
+const MAX_COMMAND_RULES = 100;
+const COMMAND_KEY = /^cmd:[a-z0-9_-]{1,32}$/;
 
 // Thêm lệnh mới: thêm một mục ở đây rồi gọi can(..., "<key>") trong lệnh.
 const PERMISSIONS = Object.freeze([
@@ -58,6 +63,9 @@ const PERMISSIONS = Object.freeze([
   },
 ]);
 const KEYS = new Set(PERMISSIONS.map((permission) => permission.key));
+const commandKey = (name) => `cmd:${String(name || "").toLowerCase()}`;
+const isCommandKey = (key) => COMMAND_KEY.test(key);
+const validKey = (key) => KEYS.has(key) || isCommandKey(key);
 
 const cache = new Map();
 const context = new AsyncLocalStorage();
@@ -73,12 +81,25 @@ function isBotOwner(userId) {
   return Boolean(userId) && botOwnerIds().includes(String(userId));
 }
 
-function emptyGrants() {
-  return Object.fromEntries([...KEYS].map((key) => [key, new Set()]));
+function emptyRules() {
+  return {
+    grants: Object.fromEntries([...KEYS].map((key) => [key, new Set()])),
+    above: new Set(),
+  };
 }
-function grants(guildId, db = database()) {
+// Giá trị lưu: mảng role (dạng cũ) hoặc { roles, above }.
+function parseEntry(value) {
+  if (Array.isArray(value)) return { roles: value, above: false };
+  if (value && typeof value === "object")
+    return {
+      roles: Array.isArray(value.roles) ? value.roles : [],
+      above: value.above === true,
+    };
+  return { roles: [], above: false };
+}
+function rules(guildId, db = database()) {
   const id = String(guildId || "");
-  if (!id) return emptyGrants();
+  if (!id) return emptyRules();
   if (cache.has(id)) return cache.get(id);
   const row = db
     .prepare(
@@ -89,12 +110,28 @@ function grants(guildId, db = database()) {
   try {
     stored = JSON.parse(row?.setting_value || "{}");
   } catch {}
-  const result = emptyGrants();
-  for (const key of KEYS)
-    for (const roleId of Array.isArray(stored?.[key]) ? stored[key] : [])
-      if (SNOWFLAKE.test(roleId)) result[key].add(roleId);
+  const result = emptyRules();
+  if (stored && typeof stored === "object")
+    for (const [key, value] of Object.entries(stored)) {
+      if (!validKey(key)) continue;
+      const entry = parseEntry(value);
+      const roles = new Set(
+        entry.roles.map(String).filter((roleId) => SNOWFLAKE.test(roleId)),
+      );
+      if (!roles.size && !KEYS.has(key)) continue;
+      result.grants[key] = roles;
+      if (entry.above && roles.size) result.above.add(key);
+    }
   cache.set(id, result);
   return result;
+}
+// key -> Set(role ID), gồm quyền có sẵn và lệnh tự chọn đã cấp role.
+function grants(guildId, db) {
+  return rules(guildId, db).grants;
+}
+// Các quyền bật cờ "mọi role cao hơn".
+function aboveKeys(guildId, db) {
+  return rules(guildId, db).above;
 }
 
 function setGrants(guildId, input, adminId, db = database()) {
@@ -105,13 +142,21 @@ function setGrants(guildId, input, adminId, db = database()) {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw invalid();
   const stored = {};
-  for (const [key, roles] of Object.entries(input)) {
-    if (!KEYS.has(key)) throw invalid();
-    if (!Array.isArray(roles) || roles.length > MAX_ROLES_PER_PERMISSION)
+  let commands = 0;
+  for (const [key, value] of Object.entries(input)) {
+    if (!validKey(key)) throw invalid();
+    if (
+      !Array.isArray(value) &&
+      (!value || typeof value !== "object" || !Array.isArray(value.roles))
+    )
       throw invalid();
+    const { roles, above } = parseEntry(value);
+    if (roles.length > MAX_ROLES_PER_PERMISSION) throw invalid();
     const unique = [...new Set(roles.map(String))];
     if (unique.some((roleId) => !SNOWFLAKE.test(roleId))) throw invalid();
-    if (unique.length) stored[key] = unique.sort();
+    if (!unique.length) continue;
+    if (isCommandKey(key) && ++commands > MAX_COMMAND_RULES) throw invalid();
+    stored[key] = above ? { roles: unique.sort(), above: true } : unique.sort();
   }
   db.prepare(
     `INSERT INTO game_settings(guild_id,setting_key,setting_value,updated_by,updated_at)
@@ -150,24 +195,59 @@ function hasAdministrator(permissions) {
   }
 }
 
-// actor: { guildId, userId, member, permissions }
+// Vị trí role: GuildMember có roles.cache kèm vị trí; member thô chỉ có ID nên tra trong guild.
+function rolePosition(actor, roleId) {
+  const role =
+    actor?.guild?.roles?.cache?.get?.(roleId) ||
+    actor?.member?.roles?.cache?.get?.(roleId);
+  return typeof role?.position === "number" ? role.position : null;
+}
+function holdsGrant(actor, key, db) {
+  const allowed = grants(actor.guildId, db)[key];
+  if (!allowed?.size) return false;
+  const roles = memberRoleIds(actor.member);
+  if (roles.some((roleId) => allowed.has(roleId))) return true;
+  if (!aboveKeys(actor.guildId, db).has(key)) return false;
+  // Ngưỡng = role thấp nhất còn tồn tại trong danh sách được cấp.
+  const floor = Math.min(
+    ...[...allowed]
+      .map((roleId) => rolePosition(actor, roleId))
+      .filter((position) => position !== null),
+  );
+  if (!Number.isFinite(floor)) return false;
+  return roles.some((roleId) => {
+    if (roleId === actor.guildId) return false; // @everyone
+    const position = rolePosition(actor, roleId);
+    return position !== null && position >= floor;
+  });
+}
+
+// actor: { guildId, userId, member, permissions, guild? }
 function isAdminGroup(actor, db) {
   if (isBotOwner(actor?.userId)) return true;
   // memberPermissions chỉ có trong server, nên DM không bao giờ có Administrator.
   if (hasAdministrator(actor?.permissions ?? actor?.member?.permissions))
     return true;
   if (!actor?.guildId) return false;
-  const roles = memberRoleIds(actor.member);
-  const admin = grants(actor.guildId, db).admin;
-  return roles.some((roleId) => admin.has(roleId));
+  return holdsGrant(actor, "admin", db);
 }
 
 function can(actor, key, db) {
   if (!KEYS.has(key)) throw new Error(`Unknown permission: ${key}`);
   if (isAdminGroup(actor, db)) return true;
   if (!actor?.guildId) return false;
-  const allowed = grants(actor.guildId, db)[key];
-  return memberRoleIds(actor.member).some((roleId) => allowed.has(roleId));
+  return holdsGrant(actor, key, db);
+}
+
+// Lệnh tự chọn: chỉ bị giới hạn khi admin đã cấp role cho lệnh đó trong server.
+function isCommandRestricted(guildId, commandName, db) {
+  if (!guildId) return false;
+  return Boolean(grants(guildId, db)[commandKey(commandName)]?.size);
+}
+function canUseCommand(actor, commandName, db) {
+  if (!isCommandRestricted(actor?.guildId, commandName, db)) return true;
+  if (isAdminGroup(actor, db)) return true;
+  return holdsGrant(actor, commandKey(commandName), db);
 }
 
 function fromInteraction(interaction) {
@@ -176,6 +256,7 @@ function fromInteraction(interaction) {
     userId: interaction.user?.id,
     member: interaction.member || null,
     permissions: interaction.memberPermissions || null,
+    guild: interaction.guild || null,
   };
 }
 function fromMessage(message) {
@@ -184,6 +265,7 @@ function fromMessage(message) {
     userId: message.author?.id,
     member: message.member || null,
     permissions: message.member?.permissions || null,
+    guild: message.guild || null,
   };
 }
 function fromMember(member) {
@@ -192,6 +274,7 @@ function fromMember(member) {
     userId: member?.id,
     member,
     permissions: member?.permissions || null,
+    guild: member?.guild || null,
   };
 }
 
@@ -233,13 +316,19 @@ module.exports = {
   PERMISSIONS,
   SETTING_KEY,
   MAX_ROLES_PER_PERMISSION,
+  MAX_COMMAND_RULES,
+  commandKey,
+  isCommandKey,
   botOwnerIds,
   isBotOwner,
   grants,
+  aboveKeys,
   setGrants,
   memberRoleIds,
   isAdminGroup,
   can,
+  isCommandRestricted,
+  canUseCommand,
   fromInteraction,
   fromMessage,
   fromMember,

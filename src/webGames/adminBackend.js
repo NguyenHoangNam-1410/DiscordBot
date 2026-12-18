@@ -91,22 +91,43 @@ function createAdminBackend(client, { db } = {}) {
         ),
       }));
   }
+  // Slash command của bot cho mục "Lệnh tự chọn".
+  function commandCatalog() {
+    const commands = client.commands?.values
+      ? [...client.commands.values()]
+      : [];
+    return commands
+      .map((command) => ({
+        name: String(command.data?.name || ""),
+        description: String(command.data?.description || ""),
+      }))
+      .filter((command) => command.name)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
   async function listPermissions(guildId, userId) {
     const guild = guildOf(guildId);
     const roles = assignableRoles(guild);
     const known = new Set(roles.map((role) => role.id));
+    const commands = commandCatalog();
+    const commandKeys = new Set(
+      commands.map((command) => permissions.commandKey(command.name)),
+    );
     const grants = permissions.grants(guild.id, db);
+    const aboveKeys = permissions.aboveKeys(guild.id, db);
     const missing = new Set();
     const view = {};
-    for (const { key } of permissions.PERMISSIONS) {
-      view[key] = [...grants[key]].filter((id) => known.has(id));
-      for (const id of grants[key]) if (!known.has(id)) missing.add(id);
+    for (const [key, ids] of Object.entries(grants)) {
+      if (permissions.isCommandKey(key) && !commandKeys.has(key)) continue;
+      view[key] = [...ids].filter((id) => known.has(id));
+      for (const id of ids) if (!known.has(id)) missing.add(id);
     }
     return {
       guild: { id: guild.id, name: guild.name },
       catalog: permissions.PERMISSIONS,
+      commands,
       roles,
       grants: view,
+      above: [...aboveKeys].filter((key) => key in view),
       missingRoles: missing.size,
       canEdit: await canManagePermissions(guild.id, userId),
     };
@@ -121,8 +142,12 @@ function createAdminBackend(client, { db } = {}) {
         { httpStatus: 403 },
       );
     const known = new Set(assignableRoles(guild).map((role) => role.id));
+    const commandKeys = new Set(
+      commandCatalog().map((command) => permissions.commandKey(command.name)),
+    );
     if (grants && typeof grants === "object")
-      for (const roles of Object.values(grants))
+      for (const [key, value] of Object.entries(grants)) {
+        const roles = Array.isArray(value) ? value : value?.roles;
         if (Array.isArray(roles) && roles.some((id) => !known.has(String(id))))
           throw Object.assign(
             new Error(
@@ -130,6 +155,12 @@ function createAdminBackend(client, { db } = {}) {
             ),
             { httpStatus: 400 },
           );
+        if (permissions.isCommandKey(key) && !commandKeys.has(key))
+          throw Object.assign(
+            new Error(`Bot không có lệnh /${key.slice(4)}. Hãy tải lại trang.`),
+            { httpStatus: 400 },
+          );
+      }
     return permissions.setGrants(guild.id, grants, userId, db);
   }
   // Role mute không được mang quyền quản trị: người có quyền mute sẽ gắn được role này cho người khác.

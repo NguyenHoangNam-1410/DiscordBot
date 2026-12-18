@@ -168,6 +168,10 @@ Thứ tự ưu tiên:
 2. **Nhóm admin**: người có quyền Administrator của Discord hoặc có role được cấp quyền `admin`. Có mọi quyền bên dưới, dùng mọi lệnh quản trị của bot (`/quantri`, `/admin`, cấu hình game…) và bỏ qua kênh bot bị chặn.
 3. **Người còn lại** chỉ dùng được lệnh khi có role được cấp đúng quyền (`mod.kick`, `mod.ban`, `mod.softban`, `mod.mute`, `mod.hardmute`). Quyền gốc của Discord như Ban Members không tự cấp quyền lệnh.
 
+**Cờ "mọi role cao hơn":** mỗi quyền (kể cả `admin` và lệnh tự chọn) có công tắc riêng. Khi bật, người có role xếp từ role thấp nhất trong danh sách trở lên (theo thứ tự role của Discord) cũng có quyền; `@everyone` không tính. Lưu dạng `{ "roles": [...], "above": true }`; dạng mảng cũ vẫn đọc được.
+
+**Lệnh tự chọn:** mục cuối tab cho chọn slash command bất kỳ của bot (khóa `cmd:<tên lệnh>`, tối đa 100 lệnh). Lệnh chưa cấp role nào thì ai cũng dùng được như cũ; đã cấp thì chỉ nhóm admin và role được cấp (hoặc cao hơn nếu bật cờ) dùng được, người khác nhận thông báo ẩn. Chỉ chặn lệnh slash gốc (kiểm tra trong `handleInteraction` trước `execute`); nút bấm trên tin nhắn đã gửi không bị chặn.
+
 Chỉ chủ bot và người có quyền Administrator mới sửa được phân quyền. Role được cấp `admin` chỉ xem được, để không tự nâng quyền cho role khác. Không cấp được quyền cho `@everyone` hoặc role của bot/tích hợp.
 
 **Thêm lệnh mới:** thêm một mục vào `PERMISSIONS`, rồi ở đầu lệnh gọi `if (!(await requirePermission(interaction, "mod.ban"))) return;`. Lệnh kiểm duyệt còn phải tự kiểm tra thứ bậc role: người dùng và bot phải có role cao hơn mục tiêu, không tác động lên chủ server hoặc chính mình. Bảng phân quyền chỉ trả lời câu hỏi "ai được dùng lệnh". Kiểm tra bằng `node scripts/test-permissions.js`.

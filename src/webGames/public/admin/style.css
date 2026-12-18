@@ -723,3 +723,26 @@ main {
 .am-add {
   margin: 4px 0 18px;
 }
+
+/* Cờ "mọi role cao hơn" và mục Lệnh tự chọn trong Phân quyền. */
+.perm-above {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.perm-head .perm-key + .small {
+  margin-left: auto;
+}
+.perm-note {
+  margin: -4px 0 10px;
+}
+.perm-add {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  margin: 4px 0 18px;
+}

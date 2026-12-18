@@ -331,11 +331,189 @@ async function testWeb() {
   }
 }
 
+// Cờ "mọi role cao hơn" và lệnh tự chọn (slash command bị giới hạn theo role).
+async function testCommandRules() {
+  const G = "100000000000000777";
+  const R = {
+    low: "400000000000000701",
+    mid: "400000000000000702",
+    high: "400000000000000703",
+    other: "400000000000000704",
+  };
+  const guildRoles = new Map(
+    [
+      [G, 0],
+      [R.other, 1],
+      [R.low, 2],
+      [R.mid, 4],
+      [R.high, 6],
+    ].map(([id, position]) => [id, { id, position }]),
+  );
+  const guild = { id: G, roles: { cache: guildRoles } };
+  // Member thô (roles là mảng ID): vị trí tra qua interaction.guild.
+  const actor = (userId, roles, { raw = true, admin = false } = {}) =>
+    perms.fromInteraction({
+      guildId: G,
+      guild,
+      user: { id: userId },
+      member: raw
+        ? { roles: [G, ...roles] }
+        : {
+            roles: {
+              cache: new Map(
+                [G, ...roles].map((id) => [id, guildRoles.get(id)]),
+              ),
+            },
+          },
+      memberPermissions: admin
+        ? bits(PermissionFlagsBits.Administrator)
+        : bits(),
+    });
+  const highUser = actor("200000000000000701", [R.high]);
+  const otherUser = actor("200000000000000702", [R.other]);
+  const nobody = actor("200000000000000703", []);
+
+  // Không bật cờ: chỉ đúng role được cấp.
+  perms.setGrants(G, { "mod.kick": [R.mid] }, OWNER);
+  assert.ok(!perms.can(highUser, "mod.kick"));
+  // Bật cờ: role cao hơn (hoặc bằng) role thấp nhất được cấp đều được dùng.
+  perms.setGrants(G, { "mod.kick": { roles: [R.mid], above: true } }, OWNER);
+  assert.ok(perms.can(highUser, "mod.kick"));
+  assert.ok(
+    perms.can(
+      actor("200000000000000701", [R.high], { raw: false }),
+      "mod.kick",
+    ),
+  );
+  assert.ok(!perms.can(otherUser, "mod.kick"));
+  assert.ok(!perms.can(nobody, "mod.kick"), "@everyone never counts");
+  // Nhiều role: ngưỡng là role thấp nhất.
+  perms.setGrants(
+    G,
+    { "mod.kick": { roles: [R.high, R.low], above: true } },
+    OWNER,
+  );
+  assert.ok(perms.can(actor("200000000000000704", [R.mid]), "mod.kick"));
+  assert.ok(!perms.can(otherUser, "mod.kick"));
+  // Cờ cũng áp dụng cho nhóm admin.
+  perms.setGrants(G, { admin: { roles: [R.mid], above: true } }, OWNER);
+  assert.ok(perms.isAdminGroup(highUser));
+  assert.ok(!perms.isAdminGroup(otherUser));
+  assert.deepEqual([...perms.aboveKeys(G)], ["admin"]);
+
+  // Lệnh tự chọn: chưa cấp role thì ai cũng dùng.
+  perms.setGrants(G, {}, OWNER);
+  assert.ok(perms.canUseCommand(nobody, "gacha"));
+  perms.setGrants(
+    G,
+    {
+      "cmd:gacha": [R.mid],
+      "cmd:poker": { roles: [R.low], above: true },
+      "cmd:xu": [],
+    },
+    OWNER,
+  );
+  assert.ok(perms.isCommandRestricted(G, "gacha"));
+  assert.ok(!perms.isCommandRestricted(G, "xu"), "empty rule is dropped");
+  assert.ok(!("cmd:xu" in perms.grants(G)));
+  assert.ok(perms.canUseCommand(actor("200000000000000705", [R.mid]), "gacha"));
+  assert.ok(!perms.canUseCommand(highUser, "gacha"), "no above flag");
+  assert.ok(perms.canUseCommand(highUser, "poker"));
+  assert.ok(!perms.canUseCommand(otherUser, "poker"));
+  assert.ok(perms.canUseCommand(nobody, "baucua"), "unrestricted command");
+  assert.ok(
+    perms.canUseCommand(actor(OWNER, []), "gacha"),
+    "bot owner bypasses",
+  );
+  assert.ok(
+    perms.canUseCommand(
+      actor("200000000000000706", [], { admin: true }),
+      "gacha",
+    ),
+    "Administrator bypasses",
+  );
+  // Dữ liệu sai bị từ chối.
+  assert.throws(() => perms.setGrants(G, { "cmd:Bad Name": [R.mid] }, OWNER));
+  assert.throws(() => perms.setGrants(G, { "cmd:x": { above: true } }, OWNER));
+  assert.throws(() =>
+    perms.setGrants(
+      G,
+      Object.fromEntries(
+        Array.from({ length: perms.MAX_COMMAND_RULES + 1 }, (_, i) => [
+          `cmd:c${i}`,
+          [R.mid],
+        ]),
+      ),
+      OWNER,
+    ),
+  );
+  // Dạng lưu cũ (mảng) vẫn đọc được sau khi xóa cache.
+  perms.clearCache();
+  assert.deepEqual([...perms.grants(G)["cmd:gacha"]], [R.mid]);
+  assert.deepEqual([...perms.aboveKeys(G)], ["cmd:poker"]);
+
+  // Web admin: danh mục lệnh, lưu cờ, từ chối lệnh không tồn tại.
+  const web = fakeGuild();
+  const backend = createAdminBackend({
+    guilds: { cache: new Map([[GUILD, web]]) },
+    commands: new Map(
+      [
+        ["gacha", "Quay gacha"],
+        ["poker", "Chơi poker"],
+      ].map(([name, description]) => [name, { data: { name, description } }]),
+    ),
+  });
+  const before = perms.grants(GUILD);
+  const keep = Object.fromEntries(
+    Object.entries(before).map(([key, ids]) => [key, [...ids]]),
+  );
+  await backend.setPermissions(
+    GUILD,
+    {
+      ...keep,
+      "cmd:gacha": { roles: [MOD_ROLE], above: true },
+      "mod.mute": { roles: [MOD_ROLE], above: false },
+    },
+    DISCORD_ADMIN,
+  );
+  const view = await backend.listPermissions(GUILD, DISCORD_ADMIN);
+  assert.deepEqual(
+    view.commands.map((command) => command.name),
+    ["gacha", "poker"],
+  );
+  assert.deepEqual(view.grants["cmd:gacha"], [MOD_ROLE]);
+  assert.deepEqual(view.above, ["cmd:gacha"]);
+  assert.deepEqual(view.grants["mod.mute"], [MOD_ROLE]);
+  await assert.rejects(
+    backend.setPermissions(GUILD, { "cmd:khongco": [MOD_ROLE] }, DISCORD_ADMIN),
+    /không có lệnh \/khongco/,
+  );
+  await assert.rejects(
+    backend.setPermissions(
+      GUILD,
+      { "cmd:gacha": { roles: [BOT_ROLE] } },
+      DISCORD_ADMIN,
+    ),
+    /role của bot/,
+  );
+  // Mod (role vị trí 3) qua cờ: role Quản lý (vị trí 5) cũng dùng được /gacha.
+  const fromGuild = (userId) =>
+    perms.fromInteraction({
+      ...interaction(userId, { raw: true }),
+      guild: web,
+    });
+  assert.ok(perms.canUseCommand(fromGuild(MOD), "gacha"));
+  assert.ok(perms.canUseCommand(fromGuild(ROLE_ADMIN), "gacha"));
+  assert.ok(!perms.canUseCommand(fromGuild(PLAYER), "gacha"));
+  perms.setGrants(GUILD, keep, OWNER);
+}
+
 async function main() {
   testResolution();
   await testRequirePermission();
   await testChannelBypass();
   await testWeb();
+  await testCommandRules();
   console.log("permission tests passed");
 }
 

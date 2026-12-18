@@ -214,7 +214,7 @@ function createAdminConsole({
     if (route === "/permissions" && ["GET", "POST"].includes(req.method)) {
       const current = await session(req, cookieValue);
       if (req.method === "POST") {
-        const { grants } = await body(req, MAX_BODY);
+        const { grants } = await body(req, 128 * 1024);
         await backend.setPermissions(current.guildId, grants, current.userId);
         logger?.info(
           { guildId: current.guildId, userId: current.userId },
