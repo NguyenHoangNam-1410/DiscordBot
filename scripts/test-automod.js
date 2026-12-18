@@ -317,11 +317,15 @@ async function testRuntime() {
   assert.equal(world.runs.at(-1).targetId, USER);
   assert.equal(world.runs.at(-1).action, "kick");
 
-  // Miễn trừ: admin và role được miễn.
+  // Admin (kể cả chủ bot) không được miễn: chỉ role trong Miễn trừ được bỏ qua.
   assert.equal(
     automod.inspect(world.message(C.general, "dit", { author: ADMIN })),
-    false,
+    true,
   );
+  await flush();
+  await flush();
+  assert.equal(reports.at(-1).user.id, ADMIN);
+  assert.equal(reports.at(-1).rule, "words");
   assert.equal(
     automod.inspect(world.message(C.trap, "hi", { roles: [VIP] })),
     false,

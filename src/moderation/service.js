@@ -52,7 +52,9 @@ function createModeration({ store, logger = null, now = Date.now }) {
       fail("OWNER", "Không thể xử lý chủ server.");
     const overrides =
       permissions.isBotOwner(moderator.id) || moderator.id === guild.ownerId;
+    // Bot tự xử lý (automod) chỉ bị chặn bởi thứ tự role của Discord.
     if (
+      moderator.id !== botId &&
       permissions.isBotOwner(targetId) &&
       !permissions.isBotOwner(moderator.id)
     )

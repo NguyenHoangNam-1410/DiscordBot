@@ -1,6 +1,6 @@
 # Automod
 
-Cấu hình trong `/admin web` → **Automod**. Nhóm admin (Administrator, role được cấp `admin`, chủ bot) và role trong **Miễn trừ** không bị xử lý; tin của bot và webhook bị bỏ qua. Automod chạy trước danh sách kênh chặn bot và trước rate limit, nên vẫn hoạt động ở kênh bị chặn.
+Cấu hình trong `/admin web` → **Automod**. Automod không miễn trừ nhóm admin của bot: ai cũng bị xét, kể cả admin và chủ bot. Chỉ role trong **Miễn trừ** được bỏ qua. Tin vi phạm luôn bị xóa; mute/kick/ban chỉ thất bại khi Discord chặn (chủ server, người có role cao hơn hoặc bằng role bot, timeout người có quyền Administrator); tin của bot và webhook bị bỏ qua. Automod chạy trước danh sách kênh chặn bot và trước rate limit, nên vẫn hoạt động ở kênh bị chặn.
 
 ## Quy tắc
 
