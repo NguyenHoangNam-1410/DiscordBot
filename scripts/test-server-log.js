@@ -607,6 +607,125 @@ function testChannelAndBulk() {
   assert.match(sent[6].embed.description, /<@200000000000000001>/);
 }
 
+function testMediaLog() {
+  const { log, store, sent } = setupLog();
+  // Ảnh: lưu link CDN, hiện ảnh đầu tiên trong embed; file khác thành link.
+  const photo = message("900000000000000070", C.general, "");
+  photo.attachments = new Map([
+    [
+      "1",
+      {
+        name: "gacha.png",
+        url: "https://cdn.discordapp.com/a/gacha.png?ex=1",
+        contentType: "image/png",
+      },
+    ],
+    [
+      "2",
+      {
+        name: "ghi-chu.txt",
+        url: "https://cdn.discordapp.com/a/ghi-chu.txt",
+        contentType: "text/plain",
+      },
+    ],
+  ]);
+  photo.stickers = new Map([
+    ["1", { id: "800000000000000001", name: "Bú đẫm", format: 1 }],
+  ]);
+  log.onMessageCreate(photo);
+  const saved = store.getMessage(photo.id);
+  assert.equal(
+    saved.attachments[0].url,
+    "https://cdn.discordapp.com/a/gacha.png?ex=1",
+  );
+  assert.equal(saved.stickers[0].name, "Bú đẫm");
+  log.onMessageDelete({
+    id: photo.id,
+    guildId: GUILD,
+    channelId: C.general,
+    partial: true,
+  });
+  const embed = sent.at(-1).embed;
+  assert.equal(embed.image.url, "https://cdn.discordapp.com/a/gacha.png?ex=1");
+  // Có ảnh thì sticker thành ảnh nhỏ.
+  assert.equal(
+    embed.thumbnail.url,
+    "https://media.discordapp.net/stickers/800000000000000001.png?size=160",
+  );
+  assert.match(embed.fields[0].value, /\[ghi-chu\.txt\]\(https:\/\/cdn/);
+  assert.equal(embed.fields[1].value, "`Bú đẫm`");
+  // Không chèn dòng "(không có nội dung chữ)" khi tin chỉ có ảnh.
+  assert.doesNotMatch(embed.description, /không có nội dung/);
+
+  // Chỉ có sticker GIF: sticker hiện lớn.
+  const gif = message("900000000000000071", C.general, "");
+  gif.stickers = new Map([
+    ["1", { id: "800000000000000002", name: "mèo", format: 4 }],
+  ]);
+  log.onMessageCreate(gif);
+  log.onMessageDelete({
+    id: gif.id,
+    guildId: GUILD,
+    channelId: C.general,
+    partial: true,
+  });
+  assert.equal(
+    sent.at(-1).embed.image.url,
+    "https://media.discordapp.net/stickers/800000000000000002.gif?size=160",
+  );
+  // Sticker Lottie không hiện được ảnh, chỉ ghi tên.
+  const lottie = message("900000000000000072", C.general, "");
+  lottie.stickers = new Map([
+    ["1", { id: "800000000000000003", name: "Wave", format: 3 }],
+  ]);
+  log.onMessageCreate(lottie);
+  log.onMessageDelete({
+    id: lottie.id,
+    guildId: GUILD,
+    channelId: C.general,
+    partial: true,
+  });
+  assert.equal(sent.at(-1).embed.image, undefined);
+  assert.equal(sent.at(-1).embed.fields[0].value, "`Wave`");
+
+  // Dữ liệu cũ (chỉ có tên file) vẫn đọc được.
+  db.prepare(
+    "INSERT INTO server_log_messages(message_id,guild_id,channel_id,author_id,content,attachments,created_at) VALUES(?,?,?,?,?,?,?)",
+  ).run(
+    "900000000000000073",
+    GUILD,
+    C.general,
+    USER,
+    "cũ",
+    JSON.stringify(["a.png"]),
+    clock,
+  );
+  log.onMessageDelete({
+    id: "900000000000000073",
+    guildId: GUILD,
+    channelId: C.general,
+    partial: true,
+  });
+  assert.equal(sent.at(-1).embed.image, undefined);
+  assert.equal(sent.at(-1).embed.fields[0].value, "📎 a.png");
+
+  // Bảng cũ chưa có cột sticker: tự thêm cột.
+  const Database = require("better-sqlite3");
+  const old = new Database(":memory:");
+  old.exec(`CREATE TABLE game_settings (guild_id TEXT, setting_key TEXT, setting_value TEXT, updated_by TEXT, updated_at INTEGER, PRIMARY KEY (guild_id, setting_key));
+    CREATE TABLE server_log_messages (message_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL, author_id TEXT NOT NULL, author_name TEXT, author_avatar TEXT, content TEXT NOT NULL DEFAULT '', attachments TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL);`);
+  const migrated = createServerLogStore(old, { now });
+  migrated.saveMessage({
+    id: "1",
+    guildId: GUILD,
+    channelId: C.general,
+    authorId: USER,
+    stickers: [{ id: "2", name: "x", format: 1 }],
+  });
+  assert.equal(migrated.getMessage("1").stickers[0].name, "x");
+  old.close();
+}
+
 function testFormat() {
   // Gạch chân phần đổi giống Dyno, theo cụm ký tự (dấu tiếng Việt không bị tách).
   assert.deepEqual(format.diffMarkup("Test", "Tết"), {
@@ -766,6 +885,7 @@ async function testAdminBackend() {
   testAuditAndVoice();
   testIgnore();
   testChannelAndBulk();
+  testMediaLog();
   testFormat();
   await testAdminBackend();
   console.log("server log tests passed");

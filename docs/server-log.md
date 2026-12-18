@@ -20,7 +20,7 @@ Vào/rời server chỉ chạy khi `MODERATION_MEMBER_EVENTS=true` (đã bật S
 
 ## Tiết kiệm RAM và rate limit
 
-- Nội dung tin lưu vào bảng `server_log_messages` (tối đa 4000 ký tự, 10 tên file), tự xóa sau 7 ngày, không giữ trong RAM. Ảnh/file của tin bị xóa không được tải lại, chỉ ghi tên.
+- Nội dung tin lưu vào bảng `server_log_messages` (tối đa 4000 ký tự, 10 tên file), tự xóa sau 7 ngày, không giữ trong RAM. Ảnh/file của tin bị xóa không được tải lại: bot lưu tên, link CDN của Discord và sticker (mã, tên, định dạng). Log tin bị xóa hiện ảnh đầu tiên (hoặc sticker) trong embed, file khác thành link. Link CDN của Discord hết hạn sau khoảng 24 giờ nên tin xóa muộn có thể không còn ảnh; sticker Lottie chỉ ghi tên.
 - Tin gửi trước khi bật chat log hoặc đã quá 7 ngày: sửa thì chỉ cập nhật bản lưu, xóa thì bỏ qua (không biết nội dung).
 - Log gom theo kênh nhận, gửi 2,5 giây một lần: tối đa 10 embed và dưới 6000 ký tự mỗi tin, tối đa 3 tin mỗi lần. Hàng chờ quá 100 sự kiện thì bỏ bớt và báo số sự kiện bị bỏ.
 - Xóa hàng loạt gửi một embed tóm tắt kèm file `.txt`.

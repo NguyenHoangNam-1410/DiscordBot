@@ -93,18 +93,56 @@ function accountAge(createdAt, now = Date.now()) {
 }
 
 // ---- Chat log ----
+// Ảnh: theo content type, bản cũ không có thì đoán theo đuôi file.
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp)(?:$|\?)/i;
+const isImage = (file) =>
+  Boolean(file.url) &&
+  (file.type ? file.type.startsWith("image/") : IMAGE_EXT.test(file.name));
+const fileName = (file) => (typeof file === "string" ? file : file.name);
+// Sticker Lottie (định dạng 3) là JSON động, Discord không hiện được trong embed.
+function stickerUrl(sticker) {
+  if (sticker.format === 3) return null;
+  return `https://media.discordapp.net/stickers/${sticker.id}.${sticker.format === 4 ? "gif" : "png"}?size=160`;
+}
 function messageDeleted(row, at) {
-  const files = row.attachments?.length
-    ? row.attachments.map((name) => `📎 ${name}`).join("\n")
+  const attachments = row.attachments || [];
+  const stickers = row.stickers || [];
+  const files = attachments.length
+    ? attachments
+        .map((file) =>
+          file.url
+            ? `📎 [${cut(file.name, 80)}](${file.url})`
+            : `📎 ${fileName(file)}`,
+        )
+        .join("\n")
     : null;
-  return embed({
+  const image = attachments.find(isImage);
+  const sticker = stickers.map(stickerUrl).find(Boolean);
+  const text =
+    row.content || attachments.length || stickers.length
+      ? cut(row.content, 3500)
+      : quote(row.content);
+  const value = embed({
     color: COLOR.remove,
     user: { id: row.authorId, name: row.authorName, avatar: row.authorAvatar },
-    description: `**Tin nhắn của <@${row.authorId}> bị xóa ở <#${row.channelId}>**\n${quote(row.content, 3500)}`,
-    fields: [{ name: "Tệp đính kèm", value: files }],
+    description: `**Tin nhắn của <@${row.authorId}> bị xóa ở <#${row.channelId}>**${text ? `\n${text}` : ""}`,
+    fields: [
+      { name: "Tệp đính kèm", value: files },
+      {
+        name: "Sticker",
+        value: stickers.length
+          ? stickers.map((item) => `\`${cut(item.name, 60)}\``).join(" ")
+          : null,
+      },
+    ],
+    // Ảnh đầu tiên hiện lớn; sticker hiện lớn nếu không có ảnh, còn không thì hiện nhỏ.
+    thumbnail: image && sticker ? sticker : undefined,
     footer: `Tác giả: ${row.authorId} · Tin: ${row.id}`,
     at,
   });
+  const big = image?.url || sticker;
+  if (big) value.image = { url: big };
+  return value;
 }
 // ---- Diff sửa tin: gạch chân phần bị bỏ (Trước) và phần thêm vào (Sau), giống Dyno ----
 const graphemes = (text) =>
@@ -217,7 +255,7 @@ function bulkDeleted({ channelId, count, rows, executor = null }, at) {
     .sort((a, b) => a.createdAt - b.createdAt)
     .map(
       (row) =>
-        `[${new Date(row.createdAt).toISOString()}] ${row.authorName || row.authorId} (${row.authorId}): ${row.content}${row.attachments.length ? ` [${row.attachments.join(", ")}]` : ""}`,
+        `[${new Date(row.createdAt).toISOString()}] ${row.authorName || row.authorId} (${row.authorId}): ${row.content}${row.attachments.length ? ` [${row.attachments.map((file) => (file.url ? `${fileName(file)} ${file.url}` : fileName(file))).join(", ")}]` : ""}${row.stickers?.length ? ` [sticker: ${row.stickers.map((item) => item.name).join(", ")}]` : ""}`,
     );
   return {
     embed: embed({
