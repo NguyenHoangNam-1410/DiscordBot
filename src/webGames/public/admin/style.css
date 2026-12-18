@@ -746,3 +746,10 @@ main {
   max-width: 520px;
   margin: 4px 0 18px;
 }
+
+.cmd-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-bottom: 6px;
+}

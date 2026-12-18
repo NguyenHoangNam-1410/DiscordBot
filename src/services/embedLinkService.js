@@ -188,6 +188,101 @@ function isAutoEnabled(guildId) {
   return row ? Number(row.setting_value) !== 0 : true;
 }
 
+// Tùy chọn tự đổi link (tab Cấu hình lệnh trên web admin): nền tảng và phạm vi kênh.
+const OPTIONS_KEY = "embed_options";
+const AUTO_PLATFORMS = Object.freeze([
+  "facebook",
+  "instagram",
+  "tiktok",
+  "douyin",
+]);
+const MAX_SCOPE_CHANNELS = 200;
+const SNOWFLAKE = /^\d{17,20}$/;
+function defaultEmbedOptions() {
+  return {
+    platforms: Object.fromEntries(AUTO_PLATFORMS.map((kind) => [kind, true])),
+    // all: mọi kênh trừ danh sách; only: chỉ các kênh trong danh sách.
+    scope: "all",
+    channels: [],
+  };
+}
+function normalizeEmbedOptions(input, { strict = false } = {}) {
+  const invalid = () =>
+    Object.assign(new Error("Cấu hình embed không hợp lệ."), {
+      httpStatus: 400,
+    });
+  const result = defaultEmbedOptions();
+  if (!input || typeof input !== "object") {
+    if (strict) throw invalid();
+    return result;
+  }
+  for (const kind of AUTO_PLATFORMS)
+    if (typeof input.platforms?.[kind] === "boolean")
+      result.platforms[kind] = input.platforms[kind];
+  if (input.scope === "all" || input.scope === "only")
+    result.scope = input.scope;
+  else if (strict && input.scope !== undefined) throw invalid();
+  const channels = Array.isArray(input.channels)
+    ? input.channels.map(String)
+    : [];
+  if (strict && channels.some((id) => !SNOWFLAKE.test(id))) throw invalid();
+  result.channels = [...new Set(channels.filter((id) => SNOWFLAKE.test(id)))]
+    .sort()
+    .slice(0, MAX_SCOPE_CHANNELS);
+  if (strict && new Set(channels).size > MAX_SCOPE_CHANNELS) throw invalid();
+  return result;
+}
+function readSetting(guildId, key) {
+  return require("../db")
+    .db.prepare(
+      "SELECT setting_value FROM game_settings WHERE guild_id=? AND setting_key=?",
+    )
+    .get(String(guildId), key)?.setting_value;
+}
+function writeSetting(guildId, key, value, adminId) {
+  require("../db")
+    .db.prepare(
+      `INSERT INTO game_settings(guild_id,setting_key,setting_value,updated_by,updated_at)
+      VALUES(?,?,?,?,?) ON CONFLICT(guild_id,setting_key) DO UPDATE SET
+      setting_value=excluded.setting_value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
+    )
+    .run(String(guildId), key, value, String(adminId), Date.now());
+}
+function getEmbedOptions(guildId) {
+  let stored = null;
+  try {
+    stored = JSON.parse(readSetting(guildId, OPTIONS_KEY) || "null");
+  } catch {}
+  return normalizeEmbedOptions(stored);
+}
+// { auto, platforms, scope, channels }; auto dùng chung với /embed tudong.
+function getEmbedConfig(guildId) {
+  return { auto: isAutoEnabled(guildId), ...getEmbedOptions(guildId) };
+}
+function setEmbedConfig(guildId, input, adminId) {
+  if (!input || typeof input !== "object" || typeof input.auto !== "boolean")
+    throw Object.assign(new Error("Cấu hình embed không hợp lệ."), {
+      httpStatus: 400,
+    });
+  const options = normalizeEmbedOptions(input, { strict: true });
+  writeSetting(guildId, OPTIONS_KEY, JSON.stringify(options), adminId);
+  setAutoEnabled(guildId, input.auto, adminId);
+  return getEmbedConfig(guildId);
+}
+// Kênh, kênh cha của thread và danh mục đều tính.
+function channelChain(message) {
+  const channel = message.channel;
+  return [
+    message.channelId,
+    channel?.parentId,
+    channel?.parent?.parentId,
+  ].filter(Boolean);
+}
+function inScope(message, options) {
+  const hit = channelChain(message).some((id) => options.channels.includes(id));
+  return options.scope === "only" ? hit : !hit;
+}
+
 function setAutoEnabled(guildId, enabled, adminId) {
   require("../db")
     .db.prepare(
@@ -393,13 +488,18 @@ async function renderEmbedLink(embedUrl, env = null, originalUrl = null) {
 }
 
 // Link bọc trong <...> là cố ý tắt embed nên bỏ qua.
-function extractEmbedLinks(content) {
+function extractEmbedLinks(content, platforms = null) {
   const found = [];
   for (const match of String(content || "").matchAll(
     /(?<!<)https?:\/\/[^\s<>]+/gi,
   )) {
     const result = convertLink(match[0].replace(/[).,;!?]+$/, ""));
-    if (result.ok && result.kind !== "youtube" && !found.includes(result.url))
+    if (
+      result.ok &&
+      result.kind !== "youtube" &&
+      (!platforms || platforms[result.kind] !== false) &&
+      !found.includes(result.url)
+    )
       found.push(result.url);
     if (found.length >= MAX_AUTO_LINKS) break;
   }
@@ -409,8 +509,13 @@ function extractEmbedLinks(content) {
 async function handleEmbedMessage(message) {
   if (!message.guildId || message.author?.bot || message.webhookId)
     return false;
-  const links = extractEmbedLinks(message.content);
-  if (!links.length || !isAutoEnabled(message.guildId)) return false;
+  // Lọc rẻ trước (chỉ tin có link mới đọc cấu hình).
+  if (!extractEmbedLinks(message.content).length) return false;
+  if (!isAutoEnabled(message.guildId)) return false;
+  const options = getEmbedOptions(message.guildId);
+  if (!inScope(message, options)) return false;
+  const links = extractEmbedLinks(message.content, options.platforms);
+  if (!links.length) return false;
   // Chỉ trả lời ở kênh bot có quyền: xem, gửi (hoặc gửi trong thread), đọc lịch sử để reply, nhúng link.
   const { PermissionFlagsBits: Flags } = require("discord.js");
   const perms = message.channel?.permissionsFor?.(message.guild?.members?.me);
@@ -447,6 +552,10 @@ module.exports = {
   DEFAULT_FACEBOOK_EMBED_HOST,
   isAutoEnabled,
   setAutoEnabled,
+  AUTO_PLATFORMS,
+  getEmbedConfig,
+  setEmbedConfig,
+  normalizeEmbedOptions,
   extractEmbedLinks,
   extractFacebookLinks: extractEmbedLinks,
   isEmbedHost,

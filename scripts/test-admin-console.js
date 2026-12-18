@@ -340,6 +340,46 @@ async function main() {
   const client = { guilds: { cache: new Map([[GUILD, guild]]) } };
   const real = createAdminBackend(client);
   testBackend(real);
+  // Cấu hình lệnh: embed tự đổi link.
+  let view = real.getCommands(GUILD);
+  assert.deepEqual(view.platforms, [
+    "facebook",
+    "instagram",
+    "tiktok",
+    "douyin",
+  ]);
+  assert.equal(view.embed.auto, true);
+  assert.ok(view.categories.some((category) => category.id === CATEGORY));
+  view = real.setCommands(
+    GUILD,
+    {
+      embed: {
+        auto: true,
+        platforms: { tiktok: false },
+        scope: "only",
+        channels: [CATEGORY, GENERAL],
+      },
+    },
+    ADMIN,
+  );
+  assert.equal(view.embed.scope, "only");
+  assert.equal(view.embed.platforms.tiktok, false);
+  assert.deepEqual(view.embed.channels, [CATEGORY, GENERAL].sort());
+  assert.throws(
+    () =>
+      real.setCommands(
+        GUILD,
+        { embed: { auto: true, channels: ["399999999999999999"] } },
+        ADMIN,
+      ),
+    /không thuộc server/,
+  );
+  assert.throws(() => real.setCommands(GUILD, {}, ADMIN), /không hợp lệ/);
+  real.setCommands(
+    GUILD,
+    { embed: { auto: true, scope: "all", channels: [] } },
+    ADMIN,
+  );
   const backend = {
     revoked: false,
     isAdmin: async (g, u) => !backend.revoked && (await real.isAdmin(g, u)),

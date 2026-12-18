@@ -406,7 +406,57 @@ function createAdminBackend(client, { db } = {}) {
     automodConfig().setConfig(guild.id, config, userId);
     return getAutomod(guild.id);
   }
+  // Cấu hình lệnh: hiện có tự đổi link (embed).
+  function getCommands(guildId) {
+    const guild = guildOf(guildId);
+    const embedService = require("../services/embedLinkService");
+    const view = blocks.listGuildChannels(guild, db);
+    const known = new Set([
+      ...view.channels.map((channel) => channel.id),
+      ...view.categories.map((category) => category.id),
+    ]);
+    const embed = embedService.getEmbedConfig(guild.id);
+    embed.channels = embed.channels.filter((id) => known.has(id));
+    return {
+      categories: view.categories,
+      channels: view.channels.map(({ id, name, kind, parentId }) => ({
+        id,
+        name,
+        kind,
+        parentId,
+      })),
+      platforms: embedService.AUTO_PLATFORMS,
+      embed,
+    };
+  }
+  function setCommands(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    const embedService = require("../services/embedLinkService");
+    if (!input || typeof input !== "object" || !input.embed)
+      throw Object.assign(new Error("Dữ liệu cấu hình không hợp lệ."), {
+        httpStatus: 400,
+      });
+    const view = blocks.listGuildChannels(guild, db);
+    const known = new Set([
+      ...view.channels.map((channel) => channel.id),
+      ...view.categories.map((category) => category.id),
+    ]);
+    const channels = Array.isArray(input.embed.channels)
+      ? input.embed.channels
+      : [];
+    if (channels.some((id) => !known.has(String(id))))
+      throw Object.assign(
+        new Error(
+          "Có kênh không thuộc server hoặc đã bị xóa. Hãy tải lại trang.",
+        ),
+        { httpStatus: 400 },
+      );
+    embedService.setEmbedConfig(guild.id, input.embed, userId);
+    return getCommands(guild.id);
+  }
   return {
+    getCommands,
+    setCommands,
     getAutomod,
     setAutomod,
     getLogs,

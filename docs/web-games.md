@@ -158,6 +158,14 @@ Danh sách lưu trong `game_settings` (`blocked_channels`) theo server, áp dụ
 
 **Nhật ký server.** Chọn kênh nhận cho chat, mod, role, voice và member log; kênh và role bị bỏ qua dùng chung cho mọi loại log. Chi tiết ở [server-log.md](server-log.md).
 
+## Cấu hình lệnh
+
+Tab **Cấu hình lệnh** gom các tính năng bot tự chạy trong chat. Backend: `getCommands`/`setCommands` trong `src/webGames/adminBackend.js`, route `/api/admin/commands`.
+
+- **Tự đổi link (embed):** bật/tắt (dùng chung `embed_auto` với `/embed tudong`), bật/tắt từng nền tảng (Facebook, Instagram, TikTok, Douyin), phạm vi kênh: `all` = mọi kênh trừ danh sách, `only` = chỉ kênh trong danh sách. Chọn danh mục là áp dụng cho kênh bên trong và luồng. Lưu ở `game_settings` (`embed_options`). `/embed chuyendoi` không bị ảnh hưởng; giới hạn lệnh đó qua Phân quyền.
+
+Thêm mục mới: thêm khóa vào `getCommands`/`setCommands` và một thẻ trong `renderCommands()` của `public/admin/app.js`.
+
 ## Phân quyền lệnh theo role
 
 Tab **Phân quyền lệnh** trên trang quản trị. Logic nằm trong `src/services/permissionService.js`, cấu hình lưu ở `game_settings` (`command_permissions`) theo server.

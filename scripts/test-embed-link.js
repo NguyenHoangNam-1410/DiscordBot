@@ -17,6 +17,8 @@ global.fetch = async () => ({
 });
 const {
   convertLink,
+  getEmbedConfig,
+  setEmbedConfig,
   embedHost,
   isAutoEnabled,
   setAutoEnabled,
@@ -231,7 +233,15 @@ bad("a".repeat(2500), "INVALID_URL");
   ];
   const fakeMessage = (
     content,
-    { granted = all, thread = false, bot = false, guildId = "gA" } = {},
+    {
+      granted = all,
+      thread = false,
+      bot = false,
+      guildId = "gA",
+      channelId = "300000000000000001",
+      parentId = null,
+      categoryId = null,
+    } = {},
   ) => {
     const replies = [];
     return {
@@ -240,7 +250,10 @@ bad("a".repeat(2500), "INVALID_URL");
       guildId,
       author: { bot },
       guild: { members: { me: {} } },
+      channelId,
       channel: {
+        parentId,
+        parent: parentId ? { parentId: categoryId } : null,
         isThread: () => thread,
         permissionsFor: () => permsFor(granted),
       },
@@ -296,6 +309,83 @@ bad("a".repeat(2500), "INVALID_URL");
   assert.equal(isAutoEnabled("gB"), true, "server khác không bị ảnh hưởng");
   setAutoEnabled("gA", true, "admin");
   assert.equal(await handleEmbedMessage(fakeMessage(link)), true);
+
+  // Cấu hình trên web: nền tảng và phạm vi kênh.
+  const CH = {
+    a: "300000000000000001",
+    b: "300000000000000002",
+    cat: "300000000000000009",
+  };
+  const tiktok = "https://www.tiktok.com/@a/video/7234567890123456789";
+  assert.deepEqual(getEmbedConfig("gA"), {
+    auto: true,
+    platforms: { facebook: true, instagram: true, tiktok: true, douyin: true },
+    scope: "all",
+    channels: [],
+  });
+  setEmbedConfig(
+    "gA",
+    {
+      auto: true,
+      platforms: { facebook: false },
+      scope: "all",
+      channels: [CH.b],
+    },
+    "admin",
+  );
+  assert.equal(
+    await handleEmbedMessage(fakeMessage(link)),
+    false,
+    "facebook off",
+  );
+  m = fakeMessage(`${link} ${tiktok}`);
+  assert.equal(await handleEmbedMessage(m), true, "tiktok still on");
+  assert.equal(m.replies[0].content.includes("facebed"), false);
+  assert.equal(
+    await handleEmbedMessage(fakeMessage(tiktok, { channelId: CH.b })),
+    false,
+    "excluded channel",
+  );
+  // Luồng trong kênh bị loại trừ cũng bị loại trừ.
+  assert.equal(
+    await handleEmbedMessage(
+      fakeMessage(tiktok, {
+        channelId: "300000000000000005",
+        parentId: CH.b,
+        thread: true,
+        granted: [...all, Flags.SendMessagesInThreads],
+      }),
+    ),
+    false,
+  );
+  setEmbedConfig(
+    "gA",
+    { auto: true, scope: "only", channels: [CH.cat] },
+    "admin",
+  );
+  assert.equal(
+    await handleEmbedMessage(fakeMessage(link)),
+    false,
+    "outside only-list",
+  );
+  assert.equal(
+    await handleEmbedMessage(
+      fakeMessage(link, { channelId: CH.b, parentId: CH.cat }),
+    ),
+    true,
+    "channel inside allowed category",
+  );
+  // Tắt từ web đồng bộ với /embed tudong.
+  setEmbedConfig("gA", { auto: false, scope: "all", channels: [] }, "admin");
+  assert.equal(isAutoEnabled("gA"), false);
+  assert.throws(() => setEmbedConfig("gA", { auto: "yes" }, "admin"));
+  assert.throws(() =>
+    setEmbedConfig("gA", { auto: true, scope: "nowhere" }, "admin"),
+  );
+  assert.throws(() =>
+    setEmbedConfig("gA", { auto: true, channels: ["abc"] }, "admin"),
+  );
+  setEmbedConfig("gA", { auto: true, scope: "all", channels: [] }, "admin");
 
   // /embed tudong: chỉ admin
   const toggle = async (isAdminUser, value) => {

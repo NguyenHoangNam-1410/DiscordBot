@@ -42,6 +42,14 @@
           </svg>
           <span>Phân quyền</span>
         </button>
+        <button type="button" class="nav-item" data-tab="commands">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"
+            />
+          </svg>
+          <span>Cấu hình lệnh</span>
+        </button>
         <button type="button" class="nav-item" data-tab="mod">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -152,12 +160,22 @@
           </div>
           <div id="mod-body"></div>
         </section>
+        <section id="commands-panel" hidden>
+          <div class="intro">
+            <h2>Cấu hình lệnh</h2>
+            <p class="muted">
+              Bật/tắt các tính năng bot tự chạy trong chat. Ai được dùng lệnh
+              nào chỉnh ở tab Phân quyền.
+            </p>
+          </div>
+          <div id="commands-body"></div>
+        </section>
         <section id="automod-panel" hidden>
           <div class="intro">
             <h2>Automod</h2>
             <p class="muted">
-              Bot tự xóa tin và phạt. Nhóm admin luôn được miễn; kết quả ghi vào
-              Automod log (mục Nhật ký).
+              Bot tự xóa tin và phạt, kể cả admin (chỉ role trong Miễn trừ được
+              bỏ qua); kết quả ghi vào Automod log (mục Nhật ký).
             </p>
           </div>
           <div id="automod-body"></div>
