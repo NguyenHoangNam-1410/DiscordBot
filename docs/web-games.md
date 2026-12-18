@@ -170,7 +170,7 @@ Thứ tự ưu tiên:
 
 **Cờ "mọi role cao hơn":** mỗi quyền (kể cả `admin` và lệnh tự chọn) có công tắc riêng. Khi bật, người có role xếp từ role thấp nhất trong danh sách trở lên (theo thứ tự role của Discord) cũng có quyền; `@everyone` không tính. Lưu dạng `{ "roles": [...], "above": true }`; dạng mảng cũ vẫn đọc được.
 
-**Lệnh tự chọn:** mục cuối tab cho chọn slash command bất kỳ của bot (khóa `cmd:<tên lệnh>`, tối đa 100 lệnh). Lệnh chưa cấp role nào thì ai cũng dùng được như cũ; đã cấp thì chỉ nhóm admin và role được cấp (hoặc cao hơn nếu bật cờ) dùng được, người khác nhận thông báo ẩn. Chỉ chặn lệnh slash gốc (kiểm tra trong `handleInteraction` trước `execute`); nút bấm trên tin nhắn đã gửi không bị chặn.
+**Lệnh tự chọn:** mục cuối tab cho chọn slash command bất kỳ của bot (khóa `cmd:<tên lệnh>`, tối đa 100 lệnh). Lệnh chưa cấp role nào thì ai cũng dùng được như cũ; đã cấp thì chỉ nhóm admin và role được cấp (hoặc cao hơn nếu bật cờ) dùng được, người khác nhận thông báo ẩn. Kiểm tra trong `handleInteraction` trước `execute`, và cả khi gõ bằng prefix (`!poker`, `!xidach`… dùng giới hạn của slash command tương ứng). Lệnh chữ không có slash được khai báo trong `TEXT_COMMANDS` (hiện có `!steal`) và tự kiểm tra bằng `denyMessageCommand`. Nút bấm trên tin nhắn đã gửi không bị chặn.
 
 Chỉ chủ bot và người có quyền Administrator mới sửa được phân quyền. Role được cấp `admin` chỉ xem được, để không tự nâng quyền cho role khác. Không cấp được quyền cho `@everyone` hoặc role của bot/tích hợp.
 

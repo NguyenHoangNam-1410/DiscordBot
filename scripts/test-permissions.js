@@ -479,8 +479,9 @@ async function testCommandRules() {
   const view = await backend.listPermissions(GUILD, DISCORD_ADMIN);
   assert.deepEqual(
     view.commands.map((command) => command.name),
-    ["gacha", "poker"],
+    ["gacha", "poker", "steal"],
   );
+  assert.equal(view.commands.find((c) => c.name === "steal").text, true);
   assert.deepEqual(view.grants["cmd:gacha"], [MOD_ROLE]);
   assert.deepEqual(view.above, ["cmd:gacha"]);
   assert.deepEqual(view.grants["mod.mute"], [MOD_ROLE]);
@@ -505,6 +506,27 @@ async function testCommandRules() {
   assert.ok(perms.canUseCommand(fromGuild(MOD), "gacha"));
   assert.ok(perms.canUseCommand(fromGuild(ROLE_ADMIN), "gacha"));
   assert.ok(!perms.canUseCommand(fromGuild(PLAYER), "gacha"));
+  // Lệnh chữ: !steal bị giới hạn giống slash command.
+  await backend.setPermissions(
+    GUILD,
+    { ...keep, "cmd:steal": [MOD_ROLE] },
+    DISCORD_ADMIN,
+  );
+  const replies = [];
+  const message = (userId) => ({
+    guildId: GUILD,
+    guild: web,
+    author: { id: userId },
+    member: {
+      roles: { cache: new Map(members.get(userId).roles.map((r) => [r, {}])) },
+      permissions: members.get(userId).perms,
+    },
+    reply: async (payload) => replies.push(payload.content),
+  });
+  assert.equal(await perms.denyMessageCommand(message(PLAYER), "steal"), true);
+  assert.match(replies.at(-1), /không có quyền dùng \*\*!steal\*\*/);
+  assert.equal(await perms.denyMessageCommand(message(MOD), "steal"), false);
+  assert.equal(await perms.denyMessageCommand(message(PLAYER), "xu"), false);
   perms.setGrants(GUILD, keep, OWNER);
 }
 

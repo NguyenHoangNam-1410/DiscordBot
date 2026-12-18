@@ -417,6 +417,14 @@ async function handleSlashPrefix(message) {
     /^\s*[+-]?\d+(?:\s|$)/.test(body.slice(first.length))
   )
     return false;
+  // Lệnh tự chọn trong Phân quyền áp dụng cả khi gõ bằng prefix.
+  if (
+    await require("./permissionService").denyMessageCommand(
+      message,
+      command.data?.name || name,
+    )
+  )
+    return true;
   const schema = command.data.toJSON();
   let route = { path: [name], definitions: schema.options || [] };
   let parsed;

@@ -96,13 +96,16 @@ function createAdminBackend(client, { db } = {}) {
     const commands = client.commands?.values
       ? [...client.commands.values()]
       : [];
-    return commands
+    const list = commands
       .map((command) => ({
         name: String(command.data?.name || ""),
         description: String(command.data?.description || ""),
       }))
-      .filter((command) => command.name)
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .filter((command) => command.name);
+    const slash = new Set(list.map((command) => command.name));
+    for (const command of permissions.TEXT_COMMANDS)
+      if (!slash.has(command.name)) list.push({ ...command, text: true });
+    return list.sort((a, b) => a.name.localeCompare(b.name));
   }
   async function listPermissions(guildId, userId) {
     const guild = guildOf(guildId);

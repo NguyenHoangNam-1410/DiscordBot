@@ -63,6 +63,14 @@ const PERMISSIONS = Object.freeze([
   },
 ]);
 const KEYS = new Set(PERMISSIONS.map((permission) => permission.key));
+// Lệnh chữ không có slash nhưng vẫn cho giới hạn trong mục Lệnh tự chọn.
+const TEXT_COMMANDS = Object.freeze([
+  {
+    name: "steal",
+    description:
+      "Lấy sticker/emoji từ tin được reply, admin thêm thẳng vào server.",
+  },
+]);
 const commandKey = (name) => `cmd:${String(name || "").toLowerCase()}`;
 const isCommandKey = (key) => COMMAND_KEY.test(key);
 const validKey = (key) => KEYS.has(key) || isCommandKey(key);
@@ -249,6 +257,19 @@ function canUseCommand(actor, commandName, db) {
   if (isAdminGroup(actor, db)) return true;
   return holdsGrant(actor, commandKey(commandName), db);
 }
+// Lệnh chữ (!steal, !poker…): trả lời và trả về true nếu người gửi không được dùng.
+async function denyMessageCommand(message, commandName) {
+  if (!message?.guildId || canUseCommand(fromMessage(message), commandName))
+    return false;
+  const prefix = process.env.COMMAND_PREFIX || "!";
+  await message
+    .reply({
+      content: `Bạn không có quyền dùng **${prefix}${commandName}** ở server này.`,
+      allowedMentions: { parse: [], repliedUser: false },
+    })
+    .catch(() => {});
+  return true;
+}
 
 function fromInteraction(interaction) {
   return {
@@ -317,6 +338,7 @@ module.exports = {
   SETTING_KEY,
   MAX_ROLES_PER_PERMISSION,
   MAX_COMMAND_RULES,
+  TEXT_COMMANDS,
   commandKey,
   isCommandKey,
   botOwnerIds,
@@ -329,6 +351,7 @@ module.exports = {
   can,
   isCommandRestricted,
   canUseCommand,
+  denyMessageCommand,
   fromInteraction,
   fromMessage,
   fromMember,
