@@ -900,8 +900,11 @@ main {
 }
 .ga-advanced {
   margin-top: 16px;
+}
+.ga-advanced-body {
   display: grid;
   gap: 14px;
+  margin-top: 14px;
 }
 .ga-advanced summary {
   cursor: pointer;
@@ -972,7 +975,7 @@ main {
 }
 .ga-embed-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 12px;
 }
 .ga-embed-field {
@@ -1003,4 +1006,76 @@ main {
 .ga-embed-button.done {
   background: #4e5058;
   opacity: 0.7;
+}
+
+/* Màn hình rộng: dùng hết bề ngang, xếp thẻ thành lưới. */
+@media (min-width: 1200px) {
+  .layout {
+    max-width: 1680px;
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .sidenav + main {
+    max-width: none;
+    padding: 20px 28px 20px 8px;
+  }
+  #perm-list,
+  #mod-body,
+  #automod-body,
+  #log-body,
+  #commands-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  #perm-list > .perm,
+  #mod-body > .perm,
+  #automod-body > .perm,
+  #log-body > .perm,
+  #commands-body > .perm {
+    margin: 0;
+  }
+  /* Tiêu đề nhóm, ghi chú, nút thêm: chiếm cả hàng. */
+  #perm-list > :not(.perm),
+  #mod-body > :not(.perm),
+  #automod-body > :not(.perm),
+  #log-body > :not(.perm),
+  #commands-body > :not(.perm) {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
+  #groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  #groups > .group {
+    margin: 0;
+  }
+  #groups > :not(.group) {
+    grid-column: 1 / -1;
+  }
+  .ga-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  }
+  /* Kênh, tiêu đề, nội dung trải cả hàng; các ô ngắn xếp 2 cột. */
+  .ga-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+  .ga-form > .ga-field:nth-child(-n + 3) {
+    grid-column: 1 / -1;
+  }
+  .ga-list {
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  }
+  .ga-advanced-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 28px;
+  }
+  .ga-advanced-body > p {
+    grid-column: 1 / -1;
+  }
 }

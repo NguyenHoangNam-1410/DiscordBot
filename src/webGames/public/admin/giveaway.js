@@ -564,8 +564,9 @@ window.AdminGiveaway = (kit) => {
     advanced.append(
       el("summary", "perm-title", "Cấu hình nâng cao (không bắt buộc)"),
     );
+    const inner = el("div", "ga-advanced-body");
     if (!locked()) {
-      advanced.append(
+      inner.append(
         multiRole(
           "Role chỉ định",
           draft.requiredRoles,
@@ -579,7 +580,7 @@ window.AdminGiveaway = (kit) => {
           },
         ),
       );
-      advanced.append(
+      inner.append(
         multiRole(
           "Role cấm",
           draft.bannedRoles,
@@ -593,22 +594,22 @@ window.AdminGiveaway = (kit) => {
           },
         ),
       );
-      advanced.append(mentionEditor());
-      advanced.append(
-        singleRole("Role thưởng", draft.rewardRoleId, (id) => {
-          draft.rewardRoleId = id;
-          changed(true);
-        }),
-      );
-      advanced.append(
+      inner.append(mentionEditor());
+      const reward = singleRole("Role thưởng", draft.rewardRoleId, (id) => {
+        draft.rewardRoleId = id;
+        changed(true);
+      });
+      reward.append(
         el(
           "p",
           "muted small-note",
           "Người thắng được bot cấp role này (bot cần quyền Quản lý role, role bot phải cao hơn).",
         ),
       );
-      advanced.append(sponsorEditor());
-    } else advanced.append(el("p", "muted", "Giveaway đã kết thúc."));
+      inner.append(reward);
+      inner.append(sponsorEditor());
+    } else inner.append(el("p", "muted", "Giveaway đã kết thúc."));
+    advanced.append(inner);
     body.append(advanced);
 
     body.append(actions());
@@ -758,50 +759,45 @@ window.AdminGiveaway = (kit) => {
       item.append(el("div", "ga-embed-name", name), el("div", "", value));
       fields.append(item);
     };
-    if (draft.prize) add("🎁 Phần thưởng", draft.prize);
+    // Cùng thứ tự với hộp trên Discord: ô nhỏ theo cặp (tối đa 2 cột), ô rộng ở cuối.
+    const wide = [];
+    if (draft.prize) add("Phần thưởng", draft.prize);
     if (current.status === "ended") {
       const won = (current.winnerUsers || []).filter(Boolean);
-      add(
-        "🏆 Người thắng",
+      add("Tham gia", `${current.entries} người`);
+      wide.push([
+        "Người thắng",
         won.length
           ? won.map((user) => "@" + user.name).join(", ")
           : "Không có ai đủ điều kiện",
-      );
-      add("👥 Tham gia", `${current.entries} người`);
+      ]);
     } else {
-      add("🏆 Số giải", `${draft.winners || 1} người thắng`);
+      add("Số người thắng", String(draft.winners || 1));
       let ends = "";
       if (draft.timeMode === "at" && fromVn(draft.at))
         ends = vnText(fromVn(draft.at));
       else if (draft.duration) ends = `sau ${draft.duration} kể từ lúc bắt đầu`;
       if (current.status === "running" && savedJson === JSON.stringify(draft))
         ends = vnText(current.endsAt);
-      add("⏰ Kết thúc", ends || "chưa đặt");
+      add("Kết thúc", ends || "chưa đặt");
     }
-    const rules = [];
-    if (draft.requiredRoles.length)
-      rules.push(
-        "Chỉ dành cho " +
-          draft.requiredRoles
-            .map((id) => "@" + (roleById(id)?.name || id))
-            .join(" "),
-      );
-    if (draft.bannedRoles.length)
-      rules.push(
-        "Không dành cho " +
-          draft.bannedRoles
-            .map((id) => "@" + (roleById(id)?.name || id))
-            .join(" "),
-      );
-    if (rules.length && current.status !== "ended")
-      add("📋 Điều kiện", rules.join("\n"), true);
+    if (draft.sponsorId)
+      add("Tài trợ bởi", "@" + (draft.sponsor?.name || draft.sponsorId));
     if (draft.rewardRoleId)
       add(
-        "🎖️ Role thưởng",
+        "Role thưởng",
         "@" + (roleById(draft.rewardRoleId)?.name || draft.rewardRoleId),
       );
-    if (draft.sponsorId)
-      add("🤝 Tài trợ bởi", "@" + (draft.sponsor?.name || draft.sponsorId));
+    const rules = [];
+    const names = (ids) =>
+      ids.map((id) => "@" + (roleById(id)?.name || id)).join(" ");
+    if (draft.requiredRoles.length)
+      rules.push("Chỉ dành cho " + names(draft.requiredRoles));
+    if (draft.bannedRoles.length)
+      rules.push("Không dành cho " + names(draft.bannedRoles));
+    if (rules.length && current.status !== "ended")
+      wide.push(["Điều kiện", rules.join("\n")]);
+    for (const [name, value] of wide) add(name, value, true);
     embed.append(fields);
     embed.append(
       el(
