@@ -26,6 +26,12 @@ const PERMISSIONS = Object.freeze([
     description: "Mọi lệnh quản trị và kiểm duyệt, bỏ qua kênh chặn.",
   },
   {
+    key: "giveaway",
+    group: "Sự kiện",
+    label: "Giveaway",
+    description: "/giveaway: tạo, sửa trên web, kết thúc, reroll.",
+  },
+  {
     key: "mod.ban",
     group: "Kiểm duyệt",
     label: "Ban / Unban",

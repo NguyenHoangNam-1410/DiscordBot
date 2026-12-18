@@ -247,6 +247,10 @@ const PAGES = Object.freeze({
         "`/admin web` — mở link 1 lần (5 phút): kênh bot không được chat, phân quyền lệnh theo role, role mute, automod và nhật ký server. Áp dụng ngay, cần bật web của bot.",
       ],
       [
+        "🎉 Giveaway (theo phân quyền)",
+        "`/giveaway tao` — tạo nháp rồi mở web để chỉnh và bắt đầu · `/giveaway ketthuc <id>` — trả kết quả ngay · `/giveaway reroll <id> [soluong]` — chọn lại người thắng. ID là số `#12` hoặc ID/link tin nhắn.",
+      ],
+      [
         "🎁 Drop sau ván",
         "`xemcauhinh` — chỉnh tỷ lệ và khoảng min–max của xu, kim cương, lượt quay bằng menu.",
       ],

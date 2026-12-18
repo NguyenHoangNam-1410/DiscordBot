@@ -50,6 +50,12 @@ const checklistCommand = require("./commands/kiemtra");
 
 const { handleStore, handleBag } = require("./services/hardcoreInventoryView");
 const ROUTES = Object.freeze([
+  {
+    kind: "button",
+    prefix: "giveaway:",
+    handle: (interaction) =>
+      require("./giveaway/service").giveaways().handleButton(interaction),
+  },
   ...["button", "modal"].map((kind) => ({
     kind,
     prefix: "gunny:",

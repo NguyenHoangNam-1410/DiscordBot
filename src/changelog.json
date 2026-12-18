@@ -1,5 +1,20 @@
 [
   {
+    "id": "e17f0d0c-db20-406d-8d11-80204d5fdceb",
+    "updatedAt": "2026-12-18T03:51:47.286Z",
+    "auditedAt": "2026-12-18T03:51:47.286Z",
+    "title": "Giveaway",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Lệnh /giveaway tao: tạo nháp với kênh, tiêu đề, nội dung, thời gian, phần thưởng, số người thắng đã nhập, rồi mở trang quản trị để chỉnh và bắt đầu.",
+      "Hộp giveaway có nút tham gia (xác nhận riêng, có nút rời); hết giờ bot tự chọn người thắng không trùng và công bố ngay tại kênh.",
+      "/giveaway ketthuc trả kết quả ngay; /giveaway reroll chọn lại người thắng mà không trùng người đã thắng.",
+      "Tab Giveaway trên web: chọn thời lượng hoặc thời điểm trên lịch, role chỉ định, role cấm, role đề cập, role thưởng, nhà tài trợ, emoji nút; xem trước hộp giveaway; nhận cú pháp <#kênh>, <@&role>, <@người>.",
+      "Cấu hình chung: role ping và lời nhắn khi giveaway bắt đầu; quyền Giveaway cấp được cho role trong tab Phân quyền."
+    ]
+  },
+  {
     "id": "90c96d51-4f2f-4699-a552-73893b8e0aa8",
     "updatedAt": "2026-12-18T03:37:34.574Z",
     "auditedAt": "2026-12-18T03:37:34.574Z",
