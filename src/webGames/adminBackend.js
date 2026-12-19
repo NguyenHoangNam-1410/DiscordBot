@@ -7,8 +7,10 @@ const permissions = require("../services/permissionService");
 
 function createAdminBackend(
   client,
-  { db, giveaways = null, emojiStats = null } = {},
+  { db, giveaways = null, emojiStats = null, booster = null } = {},
 ) {
+  const boosterService = () =>
+    booster || require("../booster/service").boosters();
   const giveawayService = () =>
     giveaways || require("../giveaway/service").giveaways();
   const statsService = () =>
@@ -660,7 +662,85 @@ function createAdminBackend(
       };
     return { guild: { id: guild.id, name: guild.name }, ...report, people };
   }
+  // ---- Booster ----------------------------------------------------------------
+  function textChannels(guild) {
+    return blocks
+      .listGuildChannels(guild, db)
+      .channels.filter((channel) =>
+        ["text", "announcement"].includes(channel.kind),
+      )
+      .sort((a, b) => a.position - b.position);
+  }
+  async function getBooster(guildId, days) {
+    const guild = guildOf(guildId);
+    const allowed = [30, 90, 365, 0];
+    const span = allowed.includes(Number(days)) ? Number(days) : 90;
+    const view = await boosterService().report(guild, { days: span || null });
+    const top = guild.members.me?.roles?.highest?.position ?? 0;
+    return {
+      ...view,
+      days: span,
+      channels: textChannels(guild).map(({ id, name, botCanSend }) => ({
+        id,
+        name,
+        botCanSend,
+      })),
+      roles: assignableRoles(guild).map((role) => ({
+        ...role,
+        belowBot: role.position < top,
+      })),
+    };
+  }
+  function setBooster(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    const channels = new Set(textChannels(guild).map((channel) => channel.id));
+    const bad = (message) =>
+      Object.assign(new Error(message), { httpStatus: 400 });
+    for (const id of [input?.thanks?.channelId, input?.lossChannelId])
+      if (id && !channels.has(String(id)))
+        throw bad("Kênh không thuộc server hoặc không phải kênh chat.");
+    const anchor = input?.roles?.anchorRoleId;
+    if (anchor) {
+      const role = guild.roles.cache.get(String(anchor));
+      const top = guild.members.me?.roles?.highest?.position ?? 0;
+      if (!role || role.managed || role.id === guild.id)
+        throw bad("Role mốc không hợp lệ.");
+      if (role.position >= top)
+        throw bad("Role mốc phải nằm dưới role cao nhất của bot.");
+    }
+    return boosterService().store.setConfig(guild.id, input, userId);
+  }
+  async function testBooster(guildId, userId) {
+    const guild = guildOf(guildId);
+    const member = await guild.members.fetch(String(userId)).catch(() => null);
+    if (!member)
+      throw Object.assign(new Error("Không tìm thấy bạn trong server."), {
+        httpStatus: 404,
+      });
+    return boosterService().sendThanks(guild, member, { test: true });
+  }
+  function boosterIcon(guildId, userId) {
+    const guild = guildOf(guildId);
+    return boosterService().store.pendingIcon(guild.id, userId);
+  }
+  async function boosterAction(guildId, userId, action) {
+    const guild = guildOf(guildId);
+    const service = boosterService();
+    if (action === "approve" || action === "reject")
+      await service.reviewIcon(guild, userId, action === "approve");
+    else if (action === "remove") await service.removeRoleOf(guild, userId);
+    else
+      throw Object.assign(new Error("Thao tác không hợp lệ."), {
+        httpStatus: 400,
+      });
+    return { ok: true };
+  }
   return {
+    getBooster,
+    setBooster,
+    testBooster,
+    boosterIcon,
+    boosterAction,
     getEmojiStats,
     canGiveaway,
     listGiveaways,

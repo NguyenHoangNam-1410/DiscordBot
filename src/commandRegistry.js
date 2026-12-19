@@ -39,6 +39,7 @@ const COMMAND_FILES = Object.freeze([
   "admin",
   "giveaway",
   "thongke",
+  "booster",
   "gacha",
   "vtv",
   "chatbot",

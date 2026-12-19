@@ -251,6 +251,10 @@ const PAGES = Object.freeze({
         "`/giveaway tao` — tạo nháp rồi mở web để chỉnh và bắt đầu · `/giveaway ketthuc <id>` — trả kết quả ngay · `/giveaway reroll <id> [soluong]` — chọn lại người thắng. ID là số `#12` hoặc ID/link tin nhắn.",
       ],
       [
+        "💎 Booster",
+        "`/booster thongtin` — số boost, level, còn dư bao nhiêu boost. Người đang boost: `/booster role ten|mau|icon|xem|xoa` tạo role riêng (màu đơn, gradient, holographic; icon ảnh hoặc emoji). Admin cấu hình thư cảm ơn, báo mất boost, role mốc ở `/admin web` → Booster.",
+      ],
+      [
         "📊 Thống kê emoji/sticker",
         "`/thongke emoji` · `/thongke sticker` — dùng nhiều/ít nhất theo khoảng thời gian, lọc Unicode/tĩnh/động, trong tin hay reaction, theo người dùng hoặc chi tiết một emoji. Biểu đồ ở `/admin web` → Thống kê. Ai được dùng lệnh: chỉnh ở Lệnh tự chọn.",
       ],
