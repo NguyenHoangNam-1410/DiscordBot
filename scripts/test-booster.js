@@ -22,13 +22,20 @@ const A = "200000000000000002"; // đang boost
 const B = "200000000000000003"; // đang boost
 const C = "200000000000000004"; // không boost
 const CH = { thanks: "300000000000000001", loss: "300000000000000002" };
-const R = { bot: "400000000000000001", anchor: "400000000000000002", mod: "400000000000000003" };
+const R = {
+  bot: "400000000000000001",
+  anchor: "400000000000000002",
+  mod: "400000000000000003",
+};
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const NOW = Date.UTC(2026, 11, 19, 3, 0);
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
-function world({ features = ["ROLE_ICONS", "ENHANCED_ROLE_COLORS"], count = 9 } = {}) {
+function world({
+  features = ["ROLE_ICONS", "ENHANCED_ROLE_COLORS"],
+  count = 9,
+} = {}) {
   const sent = { channel: [], dm: [] };
   const roles = new Map();
   let nextRole = 500;
@@ -49,7 +56,8 @@ function world({ features = ["ROLE_ICONS", "ENHANCED_ROLE_COLORS"], count = 9 } 
         role.edits.push(body);
         if (body.name !== undefined) role.name = body.name;
         if (body.colors) role.colors = { ...body.colors };
-        if (body.unicodeEmoji !== undefined) role.unicodeEmoji = body.unicodeEmoji;
+        if (body.unicodeEmoji !== undefined)
+          role.unicodeEmoji = body.unicodeEmoji;
         return role;
       },
       async setPosition(position) {
@@ -92,7 +100,8 @@ function world({ features = ["ROLE_ICONS", "ENHANCED_ROLE_COLORS"], count = 9 } 
         tag: "u" + id.slice(-1),
         displayAvatarURL: () => null,
         async send(payload) {
-          if (extra.dmBlocked) throw Object.assign(new Error("Cannot send"), { code: 50007 });
+          if (extra.dmBlocked)
+            throw Object.assign(new Error("Cannot send"), { code: 50007 });
           sent.dm.push({ id, ...payload });
         },
       },
@@ -118,7 +127,11 @@ function world({ features = ["ROLE_ICONS", "ENHANCED_ROLE_COLORS"], count = 9 } 
     roles: {
       cache: roles,
       async create(body) {
-        const role = makeRole(String(400000000000000000n + BigInt(nextRole++)), body.name, 1);
+        const role = makeRole(
+          String(400000000000000000n + BigInt(nextRole++)),
+          body.name,
+          1,
+        );
         role.created = body;
         if (body.colors) role.colors = { ...body.colors };
         if (body.unicodeEmoji) role.unicodeEmoji = body.unicodeEmoji;
@@ -130,7 +143,9 @@ function world({ features = ["ROLE_ICONS", "ENHANCED_ROLE_COLORS"], count = 9 } 
       me: {
         id: "bot",
         roles: { highest: botRole },
-        permissions: { has: (flag) => flag === PermissionFlagsBits.ManageRoles },
+        permissions: {
+          has: (flag) => flag === PermissionFlagsBits.ManageRoles,
+        },
       },
       async fetch(id) {
         if (id === undefined) return members;
@@ -139,9 +154,17 @@ function world({ features = ["ROLE_ICONS", "ENHANCED_ROLE_COLORS"], count = 9 } 
       },
     },
   };
-  for (const m of [member(ADMIN, null), member(A, NOW - 40 * DAY), member(B, NOW - 3 * DAY), member(C, null)])
+  for (const m of [
+    member(ADMIN, null),
+    member(A, NOW - 40 * DAY),
+    member(B, NOW - 3 * DAY),
+    member(C, null),
+  ])
     m.guild = guild;
-  const client = { guilds: { cache: new Map([[GUILD, guild]]) }, users: { fetch: async () => null } };
+  const client = {
+    guilds: { cache: new Map([[GUILD, guild]]) },
+    users: { fetch: async () => null },
+  };
   return { guild, client, sent, members, roles, botRole };
 }
 
@@ -175,7 +198,10 @@ function testStore() {
     () => normalizeConfig({ roles: { graceHours: 9999 } }, { strict: true }),
     /Thời gian ân hạn/,
   );
-  assert.throws(() => normalizeConfig({ lossChannelId: "abc" }, { strict: true }), /Mã kênh/);
+  assert.throws(
+    () => normalizeConfig({ lossChannelId: "abc" }, { strict: true }),
+    /Mã kênh/,
+  );
   assert.deepEqual(parseColors("holographic").colors, {
     primaryColor: Constants.HolographicStyle.Primary,
     secondaryColor: Constants.HolographicStyle.Secondary,
@@ -195,7 +221,11 @@ async function testEvents() {
   let clock = NOW;
   const store = createBoosterStore(db, { now: () => clock });
   const w = world();
-  const service = createBoosterService({ store, now: () => clock, memberEvents: true });
+  const service = createBoosterService({
+    store,
+    now: () => clock,
+    memberEvents: true,
+  });
   store.setConfig(
     GUILD,
     {
@@ -226,9 +256,19 @@ async function testEvents() {
     { ...w.members.get(A), guild: w.guild },
   );
   assert.equal(w.sent.channel.length, 1, "không gửi trùng");
-  assert.equal(store.boostCounts(GUILD).get(A).boosts, 2, "đếm 2 lượt boost từ tin hệ thống");
+  assert.equal(
+    store.boostCounts(GUILD).get(A).boosts,
+    2,
+    "đếm 2 lượt boost từ tin hệ thống",
+  );
   // Tin thường không phải boost.
-  assert.equal(await service.onSystemBoost({ ...boostMessage(A), type: MessageType.Default }), false);
+  assert.equal(
+    await service.onSystemBoost({
+      ...boostMessage(A),
+      type: MessageType.Default,
+    }),
+    false,
+  );
   // Người chặn DM: vẫn gửi ở kênh, không lỗi.
   w.members.get(B).user.send = async () => {
     throw Object.assign(new Error("blocked"), { code: 50007 });
@@ -271,20 +311,31 @@ async function testEvents() {
   );
   assert.match(w.sent.channel.at(-1).content, /đã ngừng boost/);
   assert.equal(
-    await service.onMemberUpdate({ partial: true }, { ...w.members.get(B), guild: w.guild }),
+    await service.onMemberUpdate(
+      { partial: true },
+      { ...w.members.get(B), guild: w.guild },
+    ),
     null,
     "thành viên cũ partial: bỏ qua",
   );
   // Gửi thử từ trang quản trị dù đang tắt thư cảm ơn.
-  store.setConfig(GUILD, { thanks: { enabled: false, channelId: CH.thanks } }, ADMIN);
-  const test = await service.sendThanks(w.guild, w.members.get(ADMIN), { test: true });
+  store.setConfig(
+    GUILD,
+    { thanks: { enabled: false, channelId: CH.thanks } },
+    ADMIN,
+  );
+  const test = await service.sendThanks(w.guild, w.members.get(ADMIN), {
+    test: true,
+  });
   assert.equal(test.channel, true);
   assert.match(w.sent.channel.at(-1).embeds[0].toJSON().footer.text, /thử/);
 }
 
 async function testRoles() {
   let clock = NOW;
-  db.exec("DELETE FROM booster_roles; DELETE FROM booster_events; DELETE FROM booster_snapshots");
+  db.exec(
+    "DELETE FROM booster_roles; DELETE FROM booster_events; DELETE FROM booster_snapshots",
+  );
   const store = createBoosterStore(db, { now: () => clock });
   store.clearCache();
   const w = world();
@@ -303,12 +354,25 @@ async function testRoles() {
   const a = w.members.get(A);
   const c = w.members.get(C);
   store.setConfig(GUILD, { roles: { enabled: false } }, ADMIN);
-  await assert.rejects(() => service.editRole(a, { name: "Hoa" }), /chưa bật role riêng/);
-  store.setConfig(GUILD, { roles: { enabled: true, anchorRoleId: R.anchor, cooldownSeconds: 60 } }, ADMIN);
-  await assert.rejects(() => service.editRole(c, { name: "Hoa" }), /đang boost/);
+  await assert.rejects(
+    () => service.editRole(a, { name: "Hoa" }),
+    /chưa bật role riêng/,
+  );
+  store.setConfig(
+    GUILD,
+    { roles: { enabled: true, anchorRoleId: R.anchor, cooldownSeconds: 60 } },
+    ADMIN,
+  );
+  await assert.rejects(
+    () => service.editRole(c, { name: "Hoa" }),
+    /đang boost/,
+  );
   await assert.rejects(() => service.editRole(a, { name: "từ cấm" }), /từ cấm/);
   await assert.rejects(() => service.editRole(a, { name: "mod" }), /trùng tên/);
-  await assert.rejects(() => service.editRole(a, { name: "@everyone" }), /mention/);
+  await assert.rejects(
+    () => service.editRole(a, { name: "@everyone" }),
+    /mention/,
+  );
 
   // Tạo role: không quyền, đặt ngay dưới role mốc, gắn cho người boost.
   const created = await service.editRole(a, { name: "Hoa Anh Đào" });
@@ -322,12 +386,19 @@ async function testRoles() {
 
   // Thời gian chờ giữa 2 lần sửa.
   await assert.rejects(
-    () => service.editRole(a, { colors: { mode: "solid", primary: "#ff66cc" } }),
+    () =>
+      service.editRole(a, { colors: { mode: "solid", primary: "#ff66cc" } }),
     /Thử lại sau 60 giây/,
   );
   clock += 61_000;
-  await service.editRole(a, { colors: { mode: "gradient", primary: "#ff66cc", secondary: "#6600ff" } });
-  assert.deepEqual(role.colors, { primaryColor: 0xff66cc, secondaryColor: 0x6600ff, tertiaryColor: null });
+  await service.editRole(a, {
+    colors: { mode: "gradient", primary: "#ff66cc", secondary: "#6600ff" },
+  });
+  assert.deepEqual(role.colors, {
+    primaryColor: 0xff66cc,
+    secondaryColor: 0x6600ff,
+    tertiaryColor: null,
+  });
   clock += 61_000;
   await service.editRole(a, { colors: { mode: "holographic" } });
   assert.equal(role.colors.tertiaryColor, Constants.HolographicStyle.Tertiary);
@@ -335,7 +406,10 @@ async function testRoles() {
   await service.editRole(a, { icon: { emoji: "🌸" } });
   assert.equal(role.unicodeEmoji, "🌸");
   clock += 61_000;
-  await assert.rejects(() => service.editRole(a, { icon: { emoji: "hoa" } }), /1 emoji/);
+  await assert.rejects(
+    () => service.editRole(a, { icon: { emoji: "hoa" } }),
+    /1 emoji/,
+  );
   await assert.rejects(
     () =>
       service.editRole(a, {
@@ -346,12 +420,20 @@ async function testRoles() {
   await assert.rejects(
     () =>
       service.editRole(a, {
-        icon: { attachment: { contentType: "image/png", size: 300 * 1024, url: "x" } },
+        icon: {
+          attachment: { contentType: "image/png", size: 300 * 1024, url: "x" },
+        },
       }),
     /256 KB/,
   );
   await service.editRole(a, {
-    icon: { attachment: { contentType: "image/png", size: PNG.length, url: "https://cdn/x.png" } },
+    icon: {
+      attachment: {
+        contentType: "image/png",
+        size: PNG.length,
+        url: "https://cdn/x.png",
+      },
+    },
   });
   assert.match(role.edits.at(-1).icon, /^data:image\/png;base64,/);
   assert.equal(role.edits.at(-1).unicodeEmoji, null);
@@ -359,12 +441,25 @@ async function testRoles() {
   // Duyệt icon: lưu chờ, admin duyệt mới áp dụng.
   store.setConfig(
     GUILD,
-    { roles: { enabled: true, anchorRoleId: R.anchor, cooldownSeconds: 0, approveIcons: true } },
+    {
+      roles: {
+        enabled: true,
+        anchorRoleId: R.anchor,
+        cooldownSeconds: 0,
+        approveIcons: true,
+      },
+    },
     ADMIN,
   );
   const edits = role.edits.length;
   const pending = await service.editRole(a, {
-    icon: { attachment: { contentType: "image/png", size: PNG.length, url: "https://cdn/y.png" } },
+    icon: {
+      attachment: {
+        contentType: "image/png",
+        size: PNG.length,
+        url: "https://cdn/y.png",
+      },
+    },
   });
   assert.equal(pending.pendingIcon, true);
   assert.equal(role.edits.length, edits, "chưa sửa icon trước khi duyệt");
@@ -372,20 +467,32 @@ async function testRoles() {
   await service.reviewIcon(w.guild, A, true);
   assert.match(role.edits.at(-1).icon, /^data:image\/png/);
   assert.equal(store.pendingIcon(GUILD, A), null);
-  await assert.rejects(() => service.reviewIcon(w.guild, A, false), /Không có icon/);
+  await assert.rejects(
+    () => service.reviewIcon(w.guild, A, false),
+    /Không có icon/,
+  );
 
   // Server chưa có tính năng màu nâng cao / icon.
   const plain = world({ features: [], count: 1 });
   const plainService = createBoosterService({ store, now: () => clock });
   const pa = plain.members.get(B);
   await assert.rejects(
-    () => plainService.editRole(pa, { colors: { mode: "gradient", primary: "#111111", secondary: "#222222" } }),
+    () =>
+      plainService.editRole(pa, {
+        colors: { mode: "gradient", primary: "#111111", secondary: "#222222" },
+      }),
     /màu role nâng cao/,
   );
-  await assert.rejects(() => plainService.editRole(pa, { icon: { emoji: "🌸" } }), /Level 2/);
+  await assert.rejects(
+    () => plainService.editRole(pa, { icon: { emoji: "🌸" } }),
+    /Level 2/,
+  );
   // Bot không có Manage Roles.
   plain.guild.members.me.permissions.has = () => false;
-  await assert.rejects(() => plainService.editRole(pa, { name: "abc" }), /Manage Roles/);
+  await assert.rejects(
+    () => plainService.editRole(pa, { name: "abc" }),
+    /Manage Roles/,
+  );
 
   // Ngừng boost: đánh dấu, hết ân hạn thì xóa role.
   store.setConfig(GUILD, { roles: { enabled: true, graceHours: 24 } }, ADMIN);
@@ -413,9 +520,17 @@ async function testRoles() {
 
   // Tự xóa role riêng.
   const b = w.members.get(B);
-  store.setConfig(GUILD, { roles: { enabled: true, cooldownSeconds: 0 } }, ADMIN);
+  store.setConfig(
+    GUILD,
+    { roles: { enabled: true, cooldownSeconds: 0 } },
+    ADMIN,
+  );
   const own = await service.editRole(b, { name: "Bầu trời" });
-  assert.equal(own.role.movedTo, 7, "không có role mốc: ngay dưới role của bot (vị trí 8)");
+  assert.equal(
+    own.role.movedTo,
+    7,
+    "không có role mốc: ngay dưới role của bot (vị trí 8)",
+  );
   await service.deleteOwnRole(b);
   assert.ok(own.role.deleted);
   await assert.rejects(() => service.deleteOwnRole(b), /chưa có role/);
@@ -424,10 +539,16 @@ async function testRoles() {
 
 async function testReport() {
   let clock = NOW;
-  db.exec("DELETE FROM booster_roles; DELETE FROM booster_events; DELETE FROM booster_snapshots");
+  db.exec(
+    "DELETE FROM booster_roles; DELETE FROM booster_events; DELETE FROM booster_snapshots",
+  );
   const store = createBoosterStore(db, { now: () => clock });
   const w = world({ count: 16 });
-  const service = createBoosterService({ store, now: () => clock, memberEvents: true });
+  const service = createBoosterService({
+    store,
+    now: () => clock,
+    memberEvents: true,
+  });
   store.snapshot(GUILD, 15, { at: NOW - 5 * DAY });
   store.snapshot(GUILD, 16, { at: NOW - 2 * DAY });
   const report = await service.report(w.guild, { days: 30 });
@@ -456,7 +577,11 @@ async function testReport() {
   assert.equal(status.margin, 2);
   assert.equal(status.since, NOW - 40 * DAY);
   // Không có Server Members Intent: danh sách chỉ từ cache, đánh dấu chưa đủ.
-  const partial = createBoosterService({ store, now: () => clock, memberEvents: false });
+  const partial = createBoosterService({
+    store,
+    now: () => clock,
+    memberEvents: false,
+  });
   assert.equal((await partial.report(w.guild)).complete, false);
 }
 
@@ -465,7 +590,11 @@ async function testCommand() {
   const store = createBoosterStore(db);
   const w = world();
   const service = createBoosterService({ store });
-  store.setConfig(GUILD, { roles: { enabled: true, cooldownSeconds: 0 } }, ADMIN);
+  store.setConfig(
+    GUILD,
+    { roles: { enabled: true, cooldownSeconds: 0 } },
+    ADMIN,
+  );
   const replies = [];
   const interaction = (userId, group, sub, options = {}) => ({
     guild: w.guild,
@@ -497,15 +626,30 @@ async function testCommand() {
   assert.match(embed.description, /\*\*9\*\* boost · \*\*Level 2\*\*/);
   assert.match(embed.description, /Dư \*\*2\*\*/);
   assert.match(embed.fields[0].value, /Đang boost từ <t:/);
-  await boosterCommand.execute(interaction(A, "role", "ten", { ten: "Mây" }), { service });
+  await boosterCommand.execute(interaction(A, "role", "ten", { ten: "Mây" }), {
+    service,
+  });
   assert.match(replies.at(-1).content, /Đã tạo role riêng/);
-  await boosterCommand.execute(interaction(A, "role", "mau", { kieu: "solid" }), { service });
+  await boosterCommand.execute(
+    interaction(A, "role", "mau", { kieu: "solid" }),
+    { service },
+  );
   assert.match(replies.at(-1).content, /màu chính/);
-  await boosterCommand.execute(interaction(A, "role", "mau", { kieu: "gradient", mau1: "#ff0000", mau2: "#0000ff" }), { service });
+  await boosterCommand.execute(
+    interaction(A, "role", "mau", {
+      kieu: "gradient",
+      mau1: "#ff0000",
+      mau2: "#0000ff",
+    }),
+    { service },
+  );
   assert.match(replies.at(-1).content, /Đã cập nhật/);
   await boosterCommand.execute(interaction(A, "role", "icon", {}), { service });
   assert.match(replies.at(-1).content, /đúng 1 trong 3/);
-  await boosterCommand.execute(interaction(C, "role", "ten", { ten: "Không" }), { service });
+  await boosterCommand.execute(
+    interaction(C, "role", "ten", { ten: "Không" }),
+    { service },
+  );
   assert.match(replies.at(-1).content, /đang boost/);
   await boosterCommand.execute(interaction(A, "role", "xem"), { service });
   assert.match(replies.at(-1).content, /Gradient #ff0000 → #0000ff/);
@@ -520,7 +664,11 @@ async function testWeb() {
   const store = createBoosterStore(db);
   const w = world();
   const service = createBoosterService({ store, memberEvents: true });
-  store.setConfig(GUILD, { roles: { enabled: true, cooldownSeconds: 0, approveIcons: true } }, ADMIN);
+  store.setConfig(
+    GUILD,
+    { roles: { enabled: true, cooldownSeconds: 0, approveIcons: true } },
+    ADMIN,
+  );
   await service.editRole(w.members.get(B), { name: "Sao" });
   store.setPendingIcon(GUILD, B, PNG, "image/png");
   w.guild.channels.cache.forEach((channel) => {
@@ -534,18 +682,31 @@ async function testWeb() {
   assert.equal(view.days, 30);
   assert.ok(view.channels.some((channel) => channel.id === CH.thanks));
   assert.ok(view.roles.find((role) => role.id === R.anchor).belowBot);
-  assert.throws(() => backend.setBooster(GUILD, { lossChannelId: "300000000000000099" }, ADMIN), /Kênh không thuộc/);
-  assert.throws(() => backend.setBooster(GUILD, { roles: { anchorRoleId: R.bot } }, ADMIN), /không hợp lệ|dưới role/);
+  assert.throws(
+    () =>
+      backend.setBooster(GUILD, { lossChannelId: "300000000000000099" }, ADMIN),
+    /Kênh không thuộc/,
+  );
+  assert.throws(
+    () => backend.setBooster(GUILD, { roles: { anchorRoleId: R.bot } }, ADMIN),
+    /không hợp lệ|dưới role/,
+  );
 
   const config = { origin: "", secure: false };
-  const admin = createAdminConsole({ config, backend: { ...backend, isAdmin: async (g, u) => u === ADMIN } });
+  const admin = createAdminConsole({
+    config,
+    backend: { ...backend, isAdmin: async (g, u) => u === ADMIN },
+  });
   const web = createWebServer({ games: [], config, admin });
   await new Promise((resolve) => web.server.listen(0, "127.0.0.1", resolve));
   config.origin = `http://127.0.0.1:${web.server.address().port}`;
   const origin = config.origin;
   try {
     assert.equal((await fetch(origin + "/admin/booster.js")).status, 200);
-    assert.match(await (await fetch(origin + "/admin/")).text(), /data-tab="booster"/);
+    assert.match(
+      await (await fetch(origin + "/admin/")).text(),
+      /data-tab="booster"/,
+    );
     assert.equal((await fetch(origin + "/api/admin/booster")).status, 401);
     const ticket = web.issueAdminTicket(GUILD, ADMIN).split("#ticket=")[1];
     const login = await fetch(origin + "/api/admin/login", {
@@ -557,22 +718,35 @@ async function testWeb() {
     const post = (path, body) =>
       fetch(origin + "/api/admin" + path, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie },
+        headers: {
+          "Content-Type": "application/json",
+          Origin: origin,
+          Cookie: cookie,
+        },
         body: JSON.stringify(body),
       });
-    let response = await fetch(origin + "/api/admin/booster?days=365", { headers: { Cookie: cookie } });
+    let response = await fetch(origin + "/api/admin/booster?days=365", {
+      headers: { Cookie: cookie },
+    });
     assert.equal(response.status, 200);
     const data = await response.json();
     assert.equal(data.days, 365);
     assert.equal(data.boosters.find((b) => b.id === B).role.pendingIcon, true);
     response = await post("/booster", {
-      config: { thanks: { enabled: true, channelId: CH.thanks }, roles: { enabled: true, anchorRoleId: R.anchor } },
+      config: {
+        thanks: { enabled: true, channelId: CH.thanks },
+        roles: { enabled: true, anchorRoleId: R.anchor },
+      },
     });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).config.roles.anchorRoleId, R.anchor);
-    response = await post("/booster", { config: { thanks: { enabled: true } } });
+    response = await post("/booster", {
+      config: { thanks: { enabled: true } },
+    });
     assert.equal(response.status, 400);
-    response = await fetch(origin + `/api/admin/booster/icons/${B}`, { headers: { Cookie: cookie } });
+    response = await fetch(origin + `/api/admin/booster/icons/${B}`, {
+      headers: { Cookie: cookie },
+    });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-type"), "image/png");
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), PNG);
