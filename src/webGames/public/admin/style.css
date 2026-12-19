@@ -1553,3 +1553,241 @@ select.st-select {
     font-size: 20px;
   }
 }
+
+/* ---- Booster ---------------------------------------------------------- */
+#booster-body .warn {
+  margin-bottom: 10px;
+}
+.bo-tiers {
+  margin: 4px 0 18px;
+  padding: 22px 12px 4px;
+}
+.bo-tier-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.bo-tier-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--k-unicode);
+}
+.bo-tier-mark {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 18px;
+  background: var(--muted);
+}
+.bo-tier-mark span {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.bo-tier-mark.reached {
+  background: var(--text);
+}
+.bo-tier-mark.reached span {
+  color: var(--text);
+  font-weight: 600;
+}
+.bo-chart-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.st-svg .bo-estimated,
+.st-swatch.bo-estimated {
+  fill: var(--muted);
+  fill-opacity: 0.45;
+  background: var(--muted);
+  opacity: 0.6;
+}
+.st-swatch.bo-estimated {
+  opacity: 0.45;
+}
+.st-svg .bo-tier-label,
+.st-svg .bo-tier-line {
+  pointer-events: none;
+}
+.st-svg .bo-tier-label {
+  fill: var(--text);
+  stroke: var(--panel);
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-weight: 600;
+}
+.st-svg .bo-tier-line {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+  stroke-width: 1;
+}
+.bo-list,
+.bo-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bo-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 4px;
+  border-top: 1px solid var(--line);
+}
+.bo-row:first-child {
+  border-top: 0;
+}
+.bo-row.bo-lost {
+  opacity: 0.75;
+}
+.bo-main {
+  flex: 1;
+  min-width: 0;
+}
+.bo-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.bo-meta {
+  white-space: normal;
+}
+.bo-role-line,
+.bo-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.bo-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 6px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  max-width: 100%;
+}
+.bo-role-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bo-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+.bo-role-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.bo-pending-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.bo-warn {
+  color: var(--warn-text);
+}
+.bo-remove {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--danger);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.bo-events li {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.bo-event-time {
+  flex: none;
+  width: 7.5em;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bo-group {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px 14px;
+  margin: 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.bo-group legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.bo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 560px;
+}
+.bo-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.bo-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+.bo-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.bo-number {
+  width: 120px;
+  cursor: text;
+}
+.bo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.bo-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.bo-test {
+  align-self: flex-start;
+}
+.bo-actions {
+  display: flex;
+  justify-content: flex-end;
+}

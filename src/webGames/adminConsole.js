@@ -50,6 +50,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/booster.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "booster.js")),
+      },
+    ],
+    [
       "/admin/style.css",
       {
         type: "text/css; charset=utf-8",
@@ -258,6 +265,76 @@ function createAdminConsole({
       if (!user) throw fail(404, "Không tìm thấy người dùng.");
       json(res, 200, user);
       return true;
+    }
+    if (route === "/booster" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      if (req.method === "POST") {
+        const { config: input } = await body(req, MAX_BODY);
+        await backend.setBooster(current.guildId, input, current.userId);
+        logger?.info(
+          { guildId: current.guildId, userId: current.userId },
+          "admin updated booster settings",
+        );
+      }
+      json(
+        res,
+        200,
+        await backend.getBooster(
+          current.guildId,
+          url.searchParams.get("days") ?? 90,
+        ),
+      );
+      return true;
+    }
+    if (route === "/booster/test" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      json(
+        res,
+        200,
+        await backend.testBooster(current.guildId, current.userId),
+      );
+      return true;
+    }
+    const boosterRoute = route.match(
+      /^\/booster\/(icons|roles)\/(\d{17,20})(?:\/(approve|reject|remove))?$/,
+    );
+    if (boosterRoute) {
+      const current = await session(req, cookieValue);
+      const [, kind, userId, action] = boosterRoute;
+      if (kind === "icons" && !action && req.method === "GET") {
+        const icon = backend.boosterIcon(current.guildId, userId);
+        if (!icon) throw fail(404, "Không có icon chờ duyệt.");
+        res.writeHead(200, {
+          "Content-Type": icon.type,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        });
+        res.end(icon.data);
+        return true;
+      }
+      if (
+        req.method === "POST" &&
+        ((kind === "icons" && ["approve", "reject"].includes(action)) ||
+          (kind === "roles" && action === "remove"))
+      ) {
+        await body(req, 1024);
+        const result = await backend.boosterAction(
+          current.guildId,
+          userId,
+          action,
+        );
+        logger?.info(
+          {
+            guildId: current.guildId,
+            userId: current.userId,
+            target: userId,
+            action,
+          },
+          "admin booster action",
+        );
+        json(res, 200, result);
+        return true;
+      }
     }
     if (route === "/stats/emoji" && req.method === "GET") {
       const current = await session(req, cookieValue);

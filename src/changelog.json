@@ -1,5 +1,19 @@
 [
   {
+    "id": "c86c3304-d5f0-45a8-81bc-466ecd9c2099",
+    "updatedAt": "2026-12-19T09:54:10.376Z",
+    "auditedAt": "2026-12-19T09:54:10.376Z",
+    "title": "Booster: thư cảm ơn, theo dõi boost và role riêng",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Lệnh mới /booster thongtin: xem số boost, level của server, còn dư bao nhiêu boost trước khi tụt level và cần thêm bao nhiêu để lên level.",
+      "Người đang boost dùng /booster role để tự tạo role riêng: đặt tên, chọn màu đơn, gradient 2 màu hoặc holographic, gắn icon bằng ảnh nhỏ (PNG/JPG/WebP ≤256 KB) hoặc 1 emoji.",
+      "Trang quản trị có mục Booster: danh sách người boost, biểu đồ số boost theo thời gian kèm mốc level, cấu hình thư cảm ơn qua kênh và DM, báo khi server mất boost, duyệt icon và gỡ role riêng.",
+      "Ngừng boost thì role riêng được giữ trong thời gian ân hạn do admin đặt, quá hạn mới bị gỡ; boost lại trong ân hạn thì giữ nguyên."
+    ]
+  },
+  {
     "id": "adb6989b-b20f-4ff9-af87-ab02b0192cb0",
     "updatedAt": "2026-12-19T09:31:32.436Z",
     "auditedAt": "2026-12-19T09:31:32.436Z",
