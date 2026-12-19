@@ -1079,3 +1079,375 @@ main {
     grid-column: 1 / -1;
   }
 }
+
+/* ---- Thống kê emoji & sticker ---------------------------------------- */
+:root {
+  --k-unicode: #257de0;
+  --k-static: #f47230;
+  --k-animated: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --k-unicode: #338ced;
+    --k-static: #e76624;
+    --k-animated: #00a888;
+  }
+}
+.k-unicode,
+.k-message {
+  --k: var(--k-unicode);
+}
+.k-static,
+.k-reaction {
+  --k: var(--k-static);
+}
+.k-animated {
+  --k: var(--k-animated);
+}
+#stats-body.st-loading {
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+.st-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.st-dates,
+.st-active,
+.st-rank-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.st-date,
+.st-user-input,
+.st-find {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+}
+.st-user-input {
+  width: 220px;
+  max-width: 100%;
+}
+.st-find {
+  flex: 1 1 160px;
+}
+.st-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.st-pill-x {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+.st-pill-x:hover {
+  background: var(--line);
+}
+.st-range {
+  margin: 4px 0 10px;
+}
+.st-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.st-tile,
+.st-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.st-tile-label,
+.st-tile-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.st-tile-value {
+  margin: 2px 0 0;
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.st-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+@media (min-width: 900px) {
+  .st-grid {
+    grid-template-columns: 2fr 1fr;
+  }
+  .st-grid > [data-chart="time"] {
+    grid-column: 1 / -1;
+  }
+  .st-grid.st-grid-one {
+    grid-template-columns: 1fr;
+  }
+}
+.st-card-head {
+  margin-bottom: 8px;
+}
+.st-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.st-card h3::first-letter {
+  text-transform: uppercase;
+}
+.st-chart {
+  width: 100%;
+  overflow: hidden;
+}
+.st-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.st-svg .st-gridline {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.st-svg .st-axis {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.st-svg .st-tick {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.st-svg .st-bar {
+  fill: var(--k);
+}
+.st-svg .st-hit {
+  fill: transparent;
+}
+.st-svg .st-hit:hover {
+  fill: var(--text);
+  fill-opacity: 0.06;
+}
+.st-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.st-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.st-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--k);
+  flex: none;
+}
+.st-share + .st-share {
+  margin-top: 14px;
+}
+.st-share-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.st-share-track {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+.st-share-seg {
+  flex: 1 1 0;
+  min-width: 3px;
+  background: var(--k);
+  border-radius: 4px;
+}
+.st-share-empty {
+  flex: 1;
+  background: var(--panel-2);
+  border-radius: 4px;
+}
+.st-tip {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  max-width: 260px;
+}
+.st-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.st-rank,
+.st-users {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.st-rank-btn,
+.st-user {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.st-rank-btn:hover,
+.st-user:hover,
+.st-rank-row.selected .st-rank-btn {
+  background: var(--panel-2);
+}
+.st-rank-no {
+  width: 2.2em;
+  flex: none;
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.st-glyph {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex: none;
+}
+.st-glyph-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  line-height: 1;
+}
+.st-glyph-missing {
+  font-size: 14px;
+  color: var(--muted);
+  background: var(--panel-2);
+  border-radius: 6px;
+}
+.st-glyph-lg {
+  width: 64px;
+  height: 64px;
+  font-size: 48px;
+}
+.st-rank-name,
+.st-user-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 40%;
+}
+.st-rank-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-rank-meta {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-rank-track {
+  flex: 1 1 30%;
+  height: 8px;
+  background: var(--panel-2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.st-rank-fill {
+  display: block;
+  height: 100%;
+  background: var(--k);
+  border-radius: 0 4px 4px 0;
+}
+.st-rank-value,
+.st-user-value {
+  flex: none;
+  min-width: 3.5em;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.st-user-value {
+  font-weight: 400;
+  font-size: 13px;
+}
+.st-avatar,
+.st-avatar-sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--panel-2);
+}
+.st-avatar-sm {
+  width: 18px;
+  height: 18px;
+}
+.st-more {
+  margin-top: 8px;
+}
+.st-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 8px;
+}
+.st-detail {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.st-detail h3 {
+  font-size: 18px;
+}
+.st-detail .muted {
+  margin-top: 2px;
+}
+@media (max-width: 520px) {
+  .st-rank-track {
+    display: none;
+  }
+  .st-tile-value {
+    font-size: 20px;
+  }
+}

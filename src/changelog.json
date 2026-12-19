@@ -1,5 +1,19 @@
 [
   {
+    "id": "7ef482ca-df14-47c2-af5d-5c0eaa661020",
+    "updatedAt": "2026-12-19T07:58:35.317Z",
+    "auditedAt": "2026-12-19T07:58:35.317Z",
+    "title": "Thống kê emoji & sticker",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Lệnh mới /thongke emoji và /thongke sticker: xem emoji/sticker dùng nhiều nhất hoặc ít nhất (gồm cả cái chưa ai dùng) theo hôm nay, 7, 30, 90 ngày hoặc toàn bộ.",
+      "Lọc theo Unicode, emoji tĩnh, emoji động; theo emoji trong tin nhắn hay reaction; xem riêng một người hoặc chi tiết một emoji (ai dùng nhiều nhất, dùng gần nhất).",
+      "Trang quản trị có mục Thống kê với biểu đồ theo thời gian, tỷ lệ theo kiểu và nguồn, xếp hạng có tìm kiếm và chọn khoảng ngày tùy ý.",
+      "Mỗi emoji chỉ tính 1 lần trong một tin, gỡ reaction thì trừ lại; không tính tin và reaction của bot, reaction trên tin của bot. Số liệu bắt đầu từ bản cập nhật này."
+    ]
+  },
+  {
     "id": "bed0054c-a3b8-439e-a48d-c420fa5087a2",
     "updatedAt": "2026-12-18T05:02:14.257Z",
     "auditedAt": "2026-12-18T05:02:14.257Z",

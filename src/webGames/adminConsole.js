@@ -43,6 +43,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/stats.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "stats.js")),
+      },
+    ],
+    [
       "/admin/style.css",
       {
         type: "text/css; charset=utf-8",
@@ -250,6 +257,26 @@ function createAdminConsole({
       const user = await backend.resolveUser(current.guildId, userRoute[1]);
       if (!user) throw fail(404, "Không tìm thấy người dùng.");
       json(res, 200, user);
+      return true;
+    }
+    if (route === "/stats/emoji" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      const query = {};
+      for (const name of [
+        "type",
+        "range",
+        "from",
+        "to",
+        "kind",
+        "source",
+        "order",
+        "user",
+        "key",
+      ]) {
+        const value = url.searchParams.get(name);
+        if (value) query[name] = value.slice(0, 80);
+      }
+      json(res, 200, await backend.getEmojiStats(current.guildId, query));
       return true;
     }
     if (route === "/channels" && ["GET", "POST"].includes(req.method)) {

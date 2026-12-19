@@ -5,9 +5,14 @@ const { PermissionFlagsBits } = require("discord.js");
 const blocks = require("../services/channelBlockService");
 const permissions = require("../services/permissionService");
 
-function createAdminBackend(client, { db, giveaways = null } = {}) {
+function createAdminBackend(
+  client,
+  { db, giveaways = null, emojiStats = null } = {},
+) {
   const giveawayService = () =>
     giveaways || require("../giveaway/service").giveaways();
+  const statsService = () =>
+    emojiStats || require("../emojiStats/service").emojiStats();
   function guildOf(guildId) {
     const guild = client.guilds.cache.get(String(guildId));
     if (!guild)
@@ -622,7 +627,41 @@ function createAdminBackend(client, { db, giveaways = null } = {}) {
   async function resolveUser(guildId, userId) {
     return lookupUser(guildOf(guildId), userId);
   }
+  // Thống kê emoji/sticker cho tab Thống kê; query là tham số URL đã lọc ở adminConsole.
+  async function getEmojiStats(guildId, query = {}) {
+    const guild = guildOf(guildId);
+    const userId = query.user || null;
+    if (userId && !/^\d{17,20}$/.test(userId))
+      throw Object.assign(new Error("Mã người dùng không hợp lệ."), {
+        httpStatus: 400,
+      });
+    const report = statsService().report(guild, {
+      type: query.type,
+      range: query.range || "30d",
+      from: query.from || null,
+      to: query.to || null,
+      kind: query.kind || null,
+      source: query.source || null,
+      order: query.order,
+      userId,
+      key: query.key || null,
+      limit: 500,
+    });
+    const ids = [...new Set([...report.users.map((u) => u.userId), userId])]
+      .filter(Boolean)
+      .slice(0, 11);
+    const people = {};
+    for (const id of ids)
+      people[id] = (await lookupUser(guild, id)) || {
+        id,
+        name: id,
+        username: null,
+        avatar: null,
+      };
+    return { guild: { id: guild.id, name: guild.name }, ...report, people };
+  }
   return {
+    getEmojiStats,
     canGiveaway,
     listGiveaways,
     getGiveaway,
