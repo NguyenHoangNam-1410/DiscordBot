@@ -1,0 +1,279 @@
+"use strict";
+
+// /thongke emoji|sticker: emoji/sticker dùng nhiều/ít nhất, theo người dùng, theo khoảng thời gian.
+// Ai được dùng do phân quyền "Lệnh tự chọn" trên trang quản trị quyết định.
+const {
+  SlashCommandBuilder,
+  EmbedBuilder,
+  MessageFlags,
+  InteractionContextType,
+} = require("discord.js");
+const {
+  emojiStats,
+  RANGES,
+  KIND_LABELS,
+  SOURCE_LABELS,
+} = require("../emojiStats/service");
+
+const LIST_SIZE = 15;
+const COLOR = 0x5865f2;
+const number = (value) => Number(value || 0).toLocaleString("vi-VN");
+const formatDay = (day) => (day ? day.split("-").reverse().join("/") : "—");
+
+function bar(value, max, width = 8) {
+  if (!max || !value) return "▱".repeat(width);
+  const filled = Math.max(1, Math.round((value / max) * width));
+  return "▰".repeat(filled) + "▱".repeat(width - filled);
+}
+const rangeOption = (option) =>
+  option
+    .setName("khoang")
+    .setDescription("Khoảng thời gian (mặc định 30 ngày)")
+    .addChoices(
+      ...Object.entries(RANGES).map(([value, { label }]) => ({
+        name: label,
+        value,
+      })),
+    );
+const orderOption = (option) =>
+  option
+    .setName("sapxep")
+    .setDescription("Dùng nhiều nhất hay ít nhất (mặc định nhiều nhất)")
+    .addChoices(
+      { name: "Nhiều nhất", value: "most" },
+      { name: "Ít nhất (gồm cả chưa dùng)", value: "least" },
+    );
+const userOption = (option) =>
+  option
+    .setName("nguoidung")
+    .setDescription("Chỉ xem emoji/sticker của người này");
+const kindChoices = (withUnicode) =>
+  Object.entries(KIND_LABELS)
+    .filter(([value]) => withUnicode || value !== "unicode")
+    .map(([value, name]) => ({ name, value }));
+
+function sourceText(item) {
+  if (item.type === "sticker") return "";
+  const parts = [];
+  if (item.messages) parts.push(`💬 ${number(item.messages)}`);
+  if (item.reactions) parts.push(`👆 ${number(item.reactions)}`);
+  return parts.length ? ` · ${parts.join(" ")}` : "";
+}
+
+function header(report, title) {
+  const bits = [report.range.label];
+  if (report.kind) bits.push(KIND_LABELS[report.kind]);
+  if (report.source) bits.push(SOURCE_LABELS[report.source]);
+  return `${title} · ${bits.join(" · ")}`;
+}
+function footer(report) {
+  const since = report.since
+    ? `Bắt đầu ghi nhận từ ${formatDay(report.since)}`
+    : "Chưa có dữ liệu";
+  return `${since} · Không tính bot · Biểu đồ: /admin web → Thống kê`;
+}
+
+function listEmbed(report, service, member) {
+  const what = report.type === "sticker" ? "sticker" : "emoji";
+  const title =
+    (report.order === "least" ? "📉 " : "📈 ") +
+    (report.type === "sticker" ? "Sticker" : "Emoji") +
+    (report.order === "least" ? " ít dùng nhất" : " dùng nhiều nhất");
+  const embed = new EmbedBuilder()
+    .setColor(COLOR)
+    .setTitle(header(report, title))
+    .setFooter({ text: footer(report) });
+  const items = report.items.slice(0, LIST_SIZE);
+  const max = Math.max(...report.items.map((item) => item.uses), 0);
+  const lines = items.map(
+    (item, index) =>
+      `\`${String(index + 1).padStart(2)}\` ${service.display(item)} ${bar(item.uses, max)} **${number(item.uses)}**${sourceText(item)}${item.server || item.key.startsWith("u:") ? "" : " · ngoài server"}`,
+  );
+  const intro = [];
+  if (member) intro.push(`Của ${member}`);
+  const t = report.totals;
+  intro.push(
+    `Tổng **${number(t.uses)}** lượt · **${number(t.distinct)}** ${what} khác nhau · **${number(t.users)}** người dùng`,
+  );
+  if (report.type === "emoji" && t.uses)
+    intro.push(
+      `Unicode ${number(t.byKind.unicode)} · Tĩnh ${number(t.byKind.static)} · Động ${number(t.byKind.animated)} — 💬 trong tin ${number(t.bySource.message)} · 👆 reaction ${number(t.bySource.reaction)}`,
+    );
+  else if (report.type === "sticker" && t.uses)
+    intro.push(
+      `Tĩnh ${number(t.byKind.static)} · Động ${number(t.byKind.animated)}`,
+    );
+  if (!member && t.serverAssets)
+    intro.push(
+      `Server có ${t.serverAssets} ${what}, **${t.unusedServerAssets}** chưa dùng trong khoảng này`,
+    );
+  embed.setDescription(
+    [
+      intro.join("\n"),
+      "",
+      lines.join("\n") || `_Chưa có ${what} nào được dùng trong khoảng này._`,
+    ]
+      .join("\n")
+      .slice(0, 4096),
+  );
+  if (!member && report.users.length)
+    embed.addFields({
+      name: "Người dùng nhiều nhất",
+      value: report.users
+        .slice(0, 5)
+        .map(
+          (user, index) =>
+            `${index + 1}. <@${user.userId}> — **${number(user.uses)}** lượt · ${user.distinct} loại`,
+        )
+        .join("\n"),
+    });
+  return embed;
+}
+
+function detailEmbed(report, service, member) {
+  const item = report.detail;
+  const embed = new EmbedBuilder()
+    .setColor(COLOR)
+    .setTitle(header(report, `🔎 ${item.name}`))
+    .setFooter({ text: footer(report) });
+  if (item.url) embed.setThumbnail(item.url);
+  const lines = [
+    `${service.display(item)} · ${KIND_LABELS[item.kind]}${item.server ? "" : item.key.startsWith("u:") ? "" : " · ngoài server"}`,
+  ];
+  if (member) lines.push(`Của ${member}`);
+  lines.push(
+    `Tổng **${number(item.uses)}** lượt · **${number(item.users)}** người · dùng gần nhất ${formatDay(item.lastDay)}`,
+  );
+  if (item.type === "emoji")
+    lines.push(
+      `💬 trong tin ${number(item.messages)} · 👆 reaction ${number(item.reactions)}`,
+    );
+  const rank = report.items.findIndex((other) => other.key === item.key) + 1;
+  if (rank && item.uses)
+    lines.push(
+      `Xếp hạng #${rank}/${report.itemCount} (${report.order === "least" ? "ít" : "nhiều"} nhất)`,
+    );
+  embed.setDescription(lines.join("\n"));
+  if (report.users.length)
+    embed.addFields({
+      name: "Ai dùng nhiều nhất",
+      value: report.users
+        .map(
+          (user, index) =>
+            `${index + 1}. <@${user.userId}> — **${number(user.uses)}**`,
+        )
+        .join("\n"),
+    });
+  return embed;
+}
+
+module.exports = {
+  data: new SlashCommandBuilder()
+    .setName("thongke")
+    .setDescription("Thống kê emoji và sticker của server")
+    .setContexts(InteractionContextType.Guild)
+    .addSubcommand((command) =>
+      command
+        .setName("emoji")
+        .setDescription("Emoji dùng nhiều/ít nhất, ai dùng, theo thời gian")
+        .addStringOption(rangeOption)
+        .addStringOption((option) =>
+          option
+            .setName("kieu")
+            .setDescription("Unicode, emoji tĩnh hay emoji động")
+            .addChoices(...kindChoices(true)),
+        )
+        .addStringOption((option) =>
+          option
+            .setName("nguon")
+            .setDescription("Trong tin nhắn hay reaction (mặc định cả hai)")
+            .addChoices(
+              { name: SOURCE_LABELS.message, value: "message" },
+              { name: SOURCE_LABELS.reaction, value: "reaction" },
+            ),
+        )
+        .addStringOption(orderOption)
+        .addUserOption(userOption)
+        .addStringOption((option) =>
+          option
+            .setName("emoji")
+            .setDescription("Xem chi tiết một emoji: dán emoji hoặc gõ tên")
+            .setMaxLength(100),
+        ),
+    )
+    .addSubcommand((command) =>
+      command
+        .setName("sticker")
+        .setDescription("Sticker dùng nhiều/ít nhất, ai dùng, theo thời gian")
+        .addStringOption(rangeOption)
+        .addStringOption((option) =>
+          option
+            .setName("kieu")
+            .setDescription("Sticker tĩnh hay động")
+            .addChoices(...kindChoices(false)),
+        )
+        .addStringOption(orderOption)
+        .addUserOption(userOption)
+        .addStringOption((option) =>
+          option
+            .setName("sticker")
+            .setDescription("Xem chi tiết một sticker: tên hoặc ID")
+            .setMaxLength(100),
+        ),
+    ),
+  async execute(interaction, { service = emojiStats() } = {}) {
+    if (!interaction.guild)
+      return interaction.reply({
+        content: "Lệnh này chỉ dùng trong server.",
+        flags: MessageFlags.Ephemeral,
+      });
+    const type =
+      interaction.options.getSubcommand() === "sticker" ? "sticker" : "emoji";
+    const user = interaction.options.getUser("nguoidung");
+    const wanted = interaction.options.getString(type);
+    let key = null;
+    if (wanted) {
+      key = service.keyFromInput(wanted, interaction.guild, type);
+      if (!key)
+        return interaction.reply({
+          content:
+            type === "sticker"
+              ? "Không tìm thấy sticker này trong server. Gõ đúng tên hoặc ID sticker."
+              : "Không nhận ra emoji. Hãy dán đúng 1 emoji hoặc gõ tên emoji của server.",
+          flags: MessageFlags.Ephemeral,
+        });
+    }
+    let report;
+    try {
+      report = service.report(interaction.guild, {
+        type,
+        range: interaction.options.getString("khoang") || "30d",
+        kind: interaction.options.getString("kieu"),
+        source: interaction.options.getString("nguon"),
+        order: interaction.options.getString("sapxep") || "most",
+        userId: user?.id || null,
+        key,
+      });
+    } catch (error) {
+      if (error.code !== "INVALID") throw error;
+      return interaction.reply({
+        content: error.message,
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+    const member = user ? `<@${user.id}>` : null;
+    if (key && !report.detail)
+      return interaction.reply({
+        content: `Chưa ai dùng ${type === "sticker" ? "sticker" : "emoji"} này trong khoảng ${report.range.label.toLowerCase()}${member ? ` (${member})` : ""}.`,
+        flags: MessageFlags.Ephemeral,
+        allowedMentions: { parse: [] },
+      });
+    const embed = key
+      ? detailEmbed(report, service, member)
+      : listEmbed(report, service, member);
+    return interaction.reply({
+      embeds: [embed],
+      allowedMentions: { parse: [] },
+    });
+  },
+};

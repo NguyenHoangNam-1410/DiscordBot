@@ -7,6 +7,7 @@
     <title>Quản trị server</title>
     <link rel="stylesheet" href="/admin/style.css" />
     <script src="/admin/giveaway.js" defer></script>
+    <script src="/admin/stats.js" defer></script>
     <script src="/admin/app.js" defer></script>
   </head>
   <body>
@@ -80,13 +81,13 @@
           </svg>
           <span>Giveaway</span>
         </button>
-        <p class="nav-label">Sắp có</p>
-        <button type="button" class="nav-item soon" disabled title="Sắp có">
+        <button type="button" class="nav-item" data-tab="stats">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9" />
           </svg>
           <span>Thống kê</span>
         </button>
+        <p class="nav-label">Sắp có</p>
         <button type="button" class="nav-item soon" disabled title="Sắp có">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 3h12l4 6-10 12L2 9zM2 9h20M12 21 8 9l4-6 4 6" />
@@ -164,6 +165,9 @@
         </section>
         <section id="giveaway-panel" hidden>
           <div id="giveaway-body"></div>
+        </section>
+        <section id="stats-panel" hidden>
+          <div id="stats-body"></div>
         </section>
         <section id="commands-panel" hidden>
           <div class="intro">

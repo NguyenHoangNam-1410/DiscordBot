@@ -251,6 +251,10 @@ const PAGES = Object.freeze({
         "`/giveaway tao` — tạo nháp rồi mở web để chỉnh và bắt đầu · `/giveaway ketthuc <id>` — trả kết quả ngay · `/giveaway reroll <id> [soluong]` — chọn lại người thắng. ID là số `#12` hoặc ID/link tin nhắn.",
       ],
       [
+        "📊 Thống kê emoji/sticker",
+        "`/thongke emoji` · `/thongke sticker` — dùng nhiều/ít nhất theo khoảng thời gian, lọc Unicode/tĩnh/động, trong tin hay reaction, theo người dùng hoặc chi tiết một emoji. Biểu đồ ở `/admin web` → Thống kê. Ai được dùng lệnh: chỉnh ở Lệnh tự chọn.",
+      ],
+      [
         "🎁 Drop sau ván",
         "`xemcauhinh` — chỉnh tỷ lệ và khoảng min–max của xu, kim cương, lượt quay bằng menu.",
       ],

@@ -87,6 +87,9 @@ const intents = [
   // Nhật ký server: audit log (ban/kick/role…) và kênh thoại; đều không phải intent đặc quyền.
   GatewayIntentBits.GuildModeration,
   GatewayIntentBits.GuildVoiceStates,
+  // Thống kê emoji/sticker: reaction và danh sách emoji/sticker của server (không đặc quyền).
+  GatewayIntentBits.GuildMessageReactions,
+  GatewayIntentBits.GuildExpressions,
 ];
 const { moderationRuntime, memberEventsEnabled } = require("./moderation");
 const { createServerLog } = require("./serverLog");
@@ -97,7 +100,12 @@ const moderation = moderationRuntime(logger);
 // Partial để nhận sự kiện sửa/xóa tin không còn trong cache (nội dung cũ lấy từ SQLite).
 const client = new Client({
   intents,
-  partials: [Partials.Message, Partials.GuildMember],
+  partials: [
+    Partials.Message,
+    Partials.GuildMember,
+    Partials.Reaction,
+    Partials.User,
+  ],
 });
 const serverLog = createServerLog({
   client,
@@ -107,6 +115,7 @@ const serverLog = createServerLog({
 serverLog.attach();
 moderation.service.onAction(serverLog.onModAction);
 const giveawayService = require("./giveaway/service").giveaways({ logger });
+const emojiStats = require("./emojiStats/service").emojiStats({ logger });
 const automod = createAutomod({
   client,
   moderation: moderation.service,
@@ -144,6 +153,7 @@ async function shutdown(signal, exitCode = 0) {
   moderation.service.stop();
   automod.stop();
   giveawayService.stop();
+  emojiStats.stop();
   await serverLog.stop();
   rateLimiter.stop();
   await bankPayments.stop();
@@ -251,6 +261,7 @@ client.once(Events.ClientReady, async () => {
   }
   moderation.service.start(client);
   giveawayService.attach(client);
+  emojiStats.attach(client);
   maintenanceTimers.push(startTimedChallengeMaintenance(client, logger));
   maintenanceTimers.push(startCommerceMaintenance(client, logger));
   maintenanceTimers.push(startBlackjackDuelMaintenance(client, logger));

@@ -223,7 +223,7 @@
               ? amChangedCount()
               : tab === "commands"
                 ? cmdChangedCount()
-                : tab === "giveaway"
+                : tab === "giveaway" || tab === "stats"
                   ? 0
                   : changedCount();
     $("savebar").hidden = count === 0;
@@ -1262,9 +1262,11 @@
     $("automod-panel").hidden = name !== "automod";
     $("commands-panel").hidden = name !== "commands";
     $("giveaway-panel").hidden = name !== "giveaway";
+    $("stats-panel").hidden = name !== "stats";
     if (name !== "giveaway" && location.pathname !== "/admin/")
       history.replaceState(null, "", "/admin/");
     if (name === "giveaway") await giveaway?.show(options.ref);
+    if (name === "stats") await stats?.show();
     if (name === "commands" && !cmds) {
       try {
         loadCommands(await api("/commands"));
@@ -1481,7 +1483,9 @@
     $("automod-panel").hidden = true;
     $("commands-panel").hidden = true;
     $("giveaway-panel").hidden = true;
+    $("stats-panel").hidden = true;
     giveaway?.reset();
+    stats?.reset();
     cmds = null;
     mod = null;
     logs = null;
@@ -1515,6 +1519,15 @@
     setGuild(guild) {
       $("guild-name").textContent = guild.name;
       document.title = `Quản trị · ${guild.name}`;
+    },
+  });
+  const stats = window.AdminStats?.({
+    $,
+    el,
+    api,
+    status,
+    setGuild(guild) {
+      $("guild-name").textContent = guild.name;
     },
   });
   setInterval(tickSession, 30_000);
