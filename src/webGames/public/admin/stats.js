@@ -315,10 +315,38 @@ window.AdminStats = (kit) => {
       );
     return row;
   }
+  // Dropdown gọn cho thanh lọc; giá trị khác mặc định được tô nổi để dễ thấy.
+  function selectField(label, options, value, onPick, fallback = "") {
+    const wrap = el("label", "st-field");
+    wrap.append(el("span", "st-field-label", label));
+    const select = el(
+      "select",
+      "st-select" + (value !== fallback ? " st-select-on" : ""),
+    );
+    for (const [key, text] of options) {
+      const option = el("option", "", text);
+      option.value = key;
+      option.selected = key === value;
+      select.append(option);
+    }
+    select.name = label;
+    select.addEventListener("change", () => onPick(select.value));
+    wrap.append(select);
+    return wrap;
+  }
+  function isDefault() {
+    const base = fresh();
+    return ["type", "range", "kind", "source", "user", "key"].every(
+      (key) => q[key] === base[key],
+    );
+  }
   function filters() {
-    const box = el("div", "st-filters");
-    box.append(
-      chipGroup(
+    const bar = el("div", "st-toolbar");
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "Bộ lọc thống kê");
+    const row = el("div", "st-toolbar-row");
+    row.append(
+      selectField(
         "Loại",
         [
           ["emoji", "Emoji"],
@@ -326,45 +354,46 @@ window.AdminStats = (kit) => {
         ],
         q.type,
         (type) => set({ type, kind: "", source: "", key: "" }),
+        "emoji",
+      ),
+      selectField(
+        "Khoảng",
+        RANGES,
+        q.range,
+        (range) => {
+          if (range === "custom") {
+            const today =
+              data?.range?.to || new Date().toISOString().slice(0, 10);
+            set({
+              range,
+              from: q.from || data?.since || today,
+              to: q.to || today,
+            });
+          } else set({ range, from: "", to: "" });
+        },
+        "30d",
       ),
     );
-    const rangeValue = q.range;
-    box.append(
-      chipGroup("Khoảng thời gian", RANGES, rangeValue, (range) => {
-        if (range === "custom") {
-          const today =
-            data?.range?.to || new Date().toISOString().slice(0, 10);
-          set({
-            range,
-            from: q.from || data?.since || today,
-            to: q.to || today,
-          });
-        } else set({ range, from: "", to: "" });
-      }),
-    );
     if (q.range === "custom") {
-      const dates = el("div", "st-dates");
-      const input = (name, value) => {
-        const field = el("input", "st-date");
+      const input = (name, label, value) => {
+        const wrap = el("label", "st-field st-field-date");
+        wrap.append(el("span", "st-field-label", label));
+        const field = el("input", "st-select st-date");
         field.type = "date";
         field.value = value;
-        field.setAttribute(
-          "aria-label",
-          name === "from" ? "Từ ngày" : "Đến ngày",
-        );
-        field.addEventListener("change", () => set({ [name]: field.value }));
-        return field;
+        field.addEventListener("change", () => {
+          if (field.value) set({ [name]: field.value });
+        });
+        wrap.append(field);
+        return wrap;
       };
-      dates.append(
-        el("span", "muted", "Từ"),
-        input("from", q.from),
-        el("span", "muted", "đến"),
-        input("to", q.to),
+      row.append(
+        input("from", "Từ ngày", q.from),
+        input("to", "Đến ngày", q.to),
       );
-      box.append(dates);
     }
-    box.append(
-      chipGroup(
+    row.append(
+      selectField(
         "Kiểu",
         [
           ["", "Mọi kiểu"],
@@ -375,8 +404,8 @@ window.AdminStats = (kit) => {
       ),
     );
     if (q.type === "emoji")
-      box.append(
-        chipGroup(
+      row.append(
+        selectField(
           "Nguồn",
           [
             ["", "Tin nhắn + reaction"],
@@ -387,6 +416,31 @@ window.AdminStats = (kit) => {
           (source) => set({ source }),
         ),
       );
+    if (!q.user) {
+      const form = el("form", "st-field st-user-form");
+      const label = el("label", "st-field-label", "Người dùng");
+      const field = el("input", "st-select st-user-input");
+      field.id = "st-user-input";
+      label.htmlFor = field.id;
+      field.placeholder = "ID hoặc mention…";
+      field.inputMode = "numeric";
+      field.enterKeyHint = "search";
+      form.append(label, field);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const id = field.value.match(/(\d{17,20})/)?.[1];
+        if (id) set({ user: id });
+        else status("Nhập ID hoặc mention người dùng (17–20 chữ số).", "error");
+      });
+      row.append(form);
+    }
+    if (!isDefault()) {
+      const reset = el("button", "st-reset", "Đặt lại");
+      reset.type = "button";
+      reset.addEventListener("click", () => set(fresh()));
+      row.append(reset);
+    }
+    bar.append(row);
     const active = el("div", "st-active");
     if (q.user) {
       const person = data?.people?.[q.user];
@@ -395,20 +449,6 @@ window.AdminStats = (kit) => {
           set({ user: "" }),
         ),
       );
-    } else {
-      const form = el("form", "st-user-form");
-      const field = el("input", "st-user-input");
-      field.placeholder = "Lọc theo ID người dùng…";
-      field.setAttribute("aria-label", "Lọc theo ID người dùng");
-      field.inputMode = "numeric";
-      form.append(field);
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const id = field.value.match(/(\d{17,20})/)?.[1];
-        if (id) set({ user: id });
-        else status("Nhập ID hoặc mention người dùng (17–20 chữ số).", "error");
-      });
-      active.append(form);
     }
     if (q.key)
       active.append(
@@ -420,8 +460,16 @@ window.AdminStats = (kit) => {
           () => set({ key: "" }),
         ),
       );
-    box.append(active);
-    return box;
+    if (data)
+      active.append(
+        el(
+          "span",
+          "st-range muted",
+          `${data.range.label}${data.range.from ? ` · ${day(data.range.from)} → ${day(data.range.to)}` : ""}`,
+        ),
+      );
+    bar.append(active);
+    return bar;
   }
   function removable(text, avatar, onRemove) {
     const chip = el("span", "st-pill");
@@ -668,8 +716,20 @@ window.AdminStats = (kit) => {
     return box;
   }
 
+  // Thanh lọc dính ngay dưới thanh tiêu đề trang (cao khác nhau trên điện thoại/máy tính).
+  function stickTop() {
+    const top = document.querySelector(".top");
+    $("stats-body").style.setProperty(
+      "--st-top",
+      (top ? top.getBoundingClientRect().height : 0) + "px",
+    );
+  }
   function render() {
     const body = $("stats-body");
+    // Giữ chỗ con trỏ trên dropdown vừa đổi sau khi vẽ lại.
+    const focused = body.contains(document.activeElement)
+      ? document.activeElement.name
+      : null;
     body.replaceChildren();
     const head = el("div", "intro");
     head.append(el("h2", "", "Thống kê emoji & sticker"));
@@ -684,13 +744,12 @@ window.AdminStats = (kit) => {
       ),
     );
     body.append(head, filters());
+    stickTop();
+    if (focused)
+      body
+        .querySelector(`.st-toolbar [name="${CSS.escape(focused)}"]`)
+        ?.focus();
     if (!data) return;
-    const range = el(
-      "p",
-      "st-range muted",
-      `${data.range.label}${data.range.from ? ` · ${day(data.range.from)} → ${day(data.range.to)}` : ""}`,
-    );
-    body.append(range);
     if (q.key && data.detail) body.append(detailCard());
     else body.append(tiles());
     const grid = el("div", "st-grid" + (q.key || q.user ? " st-grid-one" : ""));
@@ -727,6 +786,7 @@ window.AdminStats = (kit) => {
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
+      stickTop();
       const host = document.querySelector("#stats-body .st-chart");
       if (host && data && !$("stats-panel").hidden)
         columnChart(host, data.series, kindsForChart());

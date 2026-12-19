@@ -1,5 +1,17 @@
 [
   {
+    "id": "adb6989b-b20f-4ff9-af87-ab02b0192cb0",
+    "updatedAt": "2026-12-19T09:31:32.436Z",
+    "auditedAt": "2026-12-19T09:31:32.436Z",
+    "title": "Thống kê: thanh lọc dạng dropdown",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Trang quản trị → Thống kê: bộ lọc Loại, Khoảng, Kiểu, Nguồn chuyển thành dropdown gọn trên một thanh, luôn dính ở đầu trang khi cuộn xuống.",
+      "Bộ lọc đang khác mặc định được tô nổi, có nút Đặt lại; khoảng ngày đang xem hiện ngay trên thanh lọc."
+    ]
+  },
+  {
     "id": "7ef482ca-df14-47c2-af5d-5c0eaa661020",
     "updatedAt": "2026-12-19T07:58:35.317Z",
     "auditedAt": "2026-12-19T07:58:35.317Z",
