@@ -547,7 +547,10 @@ window.AdminBooster = (kit) => {
   }
   let saveButton = null;
   function updateSave() {
-    if (saveButton) saveButton.disabled = busy || !dirty();
+    if (!saveButton) return;
+    saveButton.disabled = busy || !dirty();
+    if (busy) saveButton.setAttribute("aria-busy", "true");
+    else saveButton.removeAttribute("aria-busy");
   }
   function renderConfig() {
     const host = $("booster-config");

@@ -588,6 +588,11 @@ select.picker {
 }
 .primary:disabled {
   opacity: 0.6;
+  cursor: not-allowed;
+}
+/* Chỉ hiện con trỏ chờ khi nút đang đợi phản hồi từ máy chủ. */
+button[aria-busy="true"],
+button[aria-busy="true"]:disabled {
   cursor: wait;
 }
 
