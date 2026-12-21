@@ -145,6 +145,8 @@ window.AdminGiveaway = (kit) => {
     save.type = "button";
     save.disabled = JSON.stringify(configDraft) === saved;
     save.addEventListener("click", async () => {
+      save.disabled = true;
+      save.setAttribute("aria-busy", "true");
       try {
         list.config = await api("/giveaway-config", {
           method: "POST",
@@ -155,6 +157,9 @@ window.AdminGiveaway = (kit) => {
         renderList();
       } catch (error) {
         status(error.message, "error");
+        save.disabled = false;
+      } finally {
+        save.removeAttribute("aria-busy");
       }
     });
     const row = el("div", "ga-actions");
@@ -831,7 +836,21 @@ window.AdminGiveaway = (kit) => {
       const node = el("button", kind, text);
       node.type = "button";
       node.disabled = busy;
-      node.addEventListener("click", handler);
+      // Đang chờ máy chủ: khóa cả thanh, nút vừa bấm hiện con trỏ chờ.
+      node.addEventListener("click", async (event) => {
+        const started = !busy;
+        const result = handler(event);
+        if (started && busy) {
+          node.setAttribute("aria-busy", "true");
+          for (const other of bar.querySelectorAll("button"))
+            other.disabled = true;
+        }
+        try {
+          await result;
+        } finally {
+          node.removeAttribute("aria-busy");
+        }
+      });
       bar.append(node);
       return node;
     };

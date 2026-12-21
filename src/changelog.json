@@ -1,5 +1,17 @@
 [
   {
+    "id": "b1f615de-8745-4e75-9b04-9f8ad094bb14",
+    "updatedAt": "2026-12-21T05:55:43.653Z",
+    "auditedAt": "2026-12-21T05:55:43.653Z",
+    "title": "Con trỏ nút trên admin web",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Nút bị khóa trên admin web hiện con trỏ cấm thay vì con trỏ chờ",
+      "Con trỏ chờ chỉ hiện khi nút đang đợi phản hồi lúc lưu (Kênh, Phân quyền, Giveaway, Booster…)"
+    ]
+  },
+  {
     "id": "b91f2fa5-6a10-409d-a93f-1fb34bd4dee6",
     "updatedAt": "2026-12-21T03:00:18.671Z",
     "auditedAt": "2026-12-21T03:00:18.671Z",
