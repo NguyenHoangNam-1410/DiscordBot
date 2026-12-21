@@ -1,5 +1,16 @@
 [
   {
+    "id": "ef7dcc6d-b29a-40f4-a22a-da31f79eebd5",
+    "updatedAt": "2026-12-21T07:10:49.399Z",
+    "auditedAt": "2026-12-21T07:10:49.399Z",
+    "title": "Giảm RAM của bot",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Bot giới hạn bộ nhớ đệm tin nhắn (tối đa 50 tin mỗi kênh, tự dọn tin cũ hơn 15 phút) để chạy ổn định hơn trên máy ít RAM"
+    ]
+  },
+  {
     "id": "c120f566-2108-455e-be89-a9e46e69ae00",
     "updatedAt": "2026-12-21T05:56:25.759Z",
     "auditedAt": "2026-12-21T05:56:25.759Z",
