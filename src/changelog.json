@@ -1,5 +1,17 @@
 [
   {
+    "id": "4d974c82-fc12-4f6a-94e3-1d852455fefa",
+    "updatedAt": "2026-12-21T05:50:42.807Z",
+    "auditedAt": "2026-12-21T05:50:42.807Z",
+    "title": "Booster: dùng emoji server trong thư cảm ơn",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Thêm bảng Emoji server ở trang quản trị Booster: bấm để chèn emoji vào nội dung thư cảm ơn và DM.",
+      "Gõ :tên: cũng tự đổi thành emoji của server khi bot gửi thư."
+    ]
+  },
+  {
     "id": "ce6149ba-3f6d-4213-be56-e28103aef9ee",
     "updatedAt": "2026-12-21T05:37:17.100Z",
     "auditedAt": "2026-12-21T05:37:17.100Z",

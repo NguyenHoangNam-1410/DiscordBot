@@ -122,6 +122,19 @@ function createBoosterService({
       level: guild.premiumTier ?? tierOf(count),
     };
   }
+  // ":ten:" → "<:ten:ID>" nếu server có emoji đó; emoji đã ở dạng <:ten:ID> giữ nguyên.
+  function withEmoji(guild, text) {
+    return text.replace(
+      /(<a?:\w{2,32}:\d+>)|:([\w~]{2,32}):/g,
+      (all, full, name) => {
+        if (full) return full;
+        const emoji = guild.emojis?.cache?.find?.(
+          (item) => item.name === name && item.available !== false,
+        );
+        return emoji ? String(emoji) : all;
+      },
+    );
+  }
   async function sendThanks(guild, member, { test = false } = {}) {
     const config = store.config(guild.id).thanks;
     const result = { channel: false, dm: false };
@@ -132,7 +145,12 @@ function createBoosterService({
       if (channel?.isTextBased?.()) {
         const embed = new EmbedBuilder()
           .setColor(COLOR_BOOST)
-          .setDescription(renderTemplate(config.message, data).slice(0, 4096));
+          .setDescription(
+            withEmoji(guild, renderTemplate(config.message, data)).slice(
+              0,
+              4096,
+            ),
+          );
         const avatar =
           member.displayAvatarURL?.({ size: 128 }) ||
           member.user?.displayAvatarURL?.({ size: 128 });
@@ -159,7 +177,10 @@ function createBoosterService({
       try {
         const user = member.user || member;
         await user.send({
-          content: renderTemplate(config.dmMessage, data).slice(0, 2000),
+          content: withEmoji(
+            guild,
+            renderTemplate(config.dmMessage, data),
+          ).slice(0, 2000),
           allowedMentions: { parse: [] },
         });
         result.dm = true;

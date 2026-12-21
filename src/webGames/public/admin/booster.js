@@ -489,6 +489,7 @@ window.AdminBooster = (kit) => {
     });
     return select;
   }
+  // Ô nhập + bảng emoji server: bấm một emoji để chèn <:ten:ID> tại con trỏ.
   function textarea(value, onInput) {
     const area = el("textarea", "bo-textarea");
     area.value = value;
@@ -498,7 +499,39 @@ window.AdminBooster = (kit) => {
       onInput(area.value);
       updateSave();
     });
-    return area;
+    const list = data?.emojis || [];
+    if (!list.length) return area;
+    const wrap = el("div", "bo-compose");
+    const panel = el("details", "bo-emojis");
+    panel.append(el("summary", "", `Emoji server (${list.length})`));
+    const grid = el("div", "bo-emoji-grid");
+    for (const emoji of list) {
+      const code = `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`;
+      const pick = el("button", "bo-emoji");
+      pick.type = "button";
+      pick.title = `:${emoji.name}:`;
+      pick.setAttribute("aria-label", `Chèn emoji ${emoji.name}`);
+      const img = el("img");
+      img.alt = emoji.name;
+      img.loading = "lazy";
+      img.src = `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? "gif" : "png"}?size=48`;
+      pick.append(img);
+      pick.addEventListener("click", () => {
+        const start = area.selectionStart ?? area.value.length;
+        const end = area.selectionEnd ?? start;
+        const next = area.value.slice(0, start) + code + area.value.slice(end);
+        if (next.length > area.maxLength) return;
+        area.value = next;
+        area.focus();
+        area.setSelectionRange(start + code.length, start + code.length);
+        onInput(area.value);
+        updateSave();
+      });
+      grid.append(pick);
+    }
+    panel.append(grid);
+    wrap.append(area, panel);
+    return wrap;
   }
   function numberInput(value, max, onInput) {
     const input = el("input", "st-select bo-number");
@@ -542,7 +575,7 @@ window.AdminBooster = (kit) => {
         field(
           "Nội dung",
           textarea(draft.thanks.message, (v) => (draft.thanks.message = v)),
-          "Biến: {user} (ping), {name}, {server}, {count} (số boost), {level}. Hỗ trợ markdown Discord.",
+          "Biến: {user} (ping), {name}, {server}, {count} (số boost), {level}. Hỗ trợ markdown Discord; emoji server: chọn ở mục Emoji server hoặc gõ :tên:.",
         ),
         toggle(
           "Gửi thêm DM cho người boost",
