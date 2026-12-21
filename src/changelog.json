@@ -1,5 +1,18 @@
 [
   {
+    "id": "b91f2fa5-6a10-409d-a93f-1fb34bd4dee6",
+    "updatedAt": "2026-12-21T03:00:18.671Z",
+    "auditedAt": "2026-12-21T03:00:18.671Z",
+    "title": "Giao diện admin web mới",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Thiết kế lại admin web: thanh điều hướng dạng thẻ, thẻ cấu hình bo góc có đổ bóng, chữ và màu dễ đọc hơn ở cả chế độ sáng và tối",
+      "Thanh lưu thay đổi nổi ở cuối màn hình; ô nhập, nút và công tắc có viền sáng khi chọn bằng bàn phím",
+      "Trên điện thoại, nút bấm to hơn và tôn trọng cài đặt giảm chuyển động"
+    ]
+  },
+  {
     "id": "c86c3304-d5f0-45a8-81bc-466ecd9c2099",
     "updatedAt": "2026-12-19T09:54:10.376Z",
     "auditedAt": "2026-12-19T09:54:10.376Z",

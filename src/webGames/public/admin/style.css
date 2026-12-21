@@ -1,57 +1,116 @@
+/* ==========================================================================
+   Admin web — design system
+   Kiểu: App shell (sidebar + nội dung), slate trung tính, nhấn indigo.
+   Token 3 lớp: nguyên thủy (palette) → ngữ nghĩa (--bg, --text…) → component.
+   CSP chỉ cho style 'self' nên dùng font hệ thống, không tải font ngoài.
+   ========================================================================== */
 :root {
   color-scheme: light dark;
-  --bg: #f4f5f8;
+
+  /* Ngữ nghĩa — sáng */
+  --bg: #f5f7fb;
   --panel: #ffffff;
-  --panel-2: #f0f1f5;
-  --text: #1c1e24;
-  --muted: #5d6270;
-  --line: #dfe1e8;
-  --accent: #5865f2;
+  --panel-2: #f1f4f9;
+  --panel-3: #e8edf5;
+  --text: #0f172a;
+  --muted: #586174;
+  --line: #e1e6ef;
+  --line-strong: #cbd3e1;
+  --accent: #4f5bd5;
+  --accent-strong: #4049c0;
+  --accent-soft: #eef0fd;
   --accent-text: #ffffff;
-  --danger: #d83c3e;
-  --danger-soft: #fdecec;
-  --ok: #1f8b4c;
-  --ok-soft: #e6f6ec;
-  --warn-soft: #fff5db;
-  --warn-text: #7a5600;
+  --danger: #d92d20;
+  --danger-soft: #fdeceb;
+  --ok: #15803d;
+  --ok-soft: #e7f6ec;
+  --warn-soft: #fff4d6;
+  --warn-text: #7a5300;
+
+  /* Thành phần */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow: 0 4px 12px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.05);
+  --shadow-lg: 0 16px 40px rgb(15 23 42 / 0.16), 0 2px 8px rgb(15 23 42 / 0.08);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 160ms;
+  --header-h: 64px;
+  --font:
+    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1e1f22;
-    --panel: #2b2d31;
-    --panel-2: #313338;
-    --text: #f2f3f5;
-    --muted: #a6abb5;
-    --line: #3f4147;
-    --accent: #6d78f5;
-    --danger: #f2585a;
-    --danger-soft: #3d2426;
-    --ok: #3ccf7a;
-    --ok-soft: #1f3528;
-    --warn-soft: #3a3120;
-    --warn-text: #f0c868;
+    --bg: #0b1120;
+    --panel: #111a2c;
+    --panel-2: #172238;
+    --panel-3: #1e2b45;
+    --text: #e8edf5;
+    --muted: #9aa6bb;
+    --line: #243150;
+    --line-strong: #33436a;
+    --accent: #8b95ff;
+    --accent-strong: #a5adff;
+    --accent-soft: #1d2550;
+    --accent-text: #0b1120;
+    --danger: #f87171;
+    --danger-soft: #3a1d24;
+    --ok: #4ade80;
+    --ok-soft: #13301f;
+    --warn-soft: #36290f;
+    --warn-text: #f5cd6b;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+    --shadow-lg: 0 18px 44px rgb(0 0 0 / 0.55);
   }
 }
 * {
   box-sizing: border-box;
 }
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 16px);
+}
 body {
   margin: 0;
+  min-height: 100vh;
   background: var(--bg);
   color: var(--text);
-  font:
-    15px/1.5 system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
-  padding-bottom: 96px;
+  font: 15px/1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: 112px;
 }
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
+button {
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+button:disabled {
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* ---- Khung trang ------------------------------------------------------- */
 .top {
   position: sticky;
   top: 0;
@@ -60,9 +119,12 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
-  background: var(--panel);
+  min-height: var(--header-h);
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
   border-bottom: 1px solid var(--line);
+  backdrop-filter: saturate(1.4) blur(12px);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
 }
 .brand {
   display: flex;
@@ -71,18 +133,44 @@ input {
   min-width: 0;
 }
 .logo {
-  font-size: 28px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--accent), #7c3aed);
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.logo svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 h1 {
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 h2 {
-  font-size: 17px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
   margin: 0 0 4px;
+}
+h3 {
+  letter-spacing: -0.01em;
 }
 .muted {
   color: var(--muted);
@@ -90,87 +178,177 @@ h2 {
   font-size: 13px;
 }
 main {
-  max-width: 860px;
+  max-width: 880px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 20px 16px;
 }
 .notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
   padding: 14px 16px;
   margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
 }
 .notice.error {
-  border-color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  border-left-color: var(--danger);
   background: var(--danger-soft);
 }
 .notice.ok {
-  border-color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  border-left-color: var(--ok);
   background: var(--ok-soft);
 }
 .notice:empty {
   display: none;
 }
 .intro {
-  margin-bottom: 14px;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
 }
 .intro p {
-  max-width: 70ch;
+  max-width: 72ch;
+  font-size: 14px;
 }
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-bottom: 14px;
-}
-#search {
-  flex: 1 1 220px;
-  min-width: 0;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--panel);
+  margin-bottom: 16px;
 }
 .filters {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  gap: 2px;
   flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
 }
 .chip {
-  border: 1px solid var(--line);
-  background: var(--panel);
-  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
   padding: 6px 12px;
-  cursor: pointer;
+  min-height: 32px;
   font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.chip:hover {
+  color: var(--text);
 }
 .chip.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
 }
 .counts {
   margin: 0;
   font-size: 13px;
   color: var(--muted);
   width: 100%;
+  font-variant-numeric: tabular-nums;
 }
 .warn {
+  display: flex;
+  gap: 8px;
   background: var(--warn-soft);
   color: var(--warn-text);
-  border-radius: 8px;
-  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn-text) 22%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
   margin-bottom: 12px;
   font-size: 14px;
 }
+
+/* ---- Ô nhập liệu dùng chung ------------------------------------------- */
+#search,
+.picker,
+.log-select,
+.am-words,
+.am-number,
+.am-duration,
+.am-name,
+.ga-input,
+.st-select,
+.st-find,
+.bo-textarea {
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+#search:hover,
+.picker:hover,
+.log-select:hover,
+.am-words:hover,
+.am-number:hover,
+.am-duration:hover,
+.am-name:hover,
+.ga-input:hover,
+.st-select:hover,
+.st-find:hover,
+.bo-textarea:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
+}
+#search:focus-visible,
+.picker:focus-visible,
+.log-select:focus-visible,
+.am-words:focus-visible,
+.am-number:focus-visible,
+.am-duration:focus-visible,
+.am-name:focus-visible,
+.ga-input:focus-visible,
+.st-select:focus-visible,
+.st-find:focus-visible,
+.bo-textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+::placeholder {
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+#search {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+select.log-select,
+select.picker {
+  appearance: none;
+  padding-right: 32px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    right 16px center,
+    right 11px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+/* ---- Thẻ danh sách kênh ---------------------------------------------- */
 .group {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   margin-bottom: 12px;
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 .group-head {
   display: flex;
@@ -183,8 +361,9 @@ main {
 }
 .group-head h3 {
   margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--muted);
   overflow: hidden;
@@ -197,12 +376,17 @@ main {
   flex-shrink: 0;
 }
 .small {
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--panel);
-  border-radius: 6px;
-  padding: 3px 9px;
+  border-radius: 7px;
+  padding: 4px 10px;
+  min-height: 28px;
   font-size: 12px;
-  cursor: pointer;
+  font-weight: 600;
+}
+.small:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .row {
   display: flex;
@@ -211,12 +395,19 @@ main {
   padding: 10px 14px;
   border-top: 1px solid var(--line);
   cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
 }
 .row:first-of-type {
   border-top: 0;
 }
 .row:hover {
   background: var(--panel-2);
+}
+.row.blocked {
+  background: color-mix(in srgb, var(--danger-soft) 55%, transparent);
+}
+.row.blocked:hover {
+  background: var(--danger-soft);
 }
 .row.blocked .name {
   color: var(--danger);
@@ -225,8 +416,12 @@ main {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 .icon {
-  width: 22px;
-  text-align: center;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--panel-2);
   color: var(--muted);
   font-weight: 700;
   flex-shrink: 0;
@@ -245,12 +440,13 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 .badge {
   font-size: 11px;
-  border-radius: 4px;
-  padding: 1px 6px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 1px 8px;
   background: var(--panel-2);
   color: var(--muted);
   border: 1px solid var(--line);
@@ -271,6 +467,8 @@ main {
   color: var(--danger);
   font-weight: 600;
 }
+
+/* ---- Công tắc --------------------------------------------------------- */
 .switch {
   position: relative;
   width: 44px;
@@ -280,6 +478,7 @@ main {
 .switch input {
   position: absolute;
   inset: 0;
+  z-index: 1;
   opacity: 0;
   margin: 0;
   cursor: pointer;
@@ -289,7 +488,7 @@ main {
   inset: 0;
   border-radius: 999px;
   background: var(--ok);
-  transition: background 0.15s;
+  transition: background-color var(--dur) var(--ease);
 }
 .switch span::after {
   content: "";
@@ -300,7 +499,8 @@ main {
   height: 18px;
   border-radius: 50%;
   background: #fff;
-  transition: left 0.15s;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: left var(--dur) var(--ease);
 }
 .switch input:checked + span {
   background: var(--danger);
@@ -309,29 +509,45 @@ main {
   left: 3px;
 }
 .switch input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--ring);
 }
 .empty {
-  padding: 14px;
+  padding: 18px 14px;
   color: var(--muted);
   font-size: 14px;
+  text-align: center;
 }
+
+/* ---- Thanh lưu -------------------------------------------------------- */
 .savebar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  bottom: 16px;
   z-index: 6;
+  width: min(760px, calc(100% - 24px));
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 16px;
+  padding: 10px 10px 10px 18px;
   background: var(--panel);
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -6px 20px rgb(0 0 0 / 0.12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: savebar-in 220ms var(--ease);
+}
+.savebar #dirty-text {
+  font-weight: 600;
+  font-size: 14px;
+}
+@keyframes savebar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
 }
 .actions {
   display: flex;
@@ -339,23 +555,43 @@ main {
 }
 .primary,
 .ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   white-space: nowrap;
-  border-radius: 8px;
+  min-height: 38px;
+  border-radius: 9px;
   padding: 8px 16px;
-  cursor: pointer;
-  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid var(--line-strong);
   background: var(--panel);
+}
+.ghost:hover {
+  background: var(--panel-2);
+  border-color: color-mix(in srgb, var(--text) 25%, var(--line-strong));
 }
 .primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
-  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.primary:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+.primary:active,
+.ghost:active {
+  transform: translateY(1px);
 }
 .primary:disabled {
   opacity: 0.6;
   cursor: wait;
 }
+
+/* ---- Điều hướng ------------------------------------------------------- */
 .layout {
   max-width: 1140px;
   margin: 0 auto;
@@ -364,48 +600,58 @@ main {
   display: flex;
   gap: 4px;
   overflow-x: auto;
-  padding: 8px 16px 0;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   scrollbar-width: none;
 }
+.sidenav::-webkit-scrollbar {
+  display: none;
+}
 .nav-label {
   display: none;
-  margin: 14px 12px 6px;
+  margin: 18px 12px 6px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
+.nav-label:first-child {
+  margin-top: 4px;
+}
 .nav-item {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  min-width: 76px;
-  padding: 8px 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  cursor: pointer;
+}
+.nav-item:not(.soon):hover {
+  color: var(--text);
+  background: var(--panel-2);
 }
 .nav-icon {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
   flex-shrink: 0;
 }
-.nav-item.active {
+.nav-item.active,
+.nav-item.active:hover {
   color: var(--accent);
-  border-bottom-color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .nav-item.soon {
   opacity: 0.45;
@@ -423,43 +669,49 @@ main {
 @media (min-width: 900px) {
   .layout {
     display: grid;
-    grid-template-columns: 232px minmax(0, 1fr);
-    gap: 8px;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 12px;
     align-items: start;
   }
   .sidenav {
-    position: sticky;
-    top: 72px;
+    top: calc(var(--header-h) + 16px);
     flex-direction: column;
     gap: 2px;
-    padding: 8px 12px 24px;
-    border-bottom: 0;
-    overflow: visible;
+    margin: 16px 0 16px 16px;
+    padding: 10px;
+    max-height: calc(100vh - var(--header-h) - 32px);
+    overflow-y: auto;
+    position: sticky;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
   }
   .nav-label {
     display: block;
   }
   .nav-item {
-    flex-direction: row;
+    position: relative;
     gap: 12px;
     min-width: 0;
     padding: 9px 12px;
-    border-bottom: 0;
-    border-radius: 8px;
+    border: 0;
+    border-radius: 9px;
     font-size: 14px;
     text-align: left;
   }
   .nav-item > span {
     flex: 1;
   }
-  .nav-item:not(.soon):hover {
-    background: var(--panel-2);
-    color: var(--text);
-  }
-  .nav-item.active,
-  .nav-item.active:hover {
-    background: color-mix(in srgb, var(--accent) 14%, var(--panel));
-    color: var(--accent);
+  .nav-item.active::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent);
   }
   .sidenav + main {
     margin: 0;
@@ -470,25 +722,52 @@ main {
     margin: 0 auto;
   }
 }
+
+/* ---- Thẻ cấu hình (phân quyền, kiểm duyệt, automod, nhật ký…) -------- */
 .perm-group {
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 18px 0 8px;
+  margin: 22px 0 10px;
+}
+.perm-group::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }
 .perm {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 14px;
+  border-radius: var(--radius);
+  padding: 16px;
   margin-bottom: 10px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.perm:hover {
+  border-color: var(--line-strong);
 }
 .perm.admin {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-soft) 70%, var(--panel)),
+    var(--panel) 70%
+  );
 }
 .perm.changed {
-  box-shadow: inset 3px 0 0 var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    var(--shadow);
 }
 .perm-head {
   display: flex;
@@ -498,13 +777,15 @@ main {
 }
 .perm-title {
   font-weight: 700;
+  letter-spacing: -0.005em;
 }
 .perm-key {
   font-size: 12px;
   color: var(--muted);
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
 }
 .perm p {
-  margin: 4px 0 10px;
+  margin: 4px 0 12px;
 }
 .chips {
   display: flex;
@@ -519,7 +800,7 @@ main {
   align-items: center;
   gap: 6px;
   background: color-mix(in srgb, var(--role) 14%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--role) 55%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--role) 50%, var(--line));
   border-radius: 999px;
   padding: 3px 4px 3px 10px;
   font-size: 13px;
@@ -548,13 +829,21 @@ main {
   border: 2px solid var(--muted);
 }
 .role-chip .remove {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
   border: 0;
+  border-radius: 50%;
   background: none;
-  cursor: pointer;
   font-size: 16px;
   line-height: 1;
-  padding: 0 6px;
+  padding: 0;
   color: var(--muted);
+}
+.role-chip .remove:hover {
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
 }
 .role-picker {
   position: relative;
@@ -562,35 +851,31 @@ main {
 }
 .picker {
   width: 100%;
+  min-height: 36px;
   padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
 }
 .role-options {
   position: absolute;
   z-index: 4;
   left: 0;
   right: 0;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   margin: 0;
   padding: 4px;
   list-style: none;
   max-height: 260px;
   overflow-y: auto;
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
 }
 .role-option {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: 7px;
   cursor: pointer;
   font-weight: 600;
   /* Pha với màu chữ để role màu nhạt (vàng, trắng) vẫn đọc được trên cả nền sáng và tối. */
@@ -625,6 +910,45 @@ main {
   .group-head {
     flex-wrap: wrap;
   }
+  .top {
+    padding: 10px 14px;
+  }
+  main {
+    padding: 16px 12px;
+  }
+  .savebar {
+    bottom: 10px;
+    padding: 10px 12px;
+  }
+  .savebar .actions {
+    width: 100%;
+  }
+  .savebar .actions > button {
+    flex: 1;
+  }
+}
+/* Màn cảm ứng: vùng chạm tối thiểu 44px. */
+@media (pointer: coarse) {
+  .primary,
+  .ghost,
+  .nav-item,
+  #search {
+    min-height: 44px;
+  }
+  .chip,
+  .small {
+    min-height: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .log-row {
@@ -657,7 +981,7 @@ main {
 }
 /* Công tắc bật/tắt thường (tab Nhật ký): tắt = xám bên trái, bật = xanh bên phải. */
 .switch.toggle span {
-  background: var(--line);
+  background: var(--line-strong);
 }
 .switch.toggle span::after {
   left: 3px;
@@ -764,7 +1088,6 @@ main {
 }
 .ga-head h2 {
   margin: 0;
-  font-size: 20px;
 }
 .ga-head .primary {
   margin-left: auto;
@@ -779,17 +1102,19 @@ main {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--panel);
   color: var(--text);
   text-align: left;
   font: inherit;
   cursor: pointer;
+  box-shadow: var(--shadow-sm);
 }
 .ga-row:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  box-shadow: var(--shadow);
 }
 .ga-seq {
   font-weight: 700;
@@ -817,16 +1142,19 @@ main {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: var(--line);
+  background: var(--panel-2);
   color: var(--muted);
 }
 .ga-status.running {
-  background: var(--ok);
-  color: #fff;
+  background: var(--ok-soft);
+  color: var(--ok);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent);
 }
 .ga-status.draft {
-  background: var(--warn-text);
-  color: #fff;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--warn-text) 30%, transparent);
 }
 .ga-grid {
   display: grid;
@@ -924,6 +1252,10 @@ main {
 }
 .ghost.danger {
   color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+}
+.ghost.danger:hover {
+  background: var(--danger-soft);
   border-color: var(--danger);
 }
 .user-chip .avatar {
@@ -934,9 +1266,10 @@ main {
 /* Xem trước kiểu Discord */
 .ga-preview {
   position: sticky;
-  top: 12px;
-  padding: 14px;
-  border-radius: 10px;
+  top: calc(var(--header-h) + 16px);
+  padding: 16px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
   background: #313338;
   color: #dbdee1;
   font-size: 14px;
@@ -1118,6 +1451,13 @@ main {
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
+@media (min-width: 1200px) {
+  /* Khớp lề của main trên màn rộng (20px 28px 20px 8px). */
+  .st-toolbar {
+    margin: 0 -28px 12px -8px;
+    padding: 10px 28px 8px 8px;
+  }
+}
 .st-toolbar-row {
   display: flex;
   flex-wrap: wrap;
@@ -1275,9 +1615,10 @@ select.st-select {
 .st-card {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: var(--radius);
+  padding: 14px 16px;
   min-width: 0;
+  box-shadow: var(--shadow-sm);
 }
 .st-tile-label,
 .st-tile-note {
@@ -1285,10 +1626,17 @@ select.st-select {
   font-size: 12px;
   color: var(--muted);
 }
-.st-tile-value {
-  margin: 2px 0 0;
-  font-size: 24px;
+.st-tile-label {
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 11px;
+}
+.st-tile-value {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 .st-grid {
@@ -1707,6 +2055,10 @@ select.st-select {
 .bo-warn {
   color: var(--warn-text);
 }
+.bo-remove:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
 .bo-remove {
   flex: none;
   border: 1px solid var(--line);
@@ -1732,8 +2084,10 @@ select.st-select {
 }
 .bo-group {
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 14px 14px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  padding: 12px 16px 16px;
   margin: 0 0 12px;
   display: flex;
   flex-direction: column;
