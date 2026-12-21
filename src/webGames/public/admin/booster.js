@@ -575,7 +575,7 @@ window.AdminBooster = (kit) => {
         field(
           "Nội dung",
           textarea(draft.thanks.message, (v) => (draft.thanks.message = v)),
-          "Biến: {user} (ping), {name}, {server}, {count} (số boost), {level}. Hỗ trợ markdown Discord; emoji server: chọn ở mục "Emoji server" hoặc gõ :tên:.",
+          "Biến: {user} (ping), {name}, {server}, {count} (số boost), {level}. Hỗ trợ markdown Discord; emoji server: chọn ở mục Emoji server hoặc gõ :tên:.",
         ),
         toggle(
           "Gửi thêm DM cho người boost",
