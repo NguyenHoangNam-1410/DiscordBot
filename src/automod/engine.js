@@ -9,11 +9,12 @@ const fold = (text) =>
     .replace(/đ/g, "d")
     .replace(/Đ/g, "D");
 // Chữ thường, mọi ký tự không phải chữ/số thành một khoảng trắng, có đệm hai đầu.
-const words = (text) =>
+// keepAt: giữ "@" làm một phần của từ, để luật kiểu "@here" chỉ khớp lời nhắc thật.
+const words = (text, keepAt = false) =>
   ` ${text
     .normalize("NFC")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(keepAt ? /[^\p{L}\p{N}@]+/gu : /[^\p{L}\p{N}]+/gu, " ")
     .trim()} `;
 const hasMarks = (text) => fold(text) !== text;
 
@@ -26,20 +27,30 @@ function compileWords(list) {
   for (const raw of list) {
     const left = raw.startsWith("*"),
       right = raw.endsWith("*") && raw.length > 1;
-    const core = words(raw.replace(/^\*+|\*+$/g, "")).trim();
+    const at = raw.includes("@");
+    const core = words(raw.replace(/^\*+|\*+$/g, ""), at).trim();
     if (!core) continue;
     entries.push({
       raw,
       needle: `${left ? "" : " "}${core}${right ? "" : " "}`,
       folded: !hasMarks(core),
+      at,
     });
   }
   return function match(content) {
     if (!content || !entries.length) return null;
-    const exact = words(content);
-    let plain = null;
+    // Mục có "@" so với bản giữ "@"; mục thường so với bản bỏ "@" như trước.
+    const cache = {};
+    const text = (at, folded) => {
+      const key = `${at}${folded}`;
+      if (cache[key] === undefined) {
+        const base = (cache[`${at}false`] ??= words(content, at));
+        cache[key] = folded ? fold(base) : base;
+      }
+      return cache[key];
+    };
     for (const entry of entries) {
-      const haystack = entry.folded ? (plain ??= fold(exact)) : exact;
+      const haystack = text(entry.at, entry.folded);
       if (haystack.includes(entry.needle)) return entry.raw;
     }
     return null;
