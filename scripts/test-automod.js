@@ -46,6 +46,15 @@ function testWords() {
   // Nguyên từ: "dit" không khớp "edit".
   assert.equal(match("edit lại"), null);
   assert.equal(compileWords([])("bất kỳ"), null);
+  // Luật "@here" chỉ khớp lời nhắc thật, không khớp chữ "where".
+  const ping = compileWords(["*@here*", "*@everyone*"]);
+  assert.equal(ping("where are you"), null);
+  assert.equal(ping("somewhere over there"), null);
+  assert.equal(ping("everyone come here"), null);
+  assert.equal(ping("hi @here nhé"), "*@here*");
+  assert.equal(ping("@everyone ơi"), "*@everyone*");
+  // Luật thường vẫn bỏ qua "@" như trước.
+  assert.equal(compileWords(["here"])("ping @here"), "here");
 }
 
 function testSpamTracker() {

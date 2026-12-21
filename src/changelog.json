@@ -1,5 +1,16 @@
 [
   {
+    "id": "ce6149ba-3f6d-4213-be56-e28103aef9ee",
+    "updatedAt": "2026-12-21T05:37:17.100Z",
+    "auditedAt": "2026-12-21T05:37:17.100Z",
+    "title": "Auto mod: sửa luật @here bắt nhầm chữ where",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Luật chặn @here/@everyone không còn bắt nhầm các từ như where, somewhere trong tin nhắn bình thường."
+    ]
+  },
+  {
     "id": "b91f2fa5-6a10-409d-a93f-1fb34bd4dee6",
     "updatedAt": "2026-12-21T03:00:18.671Z",
     "auditedAt": "2026-12-21T03:00:18.671Z",
