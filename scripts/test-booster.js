@@ -329,6 +329,38 @@ async function testEvents() {
   });
   assert.equal(test.channel, true);
   assert.match(w.sent.channel.at(-1).embeds[0].toJSON().footer.text, /thử/);
+  // Emoji server: ":tên:" đổi thành <:tên:ID>; emoji sẵn dạng <:tên:ID> và tên lạ giữ nguyên.
+  w.guild.emojis = {
+    cache: new Map([
+      [
+        "900000000000000001",
+        {
+          id: "900000000000000001",
+          name: "sao",
+          available: true,
+          toString: () => "<:sao:900000000000000001>",
+        },
+      ],
+    ]),
+  };
+  w.guild.emojis.cache.find = (fn) =>
+    [...w.guild.emojis.cache.values()].find(fn);
+  store.setConfig(
+    GUILD,
+    {
+      thanks: {
+        enabled: false,
+        channelId: CH.thanks,
+        message: "Cảm ơn :sao: <:cu:1> :la: {name}",
+      },
+    },
+    ADMIN,
+  );
+  await service.sendThanks(w.guild, w.members.get(ADMIN), { test: true });
+  assert.equal(
+    w.sent.channel.at(-1).embeds[0].toJSON().description,
+    `Cảm ơn <:sao:900000000000000001> <:cu:1> :la: ${w.members.get(ADMIN).displayName}`,
+  );
 }
 
 async function testRoles() {

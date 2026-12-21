@@ -2145,3 +2145,51 @@ select.st-select {
   display: flex;
   justify-content: flex-end;
 }
+
+/* Booster: bảng emoji server dưới ô nội dung */
+.bo-compose {
+  display: grid;
+  gap: 6px;
+}
+.bo-emojis summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.85rem;
+  width: max-content;
+}
+.bo-emoji-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+.bo-emoji {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+.bo-emoji:hover {
+  border-color: var(--accent);
+}
+.bo-emoji:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+.bo-emoji img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}

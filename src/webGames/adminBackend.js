@@ -689,6 +689,14 @@ function createAdminBackend(
         ...role,
         belowBot: role.position < top,
       })),
+      emojis: [...(guild.emojis?.cache?.values?.() || [])]
+        .filter((emoji) => emoji.available !== false)
+        .slice(0, 200)
+        .map((emoji) => ({
+          id: emoji.id,
+          name: emoji.name,
+          animated: Boolean(emoji.animated),
+        })),
     };
   }
   function setBooster(guildId, input, userId) {
