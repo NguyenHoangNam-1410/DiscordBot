@@ -345,7 +345,7 @@ function createWebServer({
     }
     if (
       admin &&
-      /^\/admin(?:\/|\/app\.js|\/giveaway\.js|\/stats-ui\.js|\/stats\.js|\/booster\.js|\/members\.js|\/activity\.js|\/gameconfig\.js|\/login\.js|\/style\.css|\/giveaway(?:\/\d{1,9})?)?$/.test(
+      /^\/admin(?:\/|\/app\.js|\/giveaway\.js|\/stats-ui\.js|\/stats\.js|\/booster\.js|\/members\.js|\/activity\.js|\/chatbot\.js|\/gameconfig\.js|\/login\.js|\/style\.css|\/giveaway(?:\/\d{1,9})?)?$/.test(
         url.pathname,
       ) &&
       (await admin.handle(req, res, url, { json, body, allowed, cookieValue }))

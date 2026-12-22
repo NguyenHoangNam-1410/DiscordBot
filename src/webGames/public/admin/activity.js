@@ -15,15 +15,6 @@ window.AdminActivity = (kit) => {
     ["react", "Reaction", "k-static", "reaction"],
     ["voice", "Voice (phút)", "k-animated", "phút"],
   ];
-  const WEEKDAYS = [
-    "Thứ Hai",
-    "Thứ Ba",
-    "Thứ Tư",
-    "Thứ Năm",
-    "Thứ Sáu",
-    "Thứ Bảy",
-    "Chủ nhật",
-  ];
   let data = null;
   const fresh = () => ({ range: "30d", metric: "chat", channel: "" });
   let query = fresh();
@@ -206,44 +197,8 @@ window.AdminActivity = (kit) => {
   }
 
   // ---- Bản đồ nhiệt ------------------------------------------------------------------
-  // lines: [{label, title, values: number[24], total?}]
-  function heatmap(lines, unitText) {
-    const [, , cls] = metricInfo();
-    const peak = Math.max(1, ...lines.flatMap((line) => line.values));
-    const wrap = el("div", "ac-heat-wrap");
-    const grid = el("div", "ac-heat " + cls);
-    const head = el("div", "ac-heat-row ac-heat-head");
-    head.append(el("span", "ac-heat-label"));
-    for (let h = 0; h < 24; h++)
-      head.append(el("span", "ac-heat-hour", h % 3 === 0 ? String(h) : ""));
-    head.append(el("span", "ac-heat-total", "Tổng"));
-    grid.append(head);
-    for (const line of lines) {
-      const row = el("div", "ac-heat-row");
-      const label = el("span", "ac-heat-label", line.label);
-      label.title = line.label;
-      row.append(label);
-      line.values.forEach((value, hour) => {
-        const cell = el("span", "ac-cell");
-        if (value) {
-          const level = 0.14 + (value / peak) * 0.82;
-          cell.style.background = `color-mix(in srgb, var(--k) ${Math.round(level * 100)}%, transparent)`;
-        }
-        cell.title = `${line.title || line.label} · ${String(hour).padStart(2, "0")}:00–${String(hour).padStart(2, "0")}:59 · ${number(value)} ${unitText}`;
-        row.append(cell);
-      });
-      row.append(
-        el(
-          "span",
-          "ac-heat-total",
-          number(line.total ?? line.values.reduce((a, b) => a + b, 0)),
-        ),
-      );
-      grid.append(row);
-    }
-    wrap.append(grid);
-    return wrap;
-  }
+  const heatmap = (lines) =>
+    ui.heatmap(lines, metricInfo()[3], metricInfo()[2]);
   function legend(box) {
     const [, label, cls] = metricInfo();
     box.append(
@@ -268,7 +223,6 @@ window.AdminActivity = (kit) => {
           values: channel.hours,
           total: channel.total,
         })),
-        metricInfo()[3],
       ),
     );
     return box;
@@ -278,15 +232,14 @@ window.AdminActivity = (kit) => {
     const box = card(
       "Giờ cao điểm trong tuần",
       data.peak
-        ? `Sôi động nhất: ${WEEKDAYS[data.peak.weekday]} lúc ${String(data.peak.hour).padStart(2, "0")}:00 (${number(data.peak.value)} ${metricInfo()[3]}). Phạm vi: ${scope}.`
+        ? `Sôi động nhất: ${ui.WEEKDAYS[data.peak.weekday]} lúc ${String(data.peak.hour).padStart(2, "0")}:00 (${number(data.peak.value)} ${metricInfo()[3]}). Phạm vi: ${scope}.`
         : `Phạm vi: ${scope}.`,
     );
     box.dataset.chart = "time";
     legend(box);
     box.append(
       heatmap(
-        data.week.map((values, i) => ({ label: WEEKDAYS[i], values })),
-        metricInfo()[3],
+        data.week.map((values, i) => ({ label: ui.WEEKDAYS[i], values })),
       ),
     );
     return box;

@@ -14,6 +14,7 @@ function createAdminBackend(
     booster = null,
     memberStats = null,
     activity = null,
+    chatbotReport = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -26,6 +27,13 @@ function createAdminBackend(
     activity || require("../activityStats/service").activityStats();
   const membersService = () =>
     memberStats || require("../memberStats/service").memberStats();
+  const chatbotReports = () =>
+    (chatbotReport ||=
+      require("../services/chatbotReportService").createChatbotReport({
+        db: db || require("../db").db,
+        dailyLimit: (id) =>
+          require("../services/chatbotService").dailyLimit(id),
+      }));
   function guildOf(guildId) {
     const guild = client.guilds.cache.get(String(guildId));
     if (!guild)
@@ -707,6 +715,37 @@ function createAdminBackend(
       };
     return { ...report, people };
   }
+  // Thống kê chatbot (câu hỏi, token, chi phí, lỗi) cho tab Chatbot.
+  async function getChatbotStats(guildId, query = {}) {
+    const guild = guildOf(guildId);
+    let report;
+    try {
+      report = chatbotReports().report(guild.id, {
+        range: query.range || "30d",
+        model: query.model || null,
+        userId: query.user || null,
+      });
+    } catch (error) {
+      if (error.code === "INVALID") error.httpStatus = 400;
+      throw error;
+    }
+    const people = {};
+    for (const id of new Set([
+      ...report.users.map((row) => row.userId),
+      ...(report.userId ? [report.userId] : []),
+    ]))
+      people[id] = (await lookupUser(guild, id)) || {
+        id,
+        name: id,
+        username: null,
+        avatar: null,
+      };
+    return {
+      guild: { id: guild.id, name: guild.name },
+      ...report,
+      people,
+    };
+  }
   // Thống kê thành viên cho tab Thành viên.
   function getMemberStats(guildId, range) {
     const guild = guildOf(guildId);
@@ -839,6 +878,7 @@ function createAdminBackend(
     boosterAction,
     getEmojiStats,
     getMemberStats,
+    getChatbotStats,
     getActivityStats,
     canGiveaway,
     listGiveaways,

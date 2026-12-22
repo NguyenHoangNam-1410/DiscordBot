@@ -1630,10 +1630,10 @@ select.st-select {
   flex: 1 1 160px;
 }
 @media (max-width: 520px) {
-  /* Ba trang con chia đều chiều ngang, chạm dễ hơn. */
+  /* Các trang con chia đều chiều ngang, chạm dễ hơn. */
   .st-views {
     display: grid;
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: repeat(4, auto);
     width: 100%;
   }
   .st-views .chip {

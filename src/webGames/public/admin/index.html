@@ -11,6 +11,7 @@
     <script src="/admin/stats.js" defer></script>
     <script src="/admin/members.js" defer></script>
     <script src="/admin/activity.js" defer></script>
+    <script src="/admin/chatbot.js" defer></script>
     <script src="/admin/gameconfig.js" defer></script>
     <script src="/admin/booster.js" defer></script>
     <script src="/admin/login.js" defer></script>
@@ -222,6 +223,18 @@
               >
                 Emoji &amp; sticker
               </button>
+              <button
+                type="button"
+                role="tab"
+                class="chip"
+                id="stats-tab-chatbot"
+                data-stats-view="chatbot"
+                aria-controls="chatbot-body"
+                aria-selected="false"
+                tabindex="-1"
+              >
+                Chatbot
+              </button>
             </div>
           </div>
           <div
@@ -242,6 +255,13 @@
             class="st-view"
             role="tabpanel"
             aria-labelledby="stats-tab-emoji"
+            hidden
+          ></div>
+          <div
+            id="chatbot-body"
+            class="st-view"
+            role="tabpanel"
+            aria-labelledby="stats-tab-chatbot"
             hidden
           ></div>
         </section>
