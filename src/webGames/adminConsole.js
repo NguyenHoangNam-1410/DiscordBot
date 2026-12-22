@@ -17,11 +17,12 @@ const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
 // Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
 const PAGE_PATH =
-  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|announce|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|history|announce|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
   "icons",
   "app",
   "home",
+  "audit",
   "health",
   "login",
   "compose",
@@ -384,6 +385,17 @@ function createAdminConsole({
       json(res, 200, await backend.getHealth(url.searchParams.get("range")));
       return true;
     }
+    if (route === "/audit" && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      const query = Object.fromEntries(
+        ["user", "section", "range", "before"].map((name) => [
+          name,
+          url.searchParams.get(name),
+        ]),
+      );
+      json(res, 200, await backend.getAudit(guildId, query));
+      return true;
+    }
     if (route === "/overview" && req.method === "GET") {
       const current = await session(req, cookieValue);
       const view = await backend.getOverview(current.guildId);
@@ -431,6 +443,7 @@ function createAdminConsole({
             ref,
             action,
             input,
+            current.userId,
           );
         } else
           result = await backend.saveGiveaway(
@@ -544,8 +557,9 @@ function createAdminConsole({
         "tatsu/undo": () => backend.undoTatsuImport(guildId, userId),
         "roles/scan": () => backend.scanPointRoles(guildId),
         "roles/start": () => backend.startPointRoles(guildId, userId),
-        "roles/stop": () => backend.stopPointRoles(guildId),
-        "roles/member": () => backend.syncPointMember(guildId, memberId),
+        "roles/stop": () => backend.stopPointRoles(guildId, userId),
+        "roles/member": () =>
+          backend.syncPointMember(guildId, memberId, userId),
       }[action]();
       if (action !== "roles/scan")
         logger?.info(
@@ -583,8 +597,13 @@ function createAdminConsole({
       const [, id = null, removing] = panelRoute;
       const input = await body(req, MAX_BODY);
       const result = removing
-        ? await backend.removeReactionRole(current.guildId, id)
-        : await backend.saveReactionRole(current.guildId, id, input);
+        ? await backend.removeReactionRole(current.guildId, id, current.userId)
+        : await backend.saveReactionRole(
+            current.guildId,
+            id,
+            input,
+            current.userId,
+          );
       logger?.info(
         {
           guildId: current.guildId,
@@ -645,6 +664,7 @@ function createAdminConsole({
           current.guildId,
           userId,
           action,
+          current.userId,
         );
         logger?.info(
           {

@@ -55,6 +55,8 @@ const {
   removeBuff,
 } = require("../services/gameBuffService");
 
+const { trackGame, recordDiscord } = require("../adminAudit/discord");
+
 const LABELS = {
   baucua: "Bầu cua",
   taixiu: "Tài xỉu",
@@ -507,10 +509,8 @@ module.exports = {
         });
       const channel = interaction.options.getChannel("channel", true);
       if (interaction.options.getString("hanhdong") === "remove") {
-        const removed = removeGameChannel(
-          interaction.guildId,
-          game,
-          channel.id,
+        const removed = trackGame(interaction, [`CHANNELS_${game}`], () =>
+          removeGameChannel(interaction.guildId, game, channel.id),
         );
         return interaction.reply({
           content: removed
@@ -519,7 +519,9 @@ module.exports = {
           flags: MessageFlags.Ephemeral,
         });
       }
-      addGameChannel(interaction.guildId, game, channel.id);
+      trackGame(interaction, [`CHANNELS_${game}`], () =>
+        addGameChannel(interaction.guildId, game, channel.id),
+      );
       const all = getGameChannels(interaction.guildId, game)
         .map((row) => `<#${row.channel_id}>`)
         .join(", ");
@@ -538,7 +540,9 @@ module.exports = {
         });
       const game = interaction.options.getString("trochoi", true);
       const reward = interaction.options.getInteger("xu", true);
-      setGameReward(interaction.guildId, game, reward);
+      trackGame(interaction, [`REWARD_${game.toUpperCase()}`], () =>
+        setGameReward(interaction.guildId, game, reward),
+      );
       return interaction.reply({
         content: `✅ Phần thưởng **${LABELS[game]}** đã đặt thành **${formatCoins(reward)} :coin:** mỗi đáp án đúng.`,
         flags: MessageFlags.Ephemeral,
@@ -569,7 +573,9 @@ module.exports = {
         });
       const game = interaction.options.getString("trochoi", true);
       const maxBet = interaction.options.getInteger("xu", true);
-      setGameBetLimit(interaction.guildId, game, maxBet);
+      trackGame(interaction, [`MAX_BET_${game}`], () =>
+        setGameBetLimit(interaction.guildId, game, maxBet),
+      );
       return interaction.reply({
         content: `✅ Giới hạn cược của **${LABELS[game]}** là **${formatCoins(maxBet)} :coin:/người/ván**.`,
         flags: MessageFlags.Ephemeral,
@@ -748,11 +754,8 @@ ${health.backup.discord?.lastError ? "⚠️ " + health.backup.discord.lastError
         return deniedConfig(interaction);
       const value = interaction.options.getNumber("giatri", true);
       try {
-        const item = setGameConfig(
-          interaction.guildId,
-          key,
-          value,
-          interaction.user.id,
+        const item = trackGame(interaction, [key], () =>
+          setGameConfig(interaction.guildId, key, value, interaction.user.id),
         );
         return interaction.reply({
           content: `✅ **${item.label}** đã đổi thành **${configValueText(item)}** và áp dụng ngay cho server này.\n_${item.note}_`,
@@ -782,7 +785,9 @@ ${health.backup.discord?.lastError ? "⚠️ " + health.backup.discord.lastError
       const key = interaction.options.getString("bien", true);
       if (!configKeysForScope("system").includes(key))
         return deniedConfig(interaction);
-      const item = resetGameConfig(interaction.guildId, key);
+      const item = trackGame(interaction, [key], () =>
+        resetGameConfig(interaction.guildId, key),
+      );
       return interaction.reply({
         content: `↩️ **${item.label}** đã trở về **${configValueText(item)}** từ .env/mặc định.`,
         flags: MessageFlags.Ephemeral,
@@ -801,6 +806,11 @@ ${health.backup.discord?.lastError ? "⚠️ " + health.backup.discord.lastError
           interaction.options.getString("tier", true),
           interaction.user.id,
         );
+        recordDiscord(interaction, {
+          section: "commands",
+          action: "thêm vào pool Gacha",
+          target: `${entry.name} · bậc ${entry.tier}`,
+        });
         const summary = tierSummary(interaction.guildId).find(
           (row) => row.tier === entry.tier,
         );
@@ -836,6 +846,14 @@ ${health.backup.discord?.lastError ? "⚠️ " + health.backup.discord.lastError
           interaction.options.getString("state", true) === "on",
           interaction.user.id,
         );
+        recordDiscord(interaction, {
+          section: "commands",
+          action:
+            entry.weight === 0
+              ? "tắt trong pool Gacha"
+              : "bật trong pool Gacha",
+          target: entry.name,
+        });
         return interaction.reply({
           content:
             entry.weight === 0
@@ -930,6 +948,12 @@ ${health.backup.discord?.lastError ? "⚠️ " + health.backup.discord.lastError
         });
       if (action === "remove") {
         const removed = removeBuff(interaction.guildId, type);
+        if (removed)
+          recordDiscord(interaction, {
+            section: "commands",
+            action: "tắt buff",
+            target: buffLabels[type],
+          });
         return interaction.reply({
           content: removed
             ? `✅ Đã tắt **${buffLabels[type]}**.`
@@ -950,6 +974,11 @@ ${health.backup.discord?.lastError ? "⚠️ " + health.backup.discord.lastError
         percent,
         hours,
         updatedBy: interaction.user.id,
+      });
+      recordDiscord(interaction, {
+        section: "commands",
+        action: "bật buff",
+        target: `${buffLabels[type]} · ${percent}% trong ${hours} giờ`,
       });
       const detail =
         type === "gacha_luck"
@@ -1046,9 +1075,11 @@ ${health.backup.discord?.lastError ? "⚠️ " + health.backup.discord.lastError
       }
       // Recheck privileges after channel lookup before writing.
       if (!configContext(interaction, key)) return deniedConfig(interaction);
-      const item = reset
-        ? resetGameConfig(interaction.guildId, key)
-        : setGameConfig(interaction.guildId, key, value, interaction.user.id);
+      const item = trackGame(interaction, [key], () =>
+        reset
+          ? resetGameConfig(interaction.guildId, key)
+          : setGameConfig(interaction.guildId, key, value, interaction.user.id),
+      );
       return interaction.update(
         configPanel(
           interaction.guildId,

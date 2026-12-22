@@ -133,7 +133,11 @@ async function handleGamePrefix(message) {
       });
       return true;
     }
-    setGameReward(message.guildId, game, reward);
+    require("../adminAudit/discord").trackGame(
+      message,
+      [`REWARD_${game.toUpperCase()}`],
+      () => setGameReward(message.guildId, game, reward),
+    );
     await message.reply({
       content: `✅ Phần thưởng **${REWARD_LABELS[game]}** đã đặt thành **${formatCoins(reward)} :coin:**.`,
       allowedMentions: { repliedUser: false },
@@ -173,7 +177,11 @@ async function handleGamePrefix(message) {
       });
       return true;
     }
-    setGameBetLimit(message.guildId, game, maxBet);
+    require("../adminAudit/discord").trackGame(
+      message,
+      [`MAX_BET_${game}`],
+      () => setGameBetLimit(message.guildId, game, maxBet),
+    );
     await message.reply({
       content: `✅ Giới hạn cược **${BET_LABELS[game]}** là **${formatCoins(maxBet)} :coin:/người/ván**.`,
       allowedMentions: { repliedUser: false },

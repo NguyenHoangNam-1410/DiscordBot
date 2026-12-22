@@ -98,10 +98,15 @@ function createBoardPuzzleCommand({
         content: "Chọn kênh văn bản thuộc server này.",
         flags: MessageFlags.Ephemeral,
       });
-    db.transaction(() => {
+    const save = db.transaction(() => {
       if (base !== null) setGameReward(interaction.guildId, game, base);
       if (channel) addGameChannel(interaction.guildId, game, channel.id);
-    })();
+    });
+    require("../adminAudit/discord").trackGame(
+      interaction,
+      [`REWARD_${game.toUpperCase()}`, `CHANNELS_${game}`],
+      save,
+    );
     return interaction.reply({
       embeds: [configEmbed(interaction.guildId)],
       flags: MessageFlags.Ephemeral,

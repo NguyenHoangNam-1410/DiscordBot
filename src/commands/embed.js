@@ -65,7 +65,9 @@ module.exports = {
           flags: MessageFlags.Ephemeral,
         });
       const enabled = interaction.options.getString("trangthai", true) === "on";
-      setAutoEnabled(interaction.guildId, enabled, interaction.user.id);
+      require("../adminAudit/discord").trackEmbed(interaction, () =>
+        setAutoEnabled(interaction.guildId, enabled, interaction.user.id),
+      );
       return interaction.reply({
         content: enabled
           ? "✅ Đã bật: bot tự trả link Facebook, Instagram, TikTok, Douyin dạng xem trước ở mọi kênh bot có quyền gửi tin nhắn."

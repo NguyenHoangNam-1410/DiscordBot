@@ -30,6 +30,7 @@ const {
   resetAllWinMultipliers,
   formatMultiplier,
 } = require("../services/winMultiplierService");
+const { trackGame } = require("../adminAudit/discord");
 
 const DENY = "Chỉ quản trị đã mở bảng này mới được sử dụng.";
 const rtpText = (value) => `${value.toFixed(1).replace(".", ",")}%`;
@@ -333,11 +334,16 @@ async function handleWinMultiplierInteraction(interaction) {
         flags: MessageFlags.Ephemeral,
       });
     try {
-      const item = setWinMultiplier(
-        guildId,
-        game,
-        interaction.fields.getTextInputValue("value"),
-        interaction.user.id,
+      const item = trackGame(
+        interaction,
+        [`WIN_MULT_${game.toUpperCase()}`],
+        () =>
+          setWinMultiplier(
+            guildId,
+            game,
+            interaction.fields.getTextInputValue("value"),
+            interaction.user.id,
+          ),
       );
       return interaction.update(
         winMultiplierPanel(
@@ -364,7 +370,11 @@ async function handleWinMultiplierInteraction(interaction) {
     return interaction.showModal(winMultiplierModal(guildId, ownerId, game));
   }
   if (action === "reset") {
-    resetAllWinMultipliers(guildId);
+    trackGame(
+      interaction,
+      WIN_MULTIPLIER_GAMES.map((item) => `WIN_MULT_${item.game.toUpperCase()}`),
+      () => resetAllWinMultipliers(guildId),
+    );
     return interaction.update(
       winMultiplierPanel(
         guildId,

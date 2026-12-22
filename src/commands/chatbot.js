@@ -351,18 +351,22 @@ const command = {
       }
     }
     if (sub === "gioihan") {
-      const n = chatbot.setDailyLimit(interaction.guildId, interaction.options.getInteger("so"), interaction.user.id);
+      const n = trackGame(interaction, ["CHATBOT_DAILY_LIMIT"], () =>
+        chatbot.setDailyLimit(interaction.guildId, interaction.options.getInteger("so"), interaction.user.id),
+      );
       return reply(`✅ Mỗi người được **${n} lượt chat mỗi ngày**. Áp dụng ngay, kể cả với lượt đã dùng hôm nay.`);
     }
     if (sub === "tat")
       return reply(
-        chatbot.clearChannel(interaction.guildId)
+        trackGame(interaction, ["CHATBOT_CHANNEL"], () => chatbot.clearChannel(interaction.guildId))
           ? "✅ Đã bỏ giới hạn kênh: chatbot dùng được ở mọi kênh."
           : "Chatbot chưa bị giới hạn kênh, đang dùng được ở mọi kênh.",
       );
     if (!chatbot.isConfigured()) return reply("Chưa đặt `OPENAI_API_KEY` hoặc model nên chưa thể bật chatbot.");
     const channel = interaction.options.getChannel("kenh");
-    chatbot.setChannel(interaction.guildId, channel.id, interaction.user.id);
+    trackGame(interaction, ["CHATBOT_CHANNEL"], () =>
+      chatbot.setChannel(interaction.guildId, channel.id, interaction.user.id),
+    );
     return reply(
       `✅ Chatbot chỉ dùng được ở <#${channel.id}> (dùng \`/chatbot tat\` để bỏ giới hạn). Mỗi người có **${chatbot.dailyLimit(interaction.guildId)} lượt/ngày**. Câu hỏi sẽ được gửi tới nhà cung cấp AI để trả lời.`,
     );
@@ -370,4 +374,5 @@ const command = {
   errorText,
 };
 
+const { trackGame } = require("../adminAudit/discord");
 module.exports = command;
