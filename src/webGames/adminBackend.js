@@ -15,6 +15,7 @@ function createAdminBackend(
     memberStats = null,
     activity = null,
     chatbotReport = null,
+    announce = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -27,6 +28,8 @@ function createAdminBackend(
     activity || require("../activityStats/service").activityStats();
   const membersService = () =>
     memberStats || require("../memberStats/service").memberStats();
+  const announceService = () =>
+    announce || require("../announce/service").announcements({ db });
   const chatbotReports = () =>
     (chatbotReport ||=
       require("../services/chatbotReportService").createChatbotReport({
@@ -582,13 +585,7 @@ function createAdminBackend(
       canConfigure: await isAdmin(guild.id, userId),
       channels: giveawayChannels(guild),
       roles: assignableRoles(guild),
-      emojis: [...(guild.emojis?.cache?.values?.() || [])]
-        .slice(0, 200)
-        .map((emoji) => ({
-          id: emoji.id,
-          name: emoji.name,
-          animated: Boolean(emoji.animated),
-        })),
+      emojis: serverEmojis(guild),
       giveaways: service.store.list(guild.id, 100).map(giveawayView),
     };
   }
@@ -789,7 +786,6 @@ function createAdminBackend(
       };
     return { guild: { id: guild.id, name: guild.name }, ...report, people };
   }
-  // ---- Booster ----------------------------------------------------------------
   function textChannels(guild) {
     return blocks
       .listGuildChannels(guild, db)
@@ -798,6 +794,49 @@ function createAdminBackend(
       )
       .sort((a, b) => a.position - b.position);
   }
+  // Emoji server còn dùng được (hết boost thì một số emoji bị khóa).
+  function serverEmojis(guild) {
+    return [...(guild.emojis?.cache?.values?.() || [])]
+      .filter((emoji) => emoji.available !== false)
+      .slice(0, 200)
+      .map((emoji) => ({
+        id: emoji.id,
+        name: emoji.name,
+        animated: Boolean(emoji.animated),
+      }));
+  }
+  // ---- Thông báo ------------------------------------------------------------------
+  function getAnnounce(guildId) {
+    const guild = guildOf(guildId);
+    const mod = require("../serverLog/store")
+      .serverLogStore()
+      .config(guild.id).mod;
+    return {
+      guild: { id: guild.id, name: guild.name },
+      limits: require("../announce/service").LIMITS,
+      channels: blocks
+        .listGuildChannels(guild, db)
+        .channels.map(({ id, name, kind, botCanSend, blocked }) => ({
+          id,
+          name,
+          kind,
+          botCanSend,
+          blocked,
+          postable: ["text", "announcement"].includes(kind),
+        })),
+      roles: assignableRoles(guild).map(({ id, name, color }) => ({
+        id,
+        name,
+        color,
+      })),
+      emojis: serverEmojis(guild),
+      modLog: mod.enabled && guild.channels.cache.has(mod.channelId),
+    };
+  }
+  function sendAnnounce(guildId, input, userId) {
+    return announceService().send(guildOf(guildId), input, userId);
+  }
+  // ---- Booster ----------------------------------------------------------------
   async function getBooster(guildId, days) {
     const guild = guildOf(guildId);
     const allowed = [30, 90, 365, 0];
@@ -816,14 +855,7 @@ function createAdminBackend(
         ...role,
         belowBot: role.position < top,
       })),
-      emojis: [...(guild.emojis?.cache?.values?.() || [])]
-        .filter((emoji) => emoji.available !== false)
-        .slice(0, 200)
-        .map((emoji) => ({
-          id: emoji.id,
-          name: emoji.name,
-          animated: Boolean(emoji.animated),
-        })),
+      emojis: serverEmojis(guild),
     };
   }
   function setBooster(guildId, input, userId) {
@@ -871,6 +903,8 @@ function createAdminBackend(
     return { ok: true };
   }
   return {
+    getAnnounce,
+    sendAnnounce,
     getBooster,
     setBooster,
     testBooster,

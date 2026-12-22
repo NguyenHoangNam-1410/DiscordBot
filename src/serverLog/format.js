@@ -314,6 +314,36 @@ function modAction({ action, target, moderator, reason, expiresAt }, at) {
   });
 }
 
+function announcement(event, at) {
+  const { guildId, channelId, messageId, sender, style, ping, title, text } =
+    event;
+  return embed({
+    color: COLOR.info,
+    user: sender,
+    description: "**📢 Đăng thông báo**",
+    fields: [
+      { name: "Người gửi", value: mention(sender), inline: true },
+      { name: "Kênh", value: `<#${channelId}>`, inline: true },
+      {
+        name: "Kiểu",
+        value: style === "dialog" ? "Khung (embed)" : "Tin thường",
+        inline: true,
+      },
+      { name: "Ping", value: ping || "Không" },
+      {
+        name: "Nội dung",
+        value: cut([title, text].filter(Boolean).join("\n"), 1000),
+      },
+      {
+        name: "Tin",
+        value: `[Mở tin](https://discord.com/channels/${guildId}/${channelId}/${messageId})`,
+      },
+    ],
+    footer: sender ? `ID: ${sender.id}` : undefined,
+    at,
+  });
+}
+
 // ---- Role log ----
 function permissionDiff(before, after) {
   try {
@@ -659,6 +689,7 @@ module.exports = {
   messageEdited,
   bulkDeleted,
   modAction,
+  announcement,
   roleEvent,
   memberRoles,
   voiceEvent,

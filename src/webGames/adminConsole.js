@@ -74,6 +74,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/announce.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "announce.js")),
+      },
+    ],
+    [
       "/admin/members.js",
       {
         type: "text/javascript; charset=utf-8",
@@ -489,6 +496,21 @@ function createAdminConsole({
           current.guildId,
           url.searchParams.get("days") ?? 90,
         ),
+      );
+      return true;
+    }
+    if (route === "/announce" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      json(res, 200, backend.getAnnounce(current.guildId));
+      return true;
+    }
+    if (route === "/announce" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const input = await body(req, MAX_BODY);
+      json(
+        res,
+        200,
+        await backend.sendAnnounce(current.guildId, input, current.userId),
       );
       return true;
     }

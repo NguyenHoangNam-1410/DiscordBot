@@ -14,6 +14,7 @@
     <script src="/admin/chatbot.js" defer></script>
     <script src="/admin/gameconfig.js" defer></script>
     <script src="/admin/booster.js" defer></script>
+    <script src="/admin/announce.js" defer></script>
     <script src="/admin/login.js" defer></script>
     <script src="/admin/app.js" defer></script>
   </head>
@@ -86,6 +87,12 @@
           <span>Nhật ký</span>
         </button>
         <p class="nav-label">Sự kiện &amp; thống kê</p>
+        <button type="button" class="nav-item" data-tab="announce">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10v4h4l10 5V5L7 10zM7 14l1.5 6H11l-1-5M20.5 9.5v5" />
+          </svg>
+          <span>Thông báo</span>
+        </button>
         <button type="button" class="nav-item" data-tab="giveaway">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -264,6 +271,9 @@
             aria-labelledby="stats-tab-chatbot"
             hidden
           ></div>
+        </section>
+        <section id="announce-panel" hidden>
+          <div id="announce-body"></div>
         </section>
         <section id="booster-panel" hidden>
           <div id="booster-body"></div>

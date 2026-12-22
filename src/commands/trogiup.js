@@ -255,6 +255,10 @@ const PAGES = Object.freeze({
         "`/booster thongtin` — số boost, level, còn dư bao nhiêu boost. Người đang boost: `/booster role ten|mau|icon|xem|xoa` tạo role riêng (màu đơn, gradient, holographic; icon ảnh hoặc emoji). Admin cấu hình thư cảm ơn, báo mất boost, role mốc ở `/admin web` → Booster.",
       ],
       [
+        "📢 Thông báo",
+        "`/admin web` → Thông báo — soạn và đăng tin vào kênh: tin thường hoặc khung embed, ping role/@here/@everyone, chèn role, kênh, emoji server. Tin không ghi tên người gửi; người gửi chỉ có trong Mod log.",
+      ],
+      [
         "📊 Thống kê emoji, sticker, thành viên, hoạt động",
         "`/thongke emoji` · `/thongke sticker` — dùng nhiều/ít nhất theo khoảng thời gian, lọc Unicode/tĩnh/động, trong tin hay reaction, theo người dùng hoặc chi tiết một emoji. `/thongke thanhvien` — tổng thành viên, vào/rời mỗi ngày. `/thongke hoatdong` — ai chat/react/voice nhiều, kênh và giờ cao điểm. Biểu đồ ở `/admin web` → Thống kê (bốn trang: Hoạt động, Thành viên, Emoji & sticker, Chatbot). Ai được dùng lệnh: chỉnh ở Lệnh tự chọn.",
       ],

@@ -1,5 +1,17 @@
 [
   {
+    "id": "6a6845dd-bc64-4857-a3d9-408f89e29eee",
+    "updatedAt": "2026-12-22T07:49:01.213Z",
+    "auditedAt": "2026-12-22T07:49:01.213Z",
+    "title": "Đăng thông báo từ admin web",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Admin web có mục Thông báo để đăng tin vào kênh: tin thường hoặc khung, có xem trước, chèn được role, kênh và emoji server.",
+      "Chọn ping role, @here hoặc @everyone. Tin không ghi tên người gửi; người gửi chỉ có trong Mod log."
+    ]
+  },
+  {
     "id": "8b72418a-2f60-4308-8638-21101c3277f6",
     "updatedAt": "2026-12-22T06:42:21.169Z",
     "auditedAt": "2026-12-22T06:42:21.169Z",

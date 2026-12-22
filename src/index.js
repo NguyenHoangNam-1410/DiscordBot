@@ -129,6 +129,9 @@ const boosterService = require("./booster/service").boosters({
   logger,
   memberEvents: memberEventsEnabled(),
 });
+require("./announce/service")
+  .announcements({ logger })
+  .onSent(serverLog.onAnnouncement);
 const automod = createAutomod({
   client,
   moderation: moderation.service,
