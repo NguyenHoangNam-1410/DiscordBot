@@ -3,6 +3,7 @@
 // Tab Booster của trang quản trị. app.js gọi window.AdminBooster(kit).
 window.AdminBooster = (kit) => {
   const { $, el, api, status } = kit;
+  const { emojiPanel, insertText } = kit.compose;
   const SVG = "http://www.w3.org/2000/svg";
   const RANGES = [
     ["30", "30 ngày"],
@@ -530,34 +531,7 @@ window.AdminBooster = (kit) => {
     const list = data?.emojis || [];
     if (!list.length) return area;
     const wrap = el("div", "bo-compose");
-    const panel = el("details", "bo-emojis");
-    panel.append(el("summary", "", `Emoji server (${list.length})`));
-    const grid = el("div", "bo-emoji-grid");
-    for (const emoji of list) {
-      const code = `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`;
-      const pick = el("button", "bo-emoji");
-      pick.type = "button";
-      pick.title = `:${emoji.name}:`;
-      pick.setAttribute("aria-label", `Chèn emoji ${emoji.name}`);
-      const img = el("img");
-      img.alt = emoji.name;
-      img.loading = "lazy";
-      img.src = `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? "gif" : "png"}?size=48`;
-      pick.append(img);
-      pick.addEventListener("click", () => {
-        const start = area.selectionStart ?? area.value.length;
-        const end = area.selectionEnd ?? start;
-        const next = area.value.slice(0, start) + code + area.value.slice(end);
-        if (next.length > area.maxLength) return;
-        area.value = next;
-        area.focus();
-        area.setSelectionRange(start + code.length, start + code.length);
-        onInput(area.value);
-        updateSave();
-      });
-      grid.append(pick);
-    }
-    panel.append(grid);
+    const panel = emojiPanel(list, (code) => insertText(area, code));
     wrap.append(area, panel);
     return wrap;
   }

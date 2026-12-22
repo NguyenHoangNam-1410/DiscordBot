@@ -510,6 +510,15 @@ function createServerLog({
     );
   }
 
+  // Thông báo đăng từ admin web: luôn ghi người gửi, kể cả khi họ có role bị bỏ qua.
+  function onAnnouncement(event) {
+    return emit(
+      event.guildId,
+      "mod",
+      format.announcement({ ...event, sender: userOf(event.userId) }, now()),
+    );
+  }
+
   // Automod đã xử lý một tin (từ cấm, spam, kênh bẫy).
   function onAutomod(event) {
     emit(event.guildId, "automod", format.automodEvent(event, now()));
@@ -566,6 +575,7 @@ function createServerLog({
     onMemberAdd,
     onMemberRemove,
     onModAction,
+    onAnnouncement,
     onAutomod,
     dispatcher: out,
   };

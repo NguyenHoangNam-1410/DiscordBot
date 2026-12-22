@@ -223,7 +223,9 @@
               ? amChangedCount()
               : tab === "commands"
                 ? cmdChangedCount()
-                : tab === "giveaway" || tab === "stats" || tab === "booster"
+                : ["giveaway", "stats", "booster", "announce", "rr"].includes(
+                      tab,
+                    )
                   ? 0
                   : changedCount();
     $("savebar").hidden = count === 0;
@@ -364,7 +366,8 @@
     return chip;
   }
   let pickerFocus = null;
-  // options: { roles, taken(role), onChoose(role), placeholder, emptyAll }
+  // options: { roles, taken(role), onChoose(role), placeholder, emptyAll, refocus }
+  // refocus: false = chọn xong không tự đưa con trỏ về lại ô tìm.
   function rolePicker(key, label, options = null) {
     const roles = options?.roles || perms.roles;
     const taken = options?.taken || ((role) => permDraft[key].has(role.id));
@@ -386,7 +389,7 @@
     let matches = [],
       active = 0;
     const choose = (role) => {
-      pickerFocus = key;
+      pickerFocus = options?.refocus === false ? null : key;
       if (options?.onChoose) return options.onChoose(role);
       permDraft[key].add(role.id);
       renderPerms();
@@ -1267,11 +1270,15 @@
     $("giveaway-panel").hidden = name !== "giveaway";
     $("stats-panel").hidden = name !== "stats";
     $("booster-panel").hidden = name !== "booster";
+    $("announce-panel").hidden = name !== "announce";
+    $("rr-panel").hidden = name !== "rr";
     if (name !== "giveaway" && location.pathname !== "/admin/")
       history.replaceState(null, "", "/admin/");
     if (name === "giveaway") await giveaway?.show(options.ref);
     if (name === "stats") await showStats();
     if (name === "booster") await booster?.show();
+    if (name === "announce") await announce?.show();
+    if (name === "rr") await reactionRole?.show();
     if (name === "commands") await gameConfig?.show();
     if (name === "commands" && !cmds) {
       try {
@@ -1537,6 +1544,10 @@
     statsUi?.resetRange();
     $("booster-panel").hidden = true;
     booster?.reset();
+    $("announce-panel").hidden = true;
+    announce?.reset();
+    $("rr-panel").hidden = true;
+    reactionRole?.reset();
     giveaway?.reset();
     stats?.reset();
     gameConfig?.reset();
@@ -1563,7 +1574,9 @@
       cmdChangedCount() ||
       giveaway?.dirty() ||
       gameConfig?.dirty() ||
-      booster?.dirty()
+      booster?.dirty() ||
+      announce?.dirty() ||
+      reactionRole?.dirty()
     )
       event.preventDefault();
   });
@@ -1629,11 +1642,37 @@
     status,
   });
   const login = window.AdminLogin?.({ $, el, api, status });
+  const compose = window.AdminCompose?.({ el, rolePicker, roleChip });
+  const reactionRole = window.AdminReactionRole?.({
+    $,
+    el,
+    api,
+    status,
+    rolePicker,
+    roleChip,
+    compose,
+    setGuild(guild) {
+      $("guild-name").textContent = guild.name;
+    },
+  });
+  const announce = window.AdminAnnounce?.({
+    $,
+    el,
+    api,
+    status,
+    rolePicker,
+    roleChip,
+    compose,
+    setGuild(guild) {
+      $("guild-name").textContent = guild.name;
+    },
+  });
   const booster = window.AdminBooster?.({
     $,
     el,
     api,
     status,
+    compose,
     setGuild(guild) {
       $("guild-name").textContent = guild.name;
     },

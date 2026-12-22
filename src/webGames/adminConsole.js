@@ -74,6 +74,27 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/announce.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "announce.js")),
+      },
+    ],
+    [
+      "/admin/compose.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "compose.js")),
+      },
+    ],
+    [
+      "/admin/reactionrole.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "reactionrole.js")),
+      },
+    ],
+    [
       "/admin/members.js",
       {
         type: "text/javascript; charset=utf-8",
@@ -490,6 +511,48 @@ function createAdminConsole({
           url.searchParams.get("days") ?? 90,
         ),
       );
+      return true;
+    }
+    if (route === "/announce" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      json(res, 200, backend.getAnnounce(current.guildId));
+      return true;
+    }
+    if (route === "/announce" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const input = await body(req, MAX_BODY);
+      json(
+        res,
+        200,
+        await backend.sendAnnounce(current.guildId, input, current.userId),
+      );
+      return true;
+    }
+    if (route === "/reaction-roles" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      json(res, 200, backend.getReactionRoles(current.guildId));
+      return true;
+    }
+    const panelRoute = route.match(
+      /^\/reaction-roles(?:\/(\d{1,9})(\/delete)?)?$/,
+    );
+    if (panelRoute && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const [, id = null, removing] = panelRoute;
+      const input = await body(req, MAX_BODY);
+      const result = removing
+        ? await backend.removeReactionRole(current.guildId, id)
+        : await backend.saveReactionRole(current.guildId, id, input);
+      logger?.info(
+        {
+          guildId: current.guildId,
+          userId: current.userId,
+          panelId: id ?? result.savedId,
+          action: removing ? "delete" : id ? "update" : "create",
+        },
+        "admin updated reaction roles",
+      );
+      json(res, 200, result);
       return true;
     }
     if (route === "/booster/test" && req.method === "POST") {
