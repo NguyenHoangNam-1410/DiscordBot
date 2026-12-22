@@ -218,6 +218,10 @@ Log `discord REST rate limited` xác nhận thư viện đang chờ giới hạn
 
 Chạy `npm run test:hardcore:latency` để kiểm tra Discord chậm, bấm trùng, thứ tự cập nhật, phục hồi lỗi và xác nhận rút thưởng. Script cũng báo thời gian xử lý lượt đơn giản/dựng battle trên SQLite trong RAM; số này không đo mạng hoặc ổ đĩa server.
 
+### Tự cập nhật sau khi merge
+
+VM chạy PM2 có thể tự cập nhật khi `master` có commit mới. Xem [hướng dẫn](docs/auto-deploy.md).
+
 ### Backup và phục hồi khi server lỗi
 
 Không copy riêng file `game-bot.sqlite` khi bot đang chạy: giao dịch mới có thể còn trong `-wal`. Dùng `npm run db:backup` để tạo snapshot nhất quán bằng SQLite Backup API; chạy từ thư mục bot với cùng `DB_PATH`/env. `/quantri trangthai` hiển thị lần backup thành công, lỗi, lịch sao lưu và chế độ ghi; trạng thái toàn vẹn không đồng nghĩa đã có backup ngoài server.

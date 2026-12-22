@@ -308,6 +308,10 @@ client.once(Events.ClientReady, async () => {
     },
     "game bot ready",
   );
+  // scripts/auto-deploy.sh chờ file này để biết bản mới đã chạy được.
+  const readyFile = path.join(__dirname, "../logs/ready.json");
+  fs.mkdirSync(path.dirname(readyFile), { recursive: true });
+  fs.writeFileSync(readyFile, JSON.stringify({ pid: process.pid }));
 });
 client.on(Events.MessageCreate, (message) => {
   if (shuttingDown) return;
