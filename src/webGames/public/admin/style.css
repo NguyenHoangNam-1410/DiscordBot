@@ -220,6 +220,50 @@ button:disabled {
     animation: none;
   }
 }
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  min-width: 0;
+}
+.account-face {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.account-text {
+  display: grid;
+  min-width: 0;
+  max-width: 200px;
+  line-height: 1.35;
+}
+.account-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+}
+.account-left {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.account-left.low {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+/* Màn hình hẹp: chừa chỗ cho tên server, tên tài khoản xem ở tooltip hoặc avatar. */
+@media (max-width: 600px) {
+  .account-text strong {
+    display: none;
+  }
+}
 .brand {
   display: flex;
   align-items: center;
@@ -871,6 +915,13 @@ span + .ui-icon {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
+.nav-logout {
+  cursor: pointer;
+}
+.nav-logout:not(.soon):hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
 .nav-item.soon {
   opacity: 0.45;
   cursor: not-allowed;
@@ -920,6 +971,10 @@ span + .ui-icon {
   }
   .nav-item > span {
     flex: 1;
+  }
+  .nav-logout {
+    width: 100%;
+    margin-top: var(--space-16);
   }
   .nav-item.active::before {
     content: "";

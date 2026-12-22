@@ -511,7 +511,11 @@ async function testWeb({ w, service }) {
     response = await request("/admin/giveaway.js");
     assert.equal(response.status, 200);
     response = await request("/api/admin/session", { cookie: host.cookie });
-    assert.equal((await response.json()).scope, "giveaway");
+    const account = await response.json();
+    assert.equal(account.scope, "giveaway");
+    // Góc phải trang quản trị hiện tên và avatar của người đang đăng nhập.
+    assert.equal(account.user.id, account.userId);
+    assert.ok(account.user.name);
     // Phạm vi giveaway không vào được các mục khác.
     response = await request("/api/admin/channels", { cookie: host.cookie });
     assert.equal(response.status, 403);

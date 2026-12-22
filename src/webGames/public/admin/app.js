@@ -1481,11 +1481,36 @@
   }
   const showStats = (view) => showTab("stats", { sub: view });
   function tickSession() {
-    if (!expiresAt) return;
+    const left = $("account-left");
+    if (!expiresAt || !left) return;
     const minutes = Math.max(0, Math.ceil((expiresAt - Date.now()) / 60000));
-    $("session-info").textContent = minutes
-      ? `Phiên quản trị còn khoảng ${minutes} phút`
-      : "Phiên đã hết hạn — dùng /admin web để lấy link mới";
+    left.textContent = minutes
+      ? `Phiên còn ${minutes} phút`
+      : "Phiên đã hết hạn";
+    left.classList.toggle("low", minutes <= 5);
+  }
+  // Tài khoản đang đăng nhập và thời gian còn lại của phiên, ở góc phải thanh trên cùng.
+  function showAccount(session) {
+    const { name, username, avatar } = session.user || {
+      name: "Quản trị viên",
+    };
+    const face = avatar
+      ? el("img", "account-face")
+      : el("span", "account-face", [...name][0].toUpperCase());
+    if (avatar) {
+      face.src = avatar;
+      face.alt = "";
+    }
+    const text = el("div", "account-text");
+    const left = el("span", "account-left");
+    left.id = "account-left";
+    text.append(el("strong", "", name), left);
+    const box = $("account");
+    box.replaceChildren(face, text);
+    box.dataset.tip = username ? `${name} (@${username})` : name;
+    box.hidden = false;
+    $("session-info").textContent = "Trang quản trị";
+    tickSession();
   }
   async function save() {
     const button = $("save");
@@ -1597,8 +1622,7 @@
         showIcon(session.guild.icon);
       }
       $("tabs").hidden = false;
-      $("logout").hidden = false;
-      tickSession();
+      showAccount(session);
       status("");
     } catch (error) {
       $("session-info").textContent = "Chưa đăng nhập";
@@ -1673,7 +1697,17 @@
     });
   });
   $("save").addEventListener("click", save);
+  const unsaved = () =>
+    Boolean(
+      (data && changedCount()) ||
+      (perms && permChangedCount()) ||
+      modChangedCount() ||
+      logChangedCount() ||
+      amChangedCount() ||
+      Object.values(modules).some((module) => module.dirty?.()),
+    );
   $("logout").addEventListener("click", async () => {
+    if (unsaved() && !confirm("Đăng xuất và bỏ các thay đổi chưa lưu?")) return;
     await api("/logout", { method: "POST", body: "{}" }).catch(() => {});
     data = null;
     perms = null;
@@ -1685,7 +1719,7 @@
     am = null;
     $("tabs").hidden = true;
     $("savebar").hidden = true;
-    $("logout").hidden = true;
+    $("account").hidden = true;
     $("session-info").textContent = "Đã đăng xuất";
     status(
       "Đã đăng xuất. Đăng nhập bằng Discord hoặc dùng /admin web để mở lại.",
@@ -1695,15 +1729,7 @@
       .catch(() => {});
   });
   window.addEventListener("beforeunload", (event) => {
-    if (
-      (data && changedCount()) ||
-      (perms && permChangedCount()) ||
-      modChangedCount() ||
-      logChangedCount() ||
-      amChangedCount() ||
-      Object.values(modules).some((module) => module.dirty?.())
-    )
-      event.preventDefault();
+    if (unsaved()) event.preventDefault();
   });
   setInterval(tickSession, 30_000);
   withLoading(start);
