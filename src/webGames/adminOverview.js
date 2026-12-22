@@ -17,7 +17,7 @@ const RECENT = 5;
 async function buildOverview(
   guild,
   { activity, members, chatbot, booster, giveaways, reactionRoles },
-  { getAutomod, getLogs, lookupUser },
+  { getAutomod, getLogs, lookupUser, getHealthNow },
 ) {
   const failed = [];
   // Một mục lỗi không được làm hỏng cả trang.
@@ -71,6 +71,12 @@ async function buildOverview(
     }),
   };
 
+  try {
+    for (const item of (await getHealthNow()).now.warnings)
+      warn("health", `${item.message}.`);
+  } catch (error) {
+    failed.push({ name: "Health check", message: error.message });
+  }
   part("Automod", () => {
     const view = getAutomod(guild.id);
     const rules = view.config.wordRules.filter((rule) => rule.enabled).length;

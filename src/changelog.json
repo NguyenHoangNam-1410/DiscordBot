@@ -1,5 +1,17 @@
 [
   {
+    "id": "94780d7c-1bbd-44af-9693-aba022894a93",
+    "updatedAt": "2026-12-22T09:34:26.537Z",
+    "auditedAt": "2026-12-22T09:34:26.537Z",
+    "title": "Health check trên admin web",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Admin xem CPU, RAM, ổ đĩa, độ trễ, thời gian chạy và lần backup gần nhất của bot ngay trên web.",
+      "Có biểu đồ 24 giờ, 7 ngày, 30 ngày và danh sách các lần bot bị gián đoạn. Cảnh báo cũng hiện ở trang Tổng quan."
+    ]
+  },
+  {
     "id": "c7838f93-0737-43c6-a83c-f978691e49ec",
     "updatedAt": "2026-12-22T09:30:42.463Z",
     "auditedAt": "2026-12-22T09:30:42.463Z",

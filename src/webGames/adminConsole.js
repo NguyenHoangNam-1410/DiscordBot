@@ -17,10 +17,11 @@ const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
 // Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
 const PAGE_PATH =
-  /^\/admin(?:\/(?:channels|permissions|commands|moderation|automod|logs|announce|reaction-roles|booster|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+  /^\/admin(?:\/(?:channels|permissions|commands|moderation|automod|logs|announce|reaction-roles|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
   "app",
   "home",
+  "health",
   "login",
   "compose",
   "announce",
@@ -367,6 +368,11 @@ function createAdminConsole({
         guildName: backend.guildName?.(current.guildId),
         expiresAt: current.expires,
       });
+      return true;
+    }
+    if (route === "/health" && req.method === "GET") {
+      await session(req, cookieValue);
+      json(res, 200, await backend.getHealth(url.searchParams.get("range")));
       return true;
     }
     if (route === "/overview" && req.method === "GET") {

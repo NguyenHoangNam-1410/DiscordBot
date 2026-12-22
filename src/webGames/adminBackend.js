@@ -21,6 +21,7 @@ function createAdminBackend(
     chatbotReport = null,
     announce = null,
     reactionRole = null,
+    health = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -943,6 +944,43 @@ function createAdminBackend(
       });
     return { ok: true };
   }
+  // ---- Health check ---------------------------------------------------------------
+  // Cùng mức quyền với lệnh /healthcheck; không trả đường dẫn, PID hay nội dung lỗi.
+  async function getHealthNow() {
+    const backups = require("../services/databaseBackupService");
+    const data = await require("../services/systemLoadService").collect({
+      client,
+      dbPath: require("../db").dbPath,
+      backupDir: backups.backupDir,
+    });
+    const age = await backups.latestBackupAgeMs();
+    const late = age > 2 * backups.getBackupStatus().intervalMinutes * 60_000;
+    if (late || backups.getBackupStatus().lastError) {
+      data.status = Math.max(1, data.status);
+      data.warnings.push({
+        level: 1,
+        message: late
+          ? "Đã lâu chưa có bản backup database mới"
+          : "Lần backup database gần nhất bị lỗi",
+      });
+    }
+    const { rss, cpuPercent, uptimeSeconds } = data.process;
+    return {
+      now: { ...data, process: { rss, cpuPercent, uptimeSeconds } },
+      backup: { at: Number.isFinite(age) ? Date.now() - age : null },
+    };
+  }
+  async function getHealth(range) {
+    const history = (
+      health || require("../services/healthHistoryService").healthHistory()
+    ).report(range || "24h");
+    return {
+      ...(await getHealthNow()),
+      errors: require("../services/monitoringService").getRuntimeStatus()
+        .runtimeErrors,
+      history,
+    };
+  }
   // Trang Tổng quan.
   function getOverview(guildId) {
     return require("./adminOverview").buildOverview(
@@ -955,12 +993,13 @@ function createAdminBackend(
         giveaways: giveawayService,
         reactionRoles: reactionRoleService,
       },
-      { getAutomod, getLogs, lookupUser },
+      { getAutomod, getLogs, lookupUser, getHealthNow },
     );
   }
   const guildName = (guildId) => guildOf(guildId).name;
   return {
     getOverview,
+    getHealth,
     guildName,
     getAnnounce,
     getReactionRoles,

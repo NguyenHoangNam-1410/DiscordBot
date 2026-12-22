@@ -1266,6 +1266,7 @@
     rr: { path: "reaction-roles", label: "Reaction role", panel: "rr-panel" },
     giveaway: { path: "giveaway", label: "Giveaway", panel: "giveaway-panel" },
     booster: { path: "booster", label: "Booster", panel: "booster-panel" },
+    health: { path: "health", label: "Health check", panel: "health-panel" },
     stats: { path: "stats", label: "Thống kê", panel: "stats-panel" },
   };
   const STATS_VIEWS = ["activity", "members", "emoji", "chatbot"];
@@ -1346,6 +1347,7 @@
   const MODULES = {
     login: [["login"], () => window.AdminLogin(kit)],
     home: [["home"], () => window.AdminHome({ ...kit, pageLink })],
+    health: [["stats-ui", "health"], () => window.AdminHealth(withUi())],
     commands: [["gameconfig"], () => window.AdminGameConfig(kit)],
     announce: [
       ["compose", "announce"],

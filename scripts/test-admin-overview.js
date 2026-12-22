@@ -56,8 +56,15 @@ const client = {
   },
 };
 
+// Cảnh báo máy chủ phụ thuộc máy chạy test nên bỏ qua ở đây.
+const overview = async (backend) => {
+  const view = await backend.getOverview(GUILD);
+  view.warnings = view.warnings.filter((item) => item.tab !== "health");
+  return view;
+};
+
 (async () => {
-  let view = await createAdminBackend(client, { db }).getOverview(GUILD);
+  let view = await overview(createAdminBackend(client, { db }));
   assert.deepEqual(view.failed, []);
   assert.equal(view.stats.members.total, 120);
   assert.deepEqual(view.stats.boost, { count: 3, tier: 1 });
@@ -92,7 +99,7 @@ const client = {
       reason: "riêng tư",
       now: i,
     });
-  view = await createAdminBackend(client, { db }).getOverview(GUILD);
+  view = await overview(createAdminBackend(client, { db }));
   assert.deepEqual(view.warnings, []);
   assert.equal(view.recent.length, 5);
   assert.deepEqual(view.recent[0], {
@@ -102,10 +109,10 @@ const client = {
     at: 7,
   });
   allowed.value = false;
-  view = await createAdminBackend(client, { db }).getOverview(GUILD);
+  view = await overview(createAdminBackend(client, { db }));
   assert.match(view.warnings[0].text, /thiếu quyền gửi log Mod vào #log/);
   guild.channels.cache.delete(LOG);
-  view = await createAdminBackend(client, { db }).getOverview(GUILD);
+  view = await overview(createAdminBackend(client, { db }));
   assert.match(view.warnings[0].text, /Mod đã bị xóa/);
 
   // Một dịch vụ lỗi: các mục khác vẫn có số.
@@ -117,7 +124,7 @@ const client = {
       },
     },
   });
-  view = await broken.getOverview(GUILD);
+  view = await overview(broken);
   assert.deepEqual(view.failed, [{ name: "Hoạt động", message: "hỏng" }]);
   assert.equal(view.stats.activity, null);
   assert.equal(view.stats.members.total, 120);

@@ -1514,6 +1514,37 @@ a.home-row:hover .home-text {
   white-space: nowrap;
 }
 
+/* Health check */
+.he-tools {
+  display: flex;
+  margin-left: auto;
+  align-items: end;
+  gap: var(--space-8);
+}
+.he-state {
+  margin-bottom: var(--space-12);
+  border-left: 4px solid var(--ok);
+}
+.he-state[data-level="1"] {
+  border-left-color: var(--warn-text);
+}
+.he-state[data-level="2"] {
+  border-left-color: var(--danger);
+}
+.he-state p,
+.he-warnings {
+  margin: var(--space-4) 0 0;
+}
+.he-warnings {
+  padding-left: var(--space-20);
+}
+.he-grid {
+  display: grid;
+  align-items: start;
+  gap: var(--space-12);
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+}
+
 /* Reaction role */
 .rr-rows {
   display: grid;

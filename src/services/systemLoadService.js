@@ -5,9 +5,13 @@ const os = require("node:os");
 const path = require("node:path");
 const { monitorEventLoopDelay } = require("node:perf_hooks");
 
-const loopDelay = monitorEventLoopDelay({ resolution: 20 });
-loopDelay.enable();
-let lastCpu = { at: Date.now(), usage: process.cpuUsage() };
+// Bộ đo CPU và độ trễ tính từ lần đo trước; mỗi nơi đo định kỳ dùng một bộ riêng.
+function createMeter() {
+  const loopDelay = monitorEventLoopDelay({ resolution: 20 });
+  loopDelay.enable();
+  return { loopDelay, cpu: { at: Date.now(), usage: process.cpuUsage() } };
+}
+const sharedMeter = createMeter();
 
 const THRESHOLDS = Object.freeze({
   loadPerCore: { warn: 0.8, bad: 1.5 },
@@ -51,7 +55,8 @@ async function directoryBytes(directory) {
 }
 
 // % của một lõi (100 = một lõi đầy). Tính theo khoảng từ lần đo trước; nếu quá gần nhau thì dùng trung bình từ lúc khởi động.
-function processCpuPercent(now = Date.now()) {
+function processCpuPercent(meter, now) {
+  const lastCpu = meter.cpu;
   const usage = process.cpuUsage();
   const total = (u) => (u.user + u.system) / 1000;
   const elapsedMs = now - lastCpu.at;
@@ -59,7 +64,7 @@ function processCpuPercent(now = Date.now()) {
   if (elapsedMs >= 2000)
     percent = ((total(usage) - total(lastCpu.usage)) / elapsedMs) * 100;
   else percent = (total(usage) / Math.max(1, process.uptime() * 1000)) * 100;
-  if (elapsedMs >= 2000) lastCpu = { at: now, usage };
+  if (elapsedMs >= 2000) meter.cpu = { at: now, usage };
   return Math.max(0, percent);
 }
 
@@ -68,7 +73,9 @@ async function collect({
   dbPath = null,
   backupDir = null,
   now = Date.now(),
+  meter = sharedMeter,
 } = {}) {
+  const { loopDelay } = meter;
   const cores = os.cpus().length || 1;
   const [load1, load5, load15] = os.loadavg();
   const total = os.totalmem();
@@ -93,7 +100,7 @@ async function collect({
       rss: memory.rss,
       heapUsed: memory.heapUsed,
       heapTotal: memory.heapTotal,
-      cpuPercent: processCpuPercent(now),
+      cpuPercent: processCpuPercent(meter, now),
       uptimeSeconds: Math.floor(process.uptime()),
       pid: process.pid,
     },
@@ -152,4 +159,4 @@ function assess(data) {
   return { status: worst, warnings };
 }
 
-module.exports = { collect, assess, THRESHOLDS };
+module.exports = { collect, createMeter, assess, THRESHOLDS };
