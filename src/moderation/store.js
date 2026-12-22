@@ -83,6 +83,13 @@ function createModerationStore(db) {
         )
         .all(String(guildId), String(targetId), limit);
     },
+    recent(guildId, limit = 5) {
+      return db
+        .prepare(
+          "SELECT * FROM moderation_actions WHERE guild_id=? ORDER BY id DESC LIMIT ?",
+        )
+        .all(String(guildId), limit);
+    },
     getMute(guildId, userId) {
       return muteRow(
         db

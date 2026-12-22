@@ -285,6 +285,11 @@ client.once(Events.ClientReady, async () => {
   require("./reactionRoles/service").reactionRoles({ logger }).attach(client);
   memberStatsService.attach(client);
   activityService.attach(client);
+  maintenanceTimers.push(
+    require("./services/healthHistoryService")
+      .healthHistory({ logger })
+      .start(client),
+  );
   maintenanceTimers.push(startTimedChallengeMaintenance(client, logger));
   maintenanceTimers.push(startCommerceMaintenance(client, logger));
   maintenanceTimers.push(startBlackjackDuelMaintenance(client, logger));

@@ -145,6 +145,12 @@ Các hàm `discord.pending()` trả các mã phòng chưa gửi; `acknowledge(ro
 
 Nhóm admin (xem phần phân quyền bên dưới) dùng `/admin web` để nhận link một lần, hết hạn sau 5 phút, mở `/admin/` trên cùng địa chỉ web. Phiên quản trị kéo dài 30 phút, cookie `web_admin_session` chỉ gửi tới `/api/admin`. Mỗi request đều kiểm tra lại quyền admin trên Discord.
 
+`/admin/` là trang **Tổng quan** (số liệu chính, việc cần chú ý, tính năng đang bật, kiểm duyệt gần đây; route `/api/admin/overview`, mã `src/webGames/adminOverview.js`). Mỗi mục có URL riêng: `/admin/channels`, `permissions`, `commands`, `moderation`, `automod`, `logs`, `announce`, `reaction-roles`, `giveaway[/<số>]`, `booster`, `health`, `stats/<activity|members|emoji|chatbot>`. Mọi URL trả cùng `index.html`; `app.js` đọc URL, chỉ tải tệp JS và dữ liệu của mục đang mở, và giữ bản nháp khi chuyển mục.
+
+**Health check** (`/admin/health`, route `/api/admin/health?range=24h|7d|30d`): cùng số liệu và mức quyền với lệnh `/healthcheck`, thêm backup gần nhất và biểu đồ theo thời gian. `src/services/healthHistoryService.js` đo mỗi 5 phút, ghi vào bảng `health_samples`, tự xóa sau 30 ngày (khoảng 0,5 MB). Khoảng trống trên 10 phút giữa hai lần đo được tính là gián đoạn. Bot không tự báo được lúc máy đang sập; muốn báo ngay thì cần dịch vụ bên ngoài gọi `/healthz`.
+
+Thêm mục mới: khai báo trong `PAGES`/`MODULES` (`public/admin/app.js`), `PAGE_PATH`/`SCRIPTS` (`src/webGames/adminConsole.js`), thêm link và `<section>` trong `index.html`.
+
 **Kênh bot không được chat.** Quyền Administrator của bot bỏ qua mọi permission overwrite theo kênh, nên việc chặn nằm trong code:
 
 - Mọi `POST /channels/:id/messages`, tạo thread và tạo bài forum tới kênh bị chặn bị từ chối với mã `50013`. Thread theo kênh cha. Sửa hoặc xóa tin cũ, typing, trả lời interaction và follow-up không bị chặn.

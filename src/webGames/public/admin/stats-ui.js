@@ -242,6 +242,106 @@ window.AdminStatsUi = ({ $, el }) => {
     host.append(chart);
   }
 
+  // ---- Biểu đồ đường ------------------------------------------------------------
+  // points: [{at, [key]: số hoặc trống}]; chỗ không có số đo thì đường bị ngắt.
+  function lineChart(host, points, { key, title, format, axis, tip, max }) {
+    host.replaceChildren();
+    const width = Math.max(260, host.clientWidth || 500);
+    const height = 170;
+    const left = 58,
+      right = 8,
+      top = 10,
+      bottom = 24;
+    const plotW = width - left - right;
+    const plotH = height - top - bottom;
+    const values = points.map((point) => point[key]).filter((v) => v != null);
+    // Chừa phía trên để đường không chạm mép.
+    const scale = max || niceMax(Math.max(1, ...values) * 1.05);
+    const chart = svg("svg", {
+      viewBox: `0 0 ${width} ${height}`,
+      width,
+      height,
+      class: "st-svg",
+      role: "img",
+      "aria-label": `${title} theo thời gian`,
+    });
+    const y = (value) => top + plotH - (value / scale) * plotH;
+    for (const fraction of [0, 0.5, 1]) {
+      const at = y(scale * fraction);
+      const label = svg("text", {
+        x: left - 6,
+        y: at + 4,
+        "text-anchor": "end",
+        class: "st-tick",
+      });
+      label.textContent = format(scale * fraction);
+      chart.append(
+        svg("line", {
+          x1: left,
+          x2: width - right,
+          y1: at,
+          y2: at,
+          class: fraction ? "st-gridline" : "st-axis",
+        }),
+        label,
+      );
+    }
+    const band = plotW / Math.max(1, points.length);
+    const x = (index) => left + band * index + band / 2;
+    const runs = [[]];
+    points.forEach((point, index) => {
+      if (point[key] == null) runs.push([]);
+      else runs.at(-1).push([x(index), y(point[key])]);
+    });
+    for (const run of runs) {
+      if (run.length === 1)
+        chart.append(
+          svg("circle", {
+            cx: run[0][0],
+            cy: run[0][1],
+            r: 2,
+            class: "mb-dot",
+          }),
+        );
+      if (run.length < 2) continue;
+      const path = run.map((at) => at.join(",")).join(" ");
+      chart.append(
+        svg("polygon", {
+          points: `${run[0][0]},${y(0)} ${path} ${run.at(-1)[0]},${y(0)}`,
+          class: "mb-area",
+        }),
+        svg("polyline", { points: path, class: "mb-line" }),
+      );
+    }
+    const every = Math.max(
+      1,
+      Math.ceil(points.length / Math.floor(plotW / 56)),
+    );
+    points.forEach((point, index) => {
+      if (index % every === 0 && x(index) < width - 24) {
+        const label = svg("text", {
+          x: x(index),
+          y: height - 6,
+          "text-anchor": "middle",
+          class: "st-tick",
+        });
+        label.textContent = axis(point.at);
+        chart.append(label);
+      }
+      const hit = svg("rect", {
+        x: left + band * index,
+        y: top,
+        width: band,
+        height: plotH,
+        class: "st-hit",
+      });
+      hit.addEventListener("mousemove", (event) => showTip(event, tip(point)));
+      hit.addEventListener("mouseleave", hideTip);
+      chart.append(hit);
+    });
+    host.append(chart);
+  }
+
   // ---- Bản đồ nhiệt ------------------------------------------------------------------
   // lines: [{label, title, values: number[24], total?}]
   function heatmap(lines, unitText, cls) {
@@ -429,6 +529,7 @@ window.AdminStatsUi = ({ $, el }) => {
     percent,
     WEEKDAYS,
     columnChart,
+    lineChart,
     heatmap,
     barsCard,
     avatar,

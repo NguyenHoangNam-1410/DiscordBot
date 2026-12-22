@@ -22,7 +22,7 @@
   let draft = new Set();
   let filter = "all";
   let expiresAt = 0;
-  let tab = "channels";
+  let tab = "home";
   let perms = null;
   let permSaved = {};
   let permDraft = {};
@@ -223,11 +223,9 @@
               ? amChangedCount()
               : tab === "commands"
                 ? cmdChangedCount()
-                : ["giveaway", "stats", "booster", "announce", "rr"].includes(
-                      tab,
-                    )
-                  ? 0
-                  : changedCount();
+                : tab === "channels"
+                  ? changedCount()
+                  : 0;
     $("savebar").hidden = count === 0;
     $("dirty-text").textContent = `${count} thay đổi chưa lưu`;
     const total = data ? data.channels.length : 0;
@@ -320,16 +318,13 @@
     saved = new Set(view.channels.filter((c) => c.blocked).map((c) => c.id));
     draft = new Set(saved);
     expiresAt = view.session?.expiresAt || expiresAt;
-    $("guild-name").textContent = view.guild.name;
-    document.title = `Quản trị · ${view.guild.name}`;
+    setGuild(view.guild);
     const missing = $("missing");
     missing.hidden = !view.missing?.length;
     missing.textContent = view.missing?.length
       ? `${view.missing.length} kênh đã bị xóa, sẽ bỏ khi lưu.`
       : "";
     $("panel").hidden = tab !== "channels";
-    $("tabs").hidden = false;
-    $("logout").hidden = false;
     tickSession();
     render();
   }
@@ -1253,83 +1248,210 @@
     $("mod-readonly").hidden = view.canEdit;
     renderMod();
   }
-  async function showTab(name, options = {}) {
+  // ---- Trang và URL -------------------------------------------------------------
+  // Mỗi mục có URL riêng và chỉ tải file, dữ liệu của mình khi được mở.
+  const PAGES = {
+    home: { path: "", label: "Tổng quan", panel: "home-panel" },
+    channels: { path: "channels", label: "Kênh chặn bot", panel: "panel" },
+    perms: { path: "permissions", label: "Phân quyền", panel: "perm-panel" },
+    commands: {
+      path: "commands",
+      label: "Cấu hình lệnh",
+      panel: "commands-panel",
+    },
+    mod: { path: "moderation", label: "Kiểm duyệt", panel: "mod-panel" },
+    automod: { path: "automod", label: "Automod", panel: "automod-panel" },
+    logs: { path: "logs", label: "Nhật ký", panel: "log-panel" },
+    announce: { path: "announce", label: "Thông báo", panel: "announce-panel" },
+    rr: { path: "reaction-roles", label: "Reaction role", panel: "rr-panel" },
+    giveaway: { path: "giveaway", label: "Giveaway", panel: "giveaway-panel" },
+    booster: { path: "booster", label: "Booster", panel: "booster-panel" },
+    health: { path: "health", label: "Health check", panel: "health-panel" },
+    stats: { path: "stats", label: "Thống kê", panel: "stats-panel" },
+  };
+  const STATS_VIEWS = ["activity", "members", "emoji", "chatbot"];
+  const LOADING = "Đang tải…";
+  let limited = false; // chỉ có quyền Giveaway
+  let guildName = "";
+  const pathOf = (name, sub) =>
+    "/admin/" + PAGES[name].path + (sub ? "/" + sub : "");
+  function pageAt(pathname) {
+    const [, , path = "", sub = null] = pathname.split("/");
+    const name = Object.keys(PAGES).find((key) => PAGES[key].path === path);
+    return { name: name || "home", sub };
+  }
+  function setPath(path, replace = false) {
+    if (location.pathname === path) return;
+    history[replace ? "replaceState" : "pushState"](null, "", path);
+  }
+  function setTitle() {
+    document.title = [PAGES[tab].label, guildName || "Quản trị"].join(" · ");
+  }
+  function setGuild(guild) {
+    guildName = guild.name;
+    $("guild-name").textContent = guild.name;
+    setTitle();
+  }
+  // Link tới một mục: bấm thường thì chuyển tại chỗ, Ctrl/chuột giữa vẫn mở tab mới.
+  function onPageLink(link, go) {
+    link.addEventListener("click", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+        return;
+      event.preventDefault();
+      go();
+    });
+  }
+  function pageLink(name, sub, className) {
+    const link = el("a", className);
+    link.href = pathOf(name, sub);
+    onPageLink(link, () => {
+      showTab(name, { sub });
+      scrollTo(0, 0);
+    });
+    return link;
+  }
+
+  const scripts = new Map();
+  function script(name) {
+    if (!scripts.has(name))
+      scripts.set(
+        name,
+        new Promise((resolve, reject) => {
+          const node = el("script");
+          node.src = `/admin/${name}.js`;
+          node.addEventListener("load", resolve);
+          node.addEventListener("error", () => {
+            scripts.delete(name);
+            node.remove();
+            reject(
+              new Error("Không tải được trang. Kiểm tra mạng rồi thử lại."),
+            );
+          });
+          document.head.append(node);
+        }),
+      );
+    return scripts.get(name);
+  }
+  const kit = { $, el, api, status, rolePicker, roleChip, setGuild };
+  let statsUi = null;
+  let compose = null;
+  const withUi = () => ({
+    ...kit,
+    ui: (statsUi ||= window.AdminStatsUi({ $, el })),
+  });
+  const withCompose = () => ({
+    ...kit,
+    compose: (compose ||= window.AdminCompose({ el, rolePicker, roleChip })),
+  });
+  // Tên module → file cần tải và cách tạo.
+  const MODULES = {
+    login: [["login"], () => window.AdminLogin(kit)],
+    home: [["home"], () => window.AdminHome({ ...kit, pageLink })],
+    health: [["stats-ui", "health"], () => window.AdminHealth(withUi())],
+    commands: [["gameconfig"], () => window.AdminGameConfig(kit)],
+    announce: [
+      ["compose", "announce"],
+      () => window.AdminAnnounce(withCompose()),
+    ],
+    rr: [
+      ["compose", "reactionrole"],
+      () => window.AdminReactionRole(withCompose()),
+    ],
+    booster: [["compose", "booster"], () => window.AdminBooster(withCompose())],
+    giveaway: [
+      ["giveaway"],
+      () =>
+        window.AdminGiveaway({
+          ...kit,
+          fold,
+          setPath(ref, replace) {
+            if (tab === "giveaway") setPath(pathOf("giveaway", ref), replace);
+          },
+        }),
+    ],
+    activity: [["stats-ui", "activity"], () => window.AdminActivity(withUi())],
+    members: [["stats-ui", "members"], () => window.AdminMembers(withUi())],
+    emoji: [["stats-ui", "stats"], () => window.AdminStats(withUi())],
+    chatbot: [["stats-ui", "chatbot"], () => window.AdminChatbot(withUi())],
+  };
+  const modules = {};
+  async function use(name) {
+    const [files, create] = MODULES[name];
+    await Promise.all(files.map(script));
+    return (modules[name] ||= create());
+  }
+  // Các mục nằm sẵn trong app.js: dữ liệu tải một lần, giữ bản nháp khi chuyển mục.
+  const VIEWS = {
+    channels: [() => data, "/channels", (view) => load(view)],
+    perms: [() => perms, "/permissions", (view) => loadPerms(view)],
+    commands: [() => cmds, "/commands", (view) => loadCommands(view)],
+    mod: [() => mod, "/moderation", (view) => loadMod(view)],
+    automod: [() => am, "/automod", (view) => loadAutomod(view)],
+    logs: [() => logs, "/logs", (view) => loadLogs(view)],
+  };
+
+  // sub: số giveaway hoặc trang thống kê. replace: không thêm vào lịch sử trình duyệt.
+  async function showTab(name, { sub = null, replace = false } = {}) {
+    if (limited) name = "giveaway";
+    if (name === "stats") sub = STATS_VIEWS.includes(sub) ? sub : statsView;
+    else if (name !== "giveaway" || !/^\d+$/.test(sub || "")) sub = null;
     tab = name;
-    for (const button of document.querySelectorAll("[data-tab]")) {
-      const active = button.dataset.tab === name;
-      button.classList.toggle("active", active);
-      if (active) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
+    if (name === "stats") statsView = sub;
+    setPath(pathOf(name, sub), replace);
+    setTitle();
+    for (const link of document.querySelectorAll("[data-tab]")) {
+      const active = link.dataset.tab === name;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
     }
-    $("panel").hidden = name !== "channels";
-    $("perm-panel").hidden = name !== "perms";
-    $("mod-panel").hidden = name !== "mod";
-    $("log-panel").hidden = name !== "logs";
-    $("automod-panel").hidden = name !== "automod";
-    $("commands-panel").hidden = name !== "commands";
-    $("giveaway-panel").hidden = name !== "giveaway";
-    $("stats-panel").hidden = name !== "stats";
-    $("booster-panel").hidden = name !== "booster";
-    $("announce-panel").hidden = name !== "announce";
-    $("rr-panel").hidden = name !== "rr";
-    if (name !== "giveaway" && location.pathname !== "/admin/")
-      history.replaceState(null, "", "/admin/");
-    if (name === "giveaway") await giveaway?.show(options.ref);
-    if (name === "stats") await showStats();
-    if (name === "booster") await booster?.show();
-    if (name === "announce") await announce?.show();
-    if (name === "rr") await reactionRole?.show();
-    if (name === "commands") await gameConfig?.show();
-    if (name === "commands" && !cmds) {
-      try {
-        loadCommands(await api("/commands"));
-      } catch (error) {
-        status(error.message, "error");
+    for (const [key, page] of Object.entries(PAGES))
+      $(page.panel).hidden = key !== name;
+    if (name === "stats") markStatsView();
+    statsUi?.hideTip();
+    updateBars();
+    // Chỉ báo đang tải khi chờ lâu, để không nhấp nháy.
+    const waiting = setTimeout(() => status(LOADING), 300);
+    const here = () => tab === name && (name !== "stats" || statsView === sub);
+    try {
+      const jobs = [];
+      const module = name === "stats" ? sub : name;
+      if (MODULES[module])
+        jobs.push(
+          use(module).then((view) => {
+            if (here()) return view.show(sub);
+          }),
+        );
+      if (VIEWS[name]) {
+        const [has, path, put] = VIEWS[name];
+        if (!has())
+          jobs.push(
+            api(path).then((view) => {
+              if (!has()) put(view);
+            }),
+          );
       }
-    }
-    if (name === "automod" && !am) {
-      try {
-        loadAutomod(await api("/automod"));
-      } catch (error) {
-        status(error.message, "error");
-      }
-    }
-    if (name === "logs" && !logs) {
-      try {
-        loadLogs(await api("/logs"));
-      } catch (error) {
-        status(error.message, "error");
-      }
-    }
-    if (name === "mod" && !mod) {
-      try {
-        loadMod(await api("/moderation"));
-      } catch (error) {
-        status(error.message, "error");
-      }
-    }
-    if (name === "perms" && !perms) {
-      try {
-        loadPerms(await api("/permissions"));
-      } catch (error) {
-        status(error.message, "error");
-      }
+      await Promise.all(jobs);
+    } catch (error) {
+      if (here()) status(error.message, "error");
+    } finally {
+      clearTimeout(waiting);
+      if ($("status").textContent === LOADING) status("");
     }
     updateBars();
   }
   // Mục Thống kê gồm bốn trang con; nhớ trang đang xem trong phiên.
-  async function showStats(view = statsView) {
-    statsView = view;
-    statsUi?.hideTip();
+  let statsView = "activity";
+  function markStatsView() {
     for (const button of document.querySelectorAll("[data-stats-view]")) {
-      const active = button.dataset.statsView === view;
+      const active = button.dataset.statsView === statsView;
       button.classList.toggle("active", active);
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
       $(`${button.dataset.statsView}-body`).hidden = !active;
     }
-    await { activity, members, emoji: stats, chatbot }[view]?.show();
   }
+  const showStats = (view) => showTab("stats", { sub: view });
   function tickSession() {
     if (!expiresAt) return;
     const minutes = Math.max(0, Math.ceil((expiresAt - Date.now()) / 60000));
@@ -1433,9 +1555,13 @@
     if (location.hash) history.replaceState(null, "", location.pathname);
     if (picking) {
       $("session-info").textContent = "Chọn server";
-      await login?.pick();
+      await use("login")
+        .then((login) => login.pick())
+        .catch((error) => status(error.message, "error"));
       return;
     }
+    const next = sessionStorage.getItem("admin-next");
+    sessionStorage.removeItem("admin-next");
     try {
       if (ticket)
         await api("/login", {
@@ -1444,26 +1570,26 @@
         });
       const session = await api("/session");
       expiresAt = session.expiresAt || expiresAt;
-      const deep = location.pathname.match(/^\/admin\/giveaway(?:\/(\d+))?$/);
-      if (session.scope === "giveaway") {
-        // Chỉ có quyền giveaway: ẩn các mục quản trị khác.
-        for (const button of document.querySelectorAll("[data-tab]"))
-          button.hidden = button.dataset.tab !== "giveaway";
-        $("tabs").hidden = false;
-        $("logout").hidden = false;
-        tickSession();
-        status("");
-        await showTab("giveaway", { ref: deep?.[1] || null });
-        return;
-      }
-      load(await api("/channels"));
+      limited = session.scope === "giveaway";
+      // Chỉ có quyền giveaway: ẩn các mục quản trị khác.
+      for (const link of document.querySelectorAll("[data-tab]"))
+        link.hidden = limited && link.dataset.tab !== "giveaway";
+      if (session.guildName) setGuild({ name: session.guildName });
+      $("tabs").hidden = false;
+      $("logout").hidden = false;
+      tickSession();
       status("");
-      if (deep) await showTab("giveaway", { ref: deep[1] || null });
     } catch (error) {
       $("session-info").textContent = "Chưa đăng nhập";
       status(error.message, "error");
-      await login?.show(loginError);
+      await use("login")
+        .then((login) => login.show(loginError))
+        .catch(() => {});
+      return;
     }
+    const home = !ticket && location.pathname === "/admin/";
+    const { name, sub } = pageAt((home && next) || location.pathname);
+    await showTab(name, { sub, replace: true });
   }
 
   $("search").addEventListener("input", render);
@@ -1506,8 +1632,13 @@
     draft = new Set(saved);
     render();
   });
-  for (const button of document.querySelectorAll("[data-tab]"))
-    button.addEventListener("click", () => showTab(button.dataset.tab));
+  for (const link of document.querySelectorAll("[data-tab]"))
+    onPageLink(link, () => showTab(link.dataset.tab));
+  window.addEventListener("popstate", () => {
+    if ($("tabs").hidden) return;
+    const { name, sub } = pageAt(location.pathname);
+    showTab(name, { sub, replace: true });
+  });
   const statsTabs = [...document.querySelectorAll("[data-stats-view]")];
   statsTabs.forEach((button, index) => {
     button.addEventListener("click", () => showStats(button.dataset.statsView));
@@ -1530,27 +1661,9 @@
     await api("/logout", { method: "POST", body: "{}" }).catch(() => {});
     data = null;
     perms = null;
-    $("panel").hidden = true;
-    $("perm-panel").hidden = true;
-    $("mod-panel").hidden = true;
-    $("log-panel").hidden = true;
-    $("automod-panel").hidden = true;
-    $("commands-panel").hidden = true;
-    $("giveaway-panel").hidden = true;
-    $("stats-panel").hidden = true;
-    members?.reset();
-    activity?.reset();
-    chatbot?.reset();
+    for (const page of Object.values(PAGES)) $(page.panel).hidden = true;
+    for (const module of Object.values(modules)) module.reset?.();
     statsUi?.resetRange();
-    $("booster-panel").hidden = true;
-    booster?.reset();
-    $("announce-panel").hidden = true;
-    announce?.reset();
-    $("rr-panel").hidden = true;
-    reactionRole?.reset();
-    giveaway?.reset();
-    stats?.reset();
-    gameConfig?.reset();
     cmds = null;
     mod = null;
     logs = null;
@@ -1562,7 +1675,9 @@
     status(
       "Đã đăng xuất. Đăng nhập bằng Discord hoặc dùng /admin web để mở lại.",
     );
-    await login?.show();
+    await use("login")
+      .then((login) => login.show())
+      .catch(() => {});
   });
   window.addEventListener("beforeunload", (event) => {
     if (
@@ -1572,110 +1687,9 @@
       logChangedCount() ||
       amChangedCount() ||
       cmdChangedCount() ||
-      giveaway?.dirty() ||
-      gameConfig?.dirty() ||
-      booster?.dirty() ||
-      announce?.dirty() ||
-      reactionRole?.dirty()
+      Object.values(modules).some((module) => module.dirty?.())
     )
       event.preventDefault();
-  });
-  const giveaway = window.AdminGiveaway?.({
-    $,
-    el,
-    api,
-    status,
-    rolePicker,
-    roleChip,
-    fold,
-    setGuild(guild) {
-      $("guild-name").textContent = guild.name;
-      document.title = `Quản trị · ${guild.name}`;
-    },
-  });
-  let statsView = "activity";
-  const statsUi = window.AdminStatsUi?.({ $, el });
-  const stats = window.AdminStats?.({
-    $,
-    el,
-    api,
-    status,
-    ui: statsUi,
-    setGuild(guild) {
-      $("guild-name").textContent = guild.name;
-    },
-  });
-  const members = window.AdminMembers?.({
-    $,
-    el,
-    api,
-    status,
-    ui: statsUi,
-    setGuild(guild) {
-      $("guild-name").textContent = guild.name;
-    },
-  });
-  const chatbot = window.AdminChatbot?.({
-    $,
-    el,
-    api,
-    status,
-    ui: statsUi,
-    setGuild(guild) {
-      $("guild-name").textContent = guild.name;
-    },
-  });
-  const activity = window.AdminActivity?.({
-    $,
-    el,
-    api,
-    status,
-    ui: statsUi,
-    setGuild(guild) {
-      $("guild-name").textContent = guild.name;
-    },
-  });
-  const gameConfig = window.AdminGameConfig?.({
-    $,
-    el,
-    api,
-    status,
-  });
-  const login = window.AdminLogin?.({ $, el, api, status });
-  const compose = window.AdminCompose?.({ el, rolePicker, roleChip });
-  const reactionRole = window.AdminReactionRole?.({
-    $,
-    el,
-    api,
-    status,
-    rolePicker,
-    roleChip,
-    compose,
-    setGuild(guild) {
-      $("guild-name").textContent = guild.name;
-    },
-  });
-  const announce = window.AdminAnnounce?.({
-    $,
-    el,
-    api,
-    status,
-    rolePicker,
-    roleChip,
-    compose,
-    setGuild(guild) {
-      $("guild-name").textContent = guild.name;
-    },
-  });
-  const booster = window.AdminBooster?.({
-    $,
-    el,
-    api,
-    status,
-    compose,
-    setGuild(guild) {
-      $("guild-name").textContent = guild.name;
-    },
   });
   setInterval(tickSession, 30_000);
   start();

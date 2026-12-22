@@ -507,7 +507,7 @@ async function testWeb({ w, service }) {
     // Trang /admin/giveaway/1 trả index.html.
     let response = await request("/admin/giveaway/1");
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /giveaway\.js/);
+    assert.match(await response.text(), /app\.js/);
     response = await request("/admin/giveaway.js");
     assert.equal(response.status, 200);
     response = await request("/api/admin/session", { cookie: host.cookie });
