@@ -24,10 +24,31 @@
   --danger-soft: #fdeceb;
   --ok: #15803d;
   --ok-soft: #e7f6ec;
+  --warn: #b45309;
   --warn-soft: #fff4d6;
   --warn-text: #7a5300;
+  --brand-2: #7c3aed;
+  --on-brand: #ffffff;
+  --knob: #ffffff;
+
+  /* Xem trước Discord (màu cố định của Discord, không đổi theo sáng/tối) */
+  --dc-bg: #313338;
+  --dc-embed-bg: #2b2d31;
+  --dc-text: #dbdee1;
+  --dc-title: #f2f3f5;
+  --dc-muted: #949ba4;
+  --dc-accent: #f5a623;
+  --dc-done: #99aab5;
+  --dc-button: #5865f2;
+  --dc-button-done: #4e5058;
 
   /* Thành phần */
+  --st-top: 0px;
+  --btn-h: 38px;
+  --btn-radius: 9px;
+  --btn-px: 16px;
+  --shadow-pop: 0 6px 20px rgb(0 0 0 / 0.18);
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 0.25);
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 16px;
@@ -60,6 +81,7 @@
     --danger-soft: #3a1d24;
     --ok: #4ade80;
     --ok-soft: #13301f;
+    --warn: #f5cd6b;
     --warn-soft: #36290f;
     --warn-text: #f5cd6b;
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
@@ -139,8 +161,8 @@ button:disabled {
   height: 40px;
   flex: none;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent), #7c3aed);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--brand-2));
+  color: var(--on-brand);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .logo svg {
@@ -498,8 +520,8 @@ select.picker {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  background: var(--knob);
+  box-shadow: var(--shadow-knob);
   transition: left var(--dur) var(--ease);
 }
 .switch input:checked + span {
@@ -560,9 +582,9 @@ select.picker {
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
-  min-height: 38px;
-  border-radius: 9px;
-  padding: 8px 16px;
+  min-height: var(--btn-h);
+  border-radius: var(--btn-radius);
+  padding: 8px var(--btn-px);
   font-weight: 600;
   font-size: 14px;
   border: 1px solid var(--line-strong);
@@ -586,9 +608,14 @@ select.picker {
 .ghost:active {
   transform: translateY(1px);
 }
-.primary:disabled {
+.primary:disabled,
+.ghost:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+.ghost:disabled:hover {
+  background: var(--panel);
+  border-color: var(--line-strong);
 }
 /* Chỉ hiện con trỏ chờ khi nút đang đợi phản hồi từ máy chủ. */
 button[aria-busy="true"],
@@ -800,7 +827,6 @@ button[aria-busy="true"]:disabled {
   margin-bottom: 10px;
 }
 .role-chip {
-  --role: var(--muted);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1275,15 +1301,15 @@ button[aria-busy="true"]:disabled {
   padding: 16px;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  background: #313338;
-  color: #dbdee1;
+  background: var(--dc-bg);
+  color: var(--dc-text);
   font-size: 14px;
 }
 .ga-preview-label {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #949ba4;
+  color: var(--dc-muted);
   margin-bottom: 8px;
 }
 .ga-announce-text {
@@ -1291,20 +1317,20 @@ button[aria-busy="true"]:disabled {
   white-space: pre-wrap;
 }
 .ga-embed {
-  border-left: 4px solid #f5a623;
-  background: #2b2d31;
+  border-left: 4px solid var(--dc-accent);
+  background: var(--dc-embed-bg);
   border-radius: 4px;
   padding: 10px 14px;
   display: grid;
   gap: 8px;
 }
 .ga-embed.done {
-  border-left-color: #99aab5;
+  border-left-color: var(--dc-done);
 }
 .ga-embed-title {
   font-weight: 700;
   font-size: 16px;
-  color: #f2f3f5;
+  color: var(--dc-title);
   overflow-wrap: anywhere;
 }
 .ga-embed-desc {
@@ -1325,24 +1351,24 @@ button[aria-busy="true"]:disabled {
 }
 .ga-embed-name {
   font-weight: 600;
-  color: #f2f3f5;
+  color: var(--dc-title);
   font-size: 13px;
 }
 .ga-embed-footer {
   font-size: 12px;
-  color: #949ba4;
+  color: var(--dc-muted);
 }
 .ga-embed-button {
   display: inline-block;
   margin-top: 8px;
   padding: 6px 14px;
   border-radius: 4px;
-  background: #5865f2;
-  color: #fff;
+  background: var(--dc-button);
+  color: var(--on-brand);
   font-weight: 500;
 }
 .ga-embed-button.done {
-  background: #4e5058;
+  background: var(--dc-button-done);
   opacity: 0.7;
 }
 
@@ -1449,7 +1475,7 @@ button[aria-busy="true"]:disabled {
 /* Thanh lọc dính: dropdown thay cho hàng chip. */
 .st-toolbar {
   position: sticky;
-  top: var(--st-top, 0px);
+  top: var(--st-top);
   z-index: 4;
   margin: 0 -16px 12px;
   padding: 10px 16px 8px;
@@ -1757,7 +1783,7 @@ select.st-select {
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 12px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-pop);
   max-width: 260px;
 }
 .st-tip-row {
@@ -2458,7 +2484,7 @@ select.st-select {
   padding-left: 10px;
 }
 .gc-input.gc-invalid {
-  border-color: var(--danger, #d63b3b);
+  border-color: var(--danger);
 }
 .gc-bar {
   display: flex;
@@ -2472,7 +2498,7 @@ select.st-select {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--panel);
-  box-shadow: var(--shadow, 0 4px 16px rgb(0 0 0 / 12%));
+  box-shadow: var(--shadow);
 }
 .gc-bar .muted {
   margin-right: auto;
@@ -2504,5 +2530,35 @@ select.st-select {
   color: var(--muted);
 }
 .gc-status .gc-bad {
-  color: var(--warn, #b45309);
+  color: var(--warn);
+}
+
+/* ---- Trạng thái dùng chung cho nút phụ ------------------------------------ */
+.chip:disabled,
+.small:disabled,
+.gc-reset:disabled,
+.gc-chip-x:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.chip:disabled:hover,
+.small:disabled:hover {
+  color: var(--muted);
+}
+.chip:active:not(:disabled),
+.small:active:not(:disabled),
+.gc-reset:active:not(:disabled) {
+  transform: translateY(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+  .chip:active:not(:disabled),
+  .small:active:not(:disabled),
+  .gc-reset:active:not(:disabled),
+  .primary:active,
+  .ghost:active {
+    transform: none;
+  }
 }
