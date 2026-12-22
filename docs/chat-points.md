@@ -2,7 +2,7 @@
 
 Thành viên chat được cộng điểm, xem hạng bằng `/diemchat xem` và `/diemchat top`, nhận role khi đủ mốc. Cấu hình ở `/admin web` → **Điểm chat**.
 
-- **`/diemchat top`:** ảnh do bot vẽ (`src/chatPoints/boardImage.js`), khổ 4:3 vì Discord thu nhỏ ảnh cao trong embed. Thanh % tính từ mốc role trước tới mốc kế tiếp. Vẽ lỗi thì hiện danh sách chữ.
+- **`/diemchat top`:** ảnh do bot vẽ (`src/chatPoints/boardImage.js`), khổ 4:3 vì Discord thu nhỏ ảnh cao trong embed. Phần nền tô màu của mỗi dòng là tiến độ tính từ mốc role trước tới mốc kế tiếp. Vẽ lỗi thì hiện danh sách chữ.
 - **Trạng thái:** Tắt · Chạy thử (cộng điểm, chưa mở lệnh, chưa phát role) · Mở.
 - **Cách cộng:** ngẫu nhiên trong khoảng đã đặt, mỗi người chờ đủ thời gian mới được cộng tiếp. Không tính bot, webhook, lệnh (`COMMAND_PREFIX`, `t!`), tin bị automod chặn, người đang bị mute.
 - **Loại trừ:** cả category (kể cả kênh tạo sau này) hoặc từng kênh; thread theo kênh chứa nó. Có thể loại trừ theo role.

@@ -7,6 +7,7 @@ const {
   fetchAvatar,
   roundedRect,
   strongAccent,
+  mix,
 } = require("../services/profileCardService");
 
 const WIDTH = 1000;
@@ -14,6 +15,7 @@ const ROW = 69;
 const GAP = 6;
 const FONT =
   '"Noto Sans", "Noto Color Emoji", "Segoe UI Emoji", "Noto Sans Math", "Noto Sans Symbols 2", "Segoe UI", sans-serif';
+const BASE = "#2b2f3a";
 const INK = "#f1f3f8";
 const MUTED = "#a9b1c1";
 const MEDALS = { 1: "#ffd43b", 2: "#d3dae6", 3: "#f0a05a" };
@@ -89,17 +91,27 @@ async function renderBoard(rows) {
   );
   const canvas = createCanvas(WIDTH, 10 * ROW + 9 * GAP);
   const ctx = canvas.getContext("2d");
-  const withProgress = rows.some((row) => row.progress);
   ctx.textBaseline = "middle";
   rows.forEach((row, index) => {
     const top = index * (ROW + GAP);
     const middle = top + ROW / 2 + 1;
+    // Tiến độ tới mốc role kế tiếp là phần nền được tô màu, đủ tối để chữ luôn dễ đọc.
+    ctx.save();
     roundedRect(ctx, 1.5, top + 1.5, WIDTH - 3, ROW - 3, 12);
-    ctx.fillStyle = row.mine ? "#3d3660" : "#2b2f3a";
-    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = BASE;
+    ctx.fillRect(0, top, WIDTH, ROW);
+    if (row.progress?.ratio > 0) {
+      ctx.fillStyle = mix(BASE, strongAccent(row.color || ACCENT), 0.23);
+      // Chưa đạt mốc thì luôn chừa một khoảng, tránh nhầm với đã đạt mốc cao nhất.
+      const ratio = row.progress.next ? Math.min(0.98, row.progress.ratio) : 1;
+      ctx.fillRect(0, top, WIDTH * ratio, ROW);
+    }
+    ctx.restore();
     if (row.mine) {
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = ACCENT;
+      roundedRect(ctx, 2, top + 2, WIDTH - 4, ROW - 4, 12);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = INK;
       ctx.stroke();
     }
 
@@ -134,35 +146,7 @@ async function renderBoard(rows) {
     ctx.textAlign = "left";
     ctx.fillStyle = row.gone ? MUTED : INK;
     ctx.font = `${row.gone ? "" : "bold "}32px ${FONT}`;
-    ctx.fillText(fit(ctx, name, withProgress ? 372 : 600), 174, middle);
-
-    if (!row.progress) return;
-    const { ratio, next } = row.progress;
-    const [x, width, height] = [566, 130, 14];
-    const y = top + (ROW - height) / 2;
-    roundedRect(ctx, x, y, width, height, height / 2);
-    ctx.fillStyle = "#4b5163";
-    ctx.fill();
-    if (ratio > 0) {
-      roundedRect(
-        ctx,
-        x,
-        y,
-        Math.max(height, width * ratio),
-        height,
-        height / 2,
-      );
-      ctx.fillStyle = row.color ? strongAccent(row.color) : ACCENT;
-      ctx.fill();
-    }
-    ctx.fillStyle = MUTED;
-    ctx.font = `bold 25px ${FONT}`;
-    // Làm tròn xuống: chưa đạt mốc thì không bao giờ hiện 100%.
-    ctx.fillText(
-      next ? Math.floor(ratio * 100) + "%" : "MAX",
-      x + width + 10,
-      middle,
-    );
+    ctx.fillText(fit(ctx, name, 600), 174, middle);
   });
   return canvas.encode("png");
 }

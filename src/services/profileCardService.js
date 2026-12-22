@@ -370,4 +370,5 @@ module.exports = {
   fetchAvatar,
   roundedRect,
   strongAccent,
+  mix,
 };

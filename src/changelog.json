@@ -7,7 +7,7 @@
     "type": "improvement",
     "scope": "system",
     "changes": [
-      "/diemchat top hiển thị bằng ảnh có avatar, điểm và thanh tiến độ tới mốc role kế tiếp; dòng của bạn được tô sáng.",
+      "/diemchat top hiển thị bằng ảnh có avatar và điểm, nền mỗi dòng tô màu theo tiến độ tới mốc role kế tiếp; dòng của bạn có viền sáng.",
       "Thêm nút về trang đầu, trang cuối, nhập số trang và tới trang có hạng của bạn.",
       "Cho biết còn kém người ngay trên bao nhiêu điểm."
     ]

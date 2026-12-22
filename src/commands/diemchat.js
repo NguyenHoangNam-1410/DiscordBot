@@ -87,7 +87,7 @@ async function board(guild, viewerId, wanted) {
       text: [
         `${number(people)} người`,
         ...(config.rewards.length
-          ? ["Thanh %: tiến độ tới mốc role kế tiếp"]
+          ? ["Phần nền tô màu: tiến độ tới mốc role kế tiếp"]
           : []),
       ].join(" · "),
     });
