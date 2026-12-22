@@ -35,6 +35,7 @@ const shopCommand = require("./commands/shop");
 const gachaCommand = require("./commands/gacha");
 const useCommand = require("./commands/use");
 const leaderboardCommand = require("./commands/xephang");
+const chatPointsCommand = require("./commands/diemchat");
 const helpCommand = require("./commands/trogiup");
 const rulesCommand = require("./commands/luat");
 const gameCommand = require("./commands/game");
@@ -261,6 +262,11 @@ const ROUTES = Object.freeze([
     kind: "select",
     prefix: "game-config-select",
     handle: (interaction) => gameCommand.handleConfigSelect(interaction),
+  },
+  {
+    kind: "button",
+    prefix: "diemchat:",
+    handle: (interaction) => chatPointsCommand.handleButton(interaction),
   },
   {
     kind: "select",

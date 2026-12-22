@@ -251,6 +251,10 @@ const PAGES = Object.freeze({
         "`/giveaway tao` — tạo nháp rồi mở web để chỉnh và bắt đầu · `/giveaway ketthuc <id>` — trả kết quả ngay · `/giveaway reroll <id> [soluong]` — chọn lại người thắng. ID là số `#12` hoặc ID/link tin nhắn.",
       ],
       [
+        "💬 Điểm chat",
+        "`/diemchat xem` — điểm, hạng và mốc role tiếp theo · `/diemchat top` — bảng xếp hạng. Admin cấu hình ở `/admin web` → Điểm chat.",
+      ],
+      [
         "💎 Booster",
         "`/booster thongtin` — số boost, level, còn dư bao nhiêu boost. Người đang boost: `/booster role ten|mau|icon|xem|xoa` tạo role riêng (màu đơn, gradient, holographic; icon ảnh hoặc emoji). Admin cấu hình thư cảm ơn, báo mất boost, role mốc ở `/admin web` → Booster.",
       ],

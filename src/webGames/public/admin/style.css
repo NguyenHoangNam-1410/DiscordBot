@@ -2878,3 +2878,115 @@ select.st-select {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---- Điểm chat -------------------------------------------------------- */
+.cp-grid,
+.cp-col,
+.cp-form {
+  display: grid;
+  gap: var(--space-12);
+  align-content: start;
+  min-width: 0;
+}
+.cp-grid {
+  margin-top: var(--space-12);
+}
+.cp-col > .st-card {
+  margin: 0;
+}
+.cp-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+.cp-inline .ga-input {
+  flex: 1 1 160px;
+  width: auto;
+}
+.cp-inline .cp-emoji {
+  flex: 0 0 72px;
+  min-width: 0;
+  text-align: center;
+}
+.cp-tree {
+  max-height: 340px;
+  margin: var(--space-8) 0 var(--space-14);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.cp-tree > p {
+  padding: 0 var(--space-12);
+}
+.cp-group + .cp-group {
+  border-top: 1px solid var(--line);
+}
+.cp-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-12) var(--space-4) var(--space-4);
+}
+.cp-toggle {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cp-toggle:hover {
+  background: var(--panel-2);
+}
+.cp-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  min-height: 32px;
+  cursor: pointer;
+}
+.cp-check span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cp-count {
+  margin-left: auto;
+  flex: none;
+  font-size: var(--fs-sm);
+}
+.cp-channels {
+  padding: 0 var(--space-12) var(--space-8) var(--space-32);
+}
+.cp-compare {
+  margin-top: var(--space-12);
+}
+.cp-adjust {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: var(--space-8);
+}
+.cp-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-total {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  .cp-adjust {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1200px) {
+  .cp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

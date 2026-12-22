@@ -21,6 +21,7 @@ function createAdminBackend(
     chatbotReport = null,
     announce = null,
     reactionRole = null,
+    chatPoints = null,
     health = null,
   } = {},
 ) {
@@ -36,6 +37,8 @@ function createAdminBackend(
     memberStats || require("../memberStats/service").memberStats();
   const announceService = () =>
     announce || require("../announce/service").announcements({ db });
+  const chatPointsService = () =>
+    chatPoints || require("../chatPoints/service").chatPoints();
   const reactionRoleService = () =>
     reactionRole || require("../reactionRoles/service").reactionRoles();
   const chatbotReports = () =>
@@ -878,6 +881,105 @@ function createAdminBackend(
     await reactionRoleService().remove(guildOf(guildId), id);
     return getReactionRoles(guildId);
   }
+  // ---- Điểm chat ------------------------------------------------------------------
+  const BOARD_SIZE = 20;
+  async function getChatPoints(guildId, page = 1) {
+    const guild = guildOf(guildId);
+    const service = chatPointsService();
+    const { store } = service;
+    const summary = store.summary(guild.id);
+    const pages = Math.max(1, Math.ceil(summary.people / BOARD_SIZE));
+    const index =
+      Math.min(pages, Math.max(1, Math.trunc(Number(page)) || 1)) - 1;
+    const rows = store.page(guild.id, index, BOARD_SIZE);
+    const members = rows.length
+      ? await guild.members
+          .fetch({ user: rows.map((row) => row.userId) })
+          .catch(() => null)
+      : null;
+    const view = blocks.listGuildChannels(guild, db);
+    return {
+      guild: { id: guild.id, name: guild.name },
+      limits: require("../chatPoints/service").LIMITS,
+      config: store.config(guild.id),
+      hasKey: service.hasKey(),
+      canManageRoles: Boolean(
+        guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles),
+      ),
+      // Nhóm theo category để loại trừ cả nhóm hoặc từng kênh bên trong.
+      channelGroups: [{ id: null, name: "Không thuộc category" }]
+        .concat(view.categories.map(({ id, name }) => ({ id, name })))
+        .map((group) => ({
+          ...group,
+          channels: view.channels
+            .filter((channel) => channel.parentId === group.id)
+            .map(({ id, name, kind }) => ({ id, name, kind })),
+        }))
+        .filter((group) => group.id || group.channels.length),
+      roles: assignableRoles(guild).map(({ id, name, color }) => ({
+        id,
+        name,
+        color,
+        problem: selfAssignProblem(guild, guild.roles.cache.get(id), db),
+      })),
+      summary,
+      board: {
+        page: index + 1,
+        pages,
+        rows: rows.map((row) => {
+          const member = members?.get?.(row.userId);
+          return {
+            ...row,
+            person: member ? userView(member.user, member) : null,
+          };
+        }),
+      },
+    };
+  }
+  function setChatPoints(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    const { store } = chatPointsService();
+    // Role mới thêm phải an toàn; role cũ có vấn đề thì trang chỉ cảnh báo.
+    const before = new Set(
+      store.config(guild.id).rewards.map((row) => row.roleId),
+    );
+    for (const { roleId } of Array.isArray(input?.rewards)
+      ? input.rewards.filter(Boolean)
+      : []) {
+      if (!roleId || before.has(String(roleId))) continue;
+      const role = guild.roles.cache.get(String(roleId));
+      const problem = selfAssignProblem(guild, role, db);
+      if (problem)
+        throw Object.assign(
+          new Error(
+            `Không dùng được role ${role?.name || roleId}: ${problem.toLowerCase()}.`,
+          ),
+          { httpStatus: 400 },
+        );
+    }
+    // Cho gõ :tên: của emoji server.
+    const { expandEmoji } = require("../utils/emoji");
+    const emoji = expandEmoji(guild, String(input?.emoji ?? "").trim());
+    return store.setConfig(guild.id, { ...input, emoji }, userId);
+  }
+  async function adjustChatPoints(guildId, input) {
+    const guild = guildOf(guildId);
+    const person = await lookupUser(guild, input?.userId);
+    if (!person)
+      throw Object.assign(new Error("Không tìm thấy người dùng này."), {
+        httpStatus: 404,
+      });
+    const total = await chatPointsService().adjust(
+      guild,
+      person.id,
+      input.delta,
+    );
+    return { name: person.name, total };
+  }
+  const importChatPoints = (guildId) =>
+    chatPointsService().importTatsu(guildOf(guildId));
+  const compareChatPoints = (guildId) =>
+    chatPointsService().compareTatsu(guildOf(guildId));
   // ---- Booster ----------------------------------------------------------------
   async function getBooster(guildId, days) {
     const guild = guildOf(guildId);
@@ -992,6 +1094,7 @@ function createAdminBackend(
         booster: boosterService,
         giveaways: giveawayService,
         reactionRoles: reactionRoleService,
+        chatPoints: chatPointsService,
       },
       { getAutomod, getLogs, lookupUser, getHealthNow },
     );
@@ -1007,6 +1110,11 @@ function createAdminBackend(
     getHealth,
     guildInfo,
     getAnnounce,
+    getChatPoints,
+    setChatPoints,
+    adjustChatPoints,
+    importChatPoints,
+    compareChatPoints,
     getReactionRoles,
     saveReactionRole,
     removeReactionRole,

@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { fetchRankings } = require("./tatsu-rankings");
+const { fetchRankings } = require("../src/chatPoints/tatsu");
 
 const id = (n) => "2000000000000" + String(10000 + n);
 const people = Array.from({ length: 250 }, (_, i) => ({

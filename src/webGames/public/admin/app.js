@@ -1265,6 +1265,7 @@
     announce: { path: "announce", label: "Thông báo", panel: "announce-panel" },
     rr: { path: "reaction-roles", label: "Reaction role", panel: "rr-panel" },
     giveaway: { path: "giveaway", label: "Giveaway", panel: "giveaway-panel" },
+    points: { path: "chat-points", label: "Điểm chat", panel: "points-panel" },
     booster: { path: "booster", label: "Booster", panel: "booster-panel" },
     health: { path: "health", label: "Health check", panel: "health-panel" },
     stats: { path: "stats", label: "Thống kê", panel: "stats-panel" },
@@ -1368,6 +1369,10 @@
     rr: [
       ["compose", "reactionrole"],
       () => window.AdminReactionRole(withCompose()),
+    ],
+    points: [
+      ["stats-ui", "compose", "chatpoints"],
+      () => window.AdminChatPoints({ ...withCompose(), ...withUi() }),
     ],
     booster: [["compose", "booster"], () => window.AdminBooster(withCompose())],
     giveaway: [
