@@ -1,14 +1,14 @@
 # Nhật ký server
 
-Bật trong `/admin web` → **Nhật ký**. Mỗi loại log có công tắc riêng và kênh nhận riêng; nhiều loại có thể dùng chung một kênh. Kênh nhận log luôn được gửi, kể cả khi nằm trong danh sách kênh chặn bot.
+Bật trong `/admin web` → **Nhật ký**. Mỗi loại log có công tắc riêng và kênh nhận riêng; nhiều loại có thể dùng chung một kênh.
 
-| Loại | Ghi lại | Nguồn | Intent |
-|---|---|---|---|
-| Chat log | Sửa, xóa, xóa hàng loạt tin (kèm người xóa nếu audit log có, chờ tối đa 3 giây) của người (không phải bot) ở mọi kênh, trừ kênh bị bỏ qua và kênh nhận chat log | Sự kiện tin nhắn + bản sao trong SQLite | Message Content |
-| Mod log | Ban, gỡ ban, kick, timeout; lệnh `!ban`/`!mute`… của bot và tự gỡ mute khi hết giờ; thông báo đăng từ admin web (kèm người gửi); tạo/sửa/xóa kênh (tên, chủ đề, slowmode, NSFW, danh mục, bitrate, giới hạn người) và quyền riêng của role/người trong kênh. Kéo đổi thứ tự kênh không ghi | Audit log + lệnh của bot | Guild Moderation |
-| Role log | Tạo/sửa/xóa role (tên, màu, quyền, hiện riêng, cho phép nhắc), thêm/gỡ role của thành viên | Audit log | Guild Moderation |
-| Voice log | Vào, rời, chuyển kênh thoại (bỏ qua bot) | Voice state | Guild Voice States |
-| Member log | Đổi biệt danh; vào/rời server (kèm tuổi tài khoản) | Audit log; vào/rời cần sự kiện thành viên | Vào/rời: **Server Members** |
+| Loại       | Ghi lại                                                                                                                                                                                                                                                                                    | Nguồn                                     | Intent                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | --------------------------- |
+| Chat log   | Sửa, xóa, xóa hàng loạt tin (kèm người xóa nếu audit log có, chờ tối đa 3 giây) của người (không phải bot) ở mọi kênh, trừ kênh bị bỏ qua và kênh nhận chat log                                                                                                                            | Sự kiện tin nhắn + bản sao trong SQLite   | Message Content             |
+| Mod log    | Ban, gỡ ban, kick, timeout; lệnh `!ban`/`!mute`… của bot và tự gỡ mute khi hết giờ; thông báo đăng từ admin web (kèm người gửi); tạo/sửa/xóa kênh (tên, chủ đề, slowmode, NSFW, danh mục, bitrate, giới hạn người) và quyền riêng của role/người trong kênh. Kéo đổi thứ tự kênh không ghi | Audit log + lệnh của bot                  | Guild Moderation            |
+| Role log   | Tạo/sửa/xóa role (tên, màu, quyền, hiện riêng, cho phép nhắc), thêm/gỡ role của thành viên                                                                                                                                                                                                 | Audit log                                 | Guild Moderation            |
+| Voice log  | Vào, rời, chuyển kênh thoại (bỏ qua bot)                                                                                                                                                                                                                                                   | Voice state                               | Guild Voice States          |
+| Member log | Đổi biệt danh; vào/rời server (kèm tuổi tài khoản)                                                                                                                                                                                                                                         | Audit log; vào/rời cần sự kiện thành viên | Vào/rời: **Server Members** |
 
 Vào/rời server chỉ chạy khi `MODERATION_MEMBER_EVENTS=true` (đã bật Server Members Intent trong Developer Portal). Đổi biệt danh và mọi loại khác không cần intent đặc quyền.
 

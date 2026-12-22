@@ -30,8 +30,6 @@ function postChannel(guild, channelId, { db, embed = false } = {}) {
     .channels.find((item) => item.id === channel.id)?.kind;
   if (!["text", "announcement"].includes(kind))
     throw fail("Chỉ đăng được vào kênh chat hoặc kênh thông báo.");
-  if (blocks.isChannelBlocked(channel, db))
-    throw fail("Kênh này đang chặn bot. Bỏ chặn ở mục Kênh chặn bot trước.");
   const permissions = guild.members.me
     ? channel.permissionsFor(guild.members.me)
     : null;

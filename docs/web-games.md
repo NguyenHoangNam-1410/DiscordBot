@@ -151,12 +151,10 @@ Nhóm admin (xem phần phân quyền bên dưới) dùng `/admin web` để nh�
 
 Thêm mục mới: khai báo trong `PAGES`/`MODULES` (`public/admin/app.js`), `PAGE_PATH`/`SCRIPTS` (`src/webGames/adminConsole.js`), thêm link và `<section>` trong `index.html`.
 
-**Kênh bot không được chat.** Quyền Administrator của bot bỏ qua mọi permission overwrite theo kênh, nên việc chặn nằm trong code:
+**Kênh chặn bot.** Chỉ chặn việc thành viên gọi bot bằng chat, kiểm tra một chỗ khi nhận tin (`src/index.js`):
 
-- Mọi `POST /channels/:id/messages`, tạo thread và tạo bài forum tới kênh bị chặn bị từ chối với mã `50013`. Thread theo kênh cha. Sửa hoặc xóa tin cũ, typing, trả lời interaction và follow-up không bị chặn.
-- Tin nhắn trong kênh bị chặn bị bỏ qua: lệnh prefix, `!steal`, tự đổi link, câu trả lời game chữ.
-- Chỉ chặn chat thường: slash command, nút bấm và mọi tin bot gửi khi xử lý chúng (kể cả game tiếp diễn sau đó) vẫn hoạt động như cũ ở kênh bị chặn.
-- Người trong nhóm admin bỏ qua danh sách chặn: lệnh chữ và mọi tin bot gửi khi phục vụ họ (kể cả `message.reply`/`channel.send`) đều đi qua. Việc này dùng `AsyncLocalStorage`, nên tin bot tự gửi theo lịch (không gắn với người dùng) vẫn bị chặn.
+- Bỏ qua trong kênh bị chặn (gồm cả thread): lệnh prefix, `!steal`, tự đổi link, câu trả lời game chữ.
+- Không chặn: slash command, nút bấm, lệnh chữ của nhóm admin và mọi tin bot chủ động gửi (thông báo, giveaway, thư cảm ơn boost, chúc mừng lên mốc, automod, log).
 
 Danh sách lưu trong `game_settings` (`blocked_channels`) theo server, áp dụng ngay, không cần khởi động lại. Kiểm tra bằng `node scripts/test-admin-console.js`.
 

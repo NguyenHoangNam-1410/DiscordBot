@@ -8,6 +8,6 @@
 - **Người gửi** chỉ ghi ở Mod log (kèm kênh, ping, nội dung, link tin), không có trên tin. Mod log tắt thì trang cảnh báo và không ghi. Người có role bị bỏ qua vẫn được ghi.
 - Ai vào được admin web đều đăng được, kể cả ping @everyone. Mỗi người chờ 5 giây giữa hai lần đăng.
 
-Bot cần quyền Xem kênh, Gửi tin nhắn, Embed Links (dạng khung) và **Mention @everyone, @here, and All Roles** (khi ping @here/@everyone hoặc role không cho phép nhắc). Kênh đang chặn bot thì không đăng được.
+Bot cần quyền Xem kênh, Gửi tin nhắn, Embed Links (dạng khung) và **Mention @everyone, @here, and All Roles** (khi ping @here/@everyone hoặc role không cho phép nhắc). Đăng được cả vào kênh nằm trong mục Kênh chặn bot.
 
 Mã: `src/announce/service.js`, `src/webGames/public/admin/announce.js`. Test: `scripts/test-announce.js`.

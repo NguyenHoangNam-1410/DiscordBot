@@ -806,12 +806,11 @@ function createAdminBackend(
   function composeChannels(guild) {
     return blocks
       .listGuildChannels(guild, db)
-      .channels.map(({ id, name, kind, botCanSend, blocked }) => ({
+      .channels.map(({ id, name, kind, botCanSend }) => ({
         id,
         name,
         kind,
         botCanSend,
-        blocked,
         postable: ["text", "announcement"].includes(kind),
       }));
   }
