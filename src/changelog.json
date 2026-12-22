@@ -8,7 +8,7 @@
     "scope": "system",
     "changes": [
       "Admin xem CPU, RAM, ổ đĩa, độ trễ, thời gian chạy và lần backup gần nhất của bot ngay trên web.",
-      "Có biểu đồ 24 giờ, 7 ngày, 30 ngày và danh sách các lần bot bị gián đoạn. Cảnh báo cũng hiện ở trang Tổng quan."
+      "Có biểu đồ 24 giờ, 7 ngày, 30 ngày và danh sách các lần bot bị gián đoạn. Trang Tổng quan cũng hiện nhanh tình trạng hệ thống và cảnh báo."
     ]
   },
   {

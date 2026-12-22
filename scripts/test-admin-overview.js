@@ -66,6 +66,8 @@ const overview = async (backend) => {
 (async () => {
   let view = await overview(createAdminBackend(client, { db }));
   assert.deepEqual(view.failed, []);
+  assert.ok([0, 1, 2].includes(view.health.status));
+  assert.ok(Number.isFinite(view.health.memory));
   assert.equal(view.stats.members.total, 120);
   assert.deepEqual(view.stats.boost, { count: 3, tier: 1 });
   assert.equal(view.stats.giveaways.running, 0);

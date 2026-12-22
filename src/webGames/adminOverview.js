@@ -71,9 +71,18 @@ async function buildOverview(
     }),
   };
 
+  let health = null;
   try {
-    for (const item of (await getHealthNow()).now.warnings)
-      warn("health", `${item.message}.`);
+    const { now } = await getHealthNow();
+    health = {
+      status: now.status,
+      cpu: now.process.cpuPercent,
+      memory: now.memory.percent,
+      disk: now.disk?.percent ?? null,
+      ping: now.discord.ping,
+      uptimeSeconds: now.process.uptimeSeconds,
+    };
+    for (const item of now.warnings) warn("health", `${item.message}.`);
   } catch (error) {
     failed.push({ name: "Health check", message: error.message });
   }
@@ -186,6 +195,7 @@ async function buildOverview(
   };
   return {
     guild: { id: guild.id, name: guild.name },
+    health,
     stats,
     features,
     warnings,

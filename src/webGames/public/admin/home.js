@@ -100,6 +100,49 @@ window.AdminHome = (kit) => {
     );
     return row;
   }
+  // Trả lời nhanh "bot có ổn không"; chi tiết nằm ở mục Health check.
+  function health() {
+    const {
+      status: level,
+      cpu,
+      memory,
+      disk,
+      ping,
+      uptimeSeconds,
+    } = data.health;
+    const link = pageLink("health", null, "st-card he-state home-health");
+    link.dataset.level = level;
+    const percent = (value) => (value == null ? "—" : Math.round(value) + "%");
+    const hours = Math.floor(uptimeSeconds / 3600);
+    const facts = el("span", "home-facts");
+    for (const [label, value] of [
+      ["CPU bot", percent(cpu)],
+      ["RAM", percent(memory)],
+      ["Ổ đĩa", percent(disk)],
+      ["Discord", ping == null ? "—" : `${number(Math.round(ping))} ms`],
+      [
+        "Đã chạy",
+        hours >= 24
+          ? `${number(Math.floor(hours / 24))} ngày`
+          : hours
+            ? `${hours} giờ`
+            : `${Math.floor(uptimeSeconds / 60)} phút`,
+      ],
+    ]) {
+      const fact = el("span", "home-fact");
+      fact.append(el("span", "muted", label), el("strong", "", value));
+      facts.append(fact);
+    }
+    link.append(
+      el(
+        "strong",
+        "",
+        ["Hệ thống ổn định", "Hệ thống cần chú ý", "Hệ thống gặp sự cố"][level],
+      ),
+      facts,
+    );
+    return link;
+  }
   function card(title, rows, empty) {
     const box = el("section", "st-card");
     const head = el("div", "st-card-head");
@@ -170,6 +213,7 @@ window.AdminHome = (kit) => {
         "Chưa có lần xử lý nào.",
       ),
     );
+    if (data.health) body.append(health());
     body.append(tiles(), grid);
   }
   return {
