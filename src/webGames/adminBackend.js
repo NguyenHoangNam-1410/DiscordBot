@@ -906,6 +906,8 @@ function createAdminBackend(
       canManageRoles: Boolean(
         guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles),
       ),
+      channels: composeChannels(guild),
+      emojis: serverEmojis(guild),
       // Nhóm theo category để loại trừ cả nhóm hoặc từng kênh bên trong.
       channelGroups: [{ id: null, name: "Không thuộc category" }]
         .concat(view.categories.map(({ id, name }) => ({ id, name })))
@@ -960,7 +962,14 @@ function createAdminBackend(
     // Cho gõ :tên: của emoji server.
     const { expandEmoji } = require("../utils/emoji");
     const emoji = expandEmoji(guild, String(input?.emoji ?? "").trim());
-    return store.setConfig(guild.id, { ...input, emoji }, userId);
+    const { prepareText, postChannel } = require("../announce/post");
+    const levelUp = input?.levelUp && {
+      ...input.levelUp,
+      message: prepareText(guild, input.levelUp.message),
+    };
+    if (levelUp?.enabled && levelUp.channelId)
+      postChannel(guild, levelUp.channelId, { db });
+    return store.setConfig(guild.id, { ...input, emoji, levelUp }, userId);
   }
   async function adjustChatPoints(guildId, input) {
     const guild = guildOf(guildId);

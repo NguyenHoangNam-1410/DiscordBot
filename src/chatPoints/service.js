@@ -69,20 +69,52 @@ function createChatPoints({
       return 0;
     const points = random(config.min, config.max);
     const total = store.earn(guild.id, author.id, points);
-    if (config.mode === "live" && config.rewards.length)
-      await syncRoles(guild, author.id, total, message.member);
+    if (config.mode === "live" && config.rewards.length) {
+      const failed = await syncRoles(guild, author.id, total, message.member);
+      // Chỉ chúc mừng mốc vừa vượt qua bằng tin này, không nhắc mốc đã đạt từ trước.
+      const reward = config.rewards.findLast(
+        (row) => row.points <= total && row.points > total - points,
+      );
+      if (reward && config.levelUp.enabled && !failed.has(reward.roleId))
+        await congratulate(message, reward, total, config).catch((error) =>
+          logger?.warn(
+            { guildId: guild.id, err: error.message, code: error.code },
+            "chat points level up message failed",
+          ),
+        );
+    }
     return points;
+  }
+  function congratulate({ guild, author, channel }, reward, total, config) {
+    const { channelId, message } = config.levelUp;
+    // Kênh đã chọn bị xóa thì gửi tại kênh đang chat.
+    const target = guild.channels.cache.get(channelId) || channel;
+    const values = {
+      user: `<@${author.id}>`,
+      roleReward: `<@&${reward.roleId}>`,
+      points: total.toLocaleString("vi-VN"),
+    };
+    return target.send({
+      content: message.replace(
+        /\{(user|roleReward|points)\}/g,
+        (_, key) => values[key],
+      ),
+      // Chỉ nhắc người vừa lên mốc, không ping cả role.
+      allowedMentions: { users: [author.id], roles: [], parse: [] },
+    });
   }
 
   // Gắn role của các mốc đã đạt. Chỉ gỡ role mốc thấp hơn khi admin chọn "chỉ giữ role cao nhất";
-  // không gỡ role mốc chưa đạt vì có thể admin tự trao.
+  // không gỡ role mốc chưa đạt vì có thể admin tự trao. Trả về các role gắn không được.
   async function syncRoles(guild, userId, total, known = null) {
     const { rewards, stack } = store.config(guild.id);
     const reached = rewards.filter((row) => row.points <= total);
-    if (!reached.length) return;
+    const failed = new Set();
+    if (!reached.length) return failed;
     const member =
       known || (await guild.members.fetch(String(userId)).catch(() => null));
-    if (!member?.roles?.cache || member.user?.bot) return;
+    if (!member?.roles?.cache || member.user?.bot)
+      return new Set(reached.map((row) => row.roleId));
     const keep = stack ? reached : reached.slice(-1);
     const change = async (action, roleId) => {
       const key = `${guild.id}:${roleId}`;
@@ -106,13 +138,13 @@ function createChatPoints({
         return false;
       }
     };
-    let ok = true;
     for (const { roleId } of keep)
-      if (!member.roles.cache.has(roleId))
-        ok = (await change("add", roleId)) && ok;
-    if (stack || !ok) return;
+      if (!member.roles.cache.has(roleId) && !(await change("add", roleId)))
+        failed.add(roleId);
+    if (stack || failed.size) return failed;
     for (const { roleId } of reached.slice(0, -1))
       if (member.roles.cache.has(roleId)) await change("remove", roleId);
+    return failed;
   }
 
   async function adjust(guild, userId, delta) {

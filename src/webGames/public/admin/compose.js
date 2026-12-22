@@ -93,7 +93,15 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
   // locked: kênh đã cố định (tin đang có trên Discord), chỉ hiện tên.
   function channelField(
     key,
-    { channels, value, disabled = false, locked = false, onPick },
+    {
+      channels,
+      value,
+      disabled = false,
+      locked = false,
+      label = "Kênh đăng",
+      hint,
+      onPick,
+    },
   ) {
     const chosen = value && channels.find((item) => item.id === value);
     const nodes = [];
@@ -117,7 +125,7 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
           refocus: false,
         }),
       );
-    return field("Kênh đăng", nodes);
+    return field(label, nodes, hint);
   }
   // Ô chèn role, kênh và bảng emoji server cho một ô nội dung.
   function insertTools(key, { roles, channels, emojis }, area) {
