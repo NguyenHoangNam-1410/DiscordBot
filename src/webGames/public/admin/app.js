@@ -758,6 +758,10 @@
     }
     const box = el("div");
     box.append(row);
+    if (value.action === "warn")
+      box.append(
+        amWarning(value, typeof target === "string" ? target : "words"),
+      );
     if (value.action === "mute" && !am.muteRole)
       box.append(
         el(
@@ -767,6 +771,39 @@
         ),
       );
     return box;
+  }
+  // Nội dung cảnh cáo; để trống thì bot dùng câu mặc định (hiện mờ trong ô).
+  function amWarning(value, kind) {
+    const { counted, emojiPanel, field, insertText } = withCompose().compose;
+    const area = el("textarea", "am-words am-warning");
+    area.placeholder = am.warnings[kind];
+    area.setAttribute(
+      "aria-label",
+      `Nội dung cảnh cáo ${value.name || { spam: "chống spam", honeypot: "kênh bẫy" }[kind]}`,
+    );
+    const tokens = el("div", "chips");
+    const user = el("button", "chip", "{user}");
+    user.type = "button";
+    user.title = "Nhắc người vi phạm";
+    user.addEventListener("click", () => insertText(area, "{user}"));
+    tokens.append(user);
+    const nodes = [
+      counted(area, am.maxWarning, {
+        value: value.warning,
+        onInput(text) {
+          value.warning = text.trim();
+          updateBars();
+        },
+      }),
+      tokens,
+    ];
+    if (am.emojis.length)
+      nodes.push(emojiPanel(am.emojis, (code) => insertText(area, code)));
+    return field(
+      "Nội dung cảnh cáo",
+      nodes,
+      "Để trống = câu mặc định. {user} là người vi phạm. Tin tự xóa sau 8 giây.",
+    );
   }
   function amPickList(
     label,
@@ -906,6 +943,7 @@
           list: [],
           action: "warn",
           duration: "10m",
+          warning: "",
         });
         renderAutomod();
       });
@@ -1403,7 +1441,14 @@
     perms: [() => perms, "/permissions", (view) => loadPerms(view)],
     commands: [() => cmds, "/commands", (view) => loadCommands(view)],
     mod: [() => mod, "/moderation", (view) => loadMod(view)],
-    automod: [() => am, "/automod", (view) => loadAutomod(view)],
+    automod: [
+      () => am,
+      "/automod",
+      async (view) => {
+        await script("compose");
+        if (!am) loadAutomod(view);
+      },
+    ],
     logs: [() => logs, "/logs", (view) => loadLogs(view)],
   };
 
@@ -1444,7 +1489,7 @@
         if (!has())
           jobs.push(
             api(path).then((view) => {
-              if (!has()) put(view);
+              if (!has()) return put(view);
             }),
           );
       }

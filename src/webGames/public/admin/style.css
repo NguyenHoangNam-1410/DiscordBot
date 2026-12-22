@@ -1078,6 +1078,12 @@ button[aria-busy="true"]:disabled {
   font: inherit;
   resize: vertical;
 }
+.log-row + .ga-field {
+  margin-top: var(--space-10);
+}
+.ga-text .am-warning {
+  min-height: 72px;
+}
 .am-number {
   width: 72px;
   padding: var(--space-8) var(--space-8);

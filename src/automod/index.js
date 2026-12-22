@@ -17,9 +17,9 @@ const RULE_TEXT = {
   honeypot: "chat vào kênh bẫy",
 };
 const WARN_TEXT = {
-  words: "tin nhắn chứa từ cấm",
-  spam: "gửi cùng một nội dung ở nhiều kênh",
-  honeypot: "chat vào kênh bẫy",
+  words: "⚠️ {user}, tin nhắn bị xóa: tin nhắn chứa từ cấm.",
+  spam: "⚠️ {user}, tin nhắn bị xóa: gửi cùng một nội dung ở nhiều kênh.",
+  honeypot: "⚠️ {user}, tin nhắn bị xóa: chat vào kênh bẫy.",
 };
 
 function createAutomod({
@@ -148,7 +148,10 @@ function createAutomod({
     if (action === "warn") {
       const warning = await message.channel
         .send({
-          content: `⚠️ <@${message.author.id}>, tin nhắn bị xóa: ${WARN_TEXT[rule]}.`,
+          content: (settings.warning || WARN_TEXT[rule]).replaceAll(
+            "{user}",
+            `<@${message.author.id}>`,
+          ),
           allowedMentions: { users: [message.author.id] },
         })
         .catch(() => null);
@@ -228,4 +231,4 @@ function createAutomod({
   return { inspect, stop, tracker };
 }
 
-module.exports = { createAutomod };
+module.exports = { createAutomod, WARN_TEXT };

@@ -13,6 +13,7 @@ const RULE_ID = /^[a-z0-9]{1,12}$/;
 const RULE_DEFAULT = Object.freeze({ action: "warn", duration: "10m" });
 const MAX_WORD_LENGTH = 64;
 const MAX_IDS = 200;
+const MAX_WARNING = 500;
 
 const DEFAULTS = Object.freeze({
   wordRules: [],
@@ -23,8 +24,15 @@ const DEFAULTS = Object.freeze({
     windowSeconds: 30,
     action: "mute",
     duration: "1h",
+    warning: "",
   },
-  honeypot: { enabled: false, channelId: null, action: "ban", duration: "1d" },
+  honeypot: {
+    enabled: false,
+    channelId: null,
+    action: "ban",
+    duration: "1d",
+    warning: "",
+  },
   exemptRoles: [],
 });
 
@@ -70,6 +78,15 @@ function normalizeConfig(input, { strict = false } = {}) {
       if (strict) throw bad(`Thời gian mute của ${label}: ${error.message}`);
       return fallback;
     }
+  };
+  // Nội dung cảnh cáo riêng; trống = câu mặc định. "{user}" là người vi phạm.
+  const warning = (value, label) => {
+    const text = typeof value === "string" ? value.trim() : "";
+    if (text.length > MAX_WARNING && strict)
+      throw bad(
+        `Nội dung cảnh cáo của ${label} dài tối đa ${MAX_WARNING} ký tự.`,
+      );
+    return text.slice(0, MAX_WARNING);
   };
   // Nhiều luật từ cấm, mỗi luật có danh sách và hành động riêng.
   // Cấu hình cũ (một luật "words") tự chuyển thành luật đầu tiên.
@@ -127,6 +144,7 @@ function normalizeConfig(input, { strict = false } = {}) {
       list,
       action: action(rule.action, RULE_DEFAULT.action, label),
       duration: duration(rule.duration, RULE_DEFAULT.duration, label),
+      warning: warning(rule.warning, label),
     });
   });
 
@@ -145,6 +163,7 @@ function normalizeConfig(input, { strict = false } = {}) {
     windowSeconds: integer(spam.windowSeconds, 30, 5, 600, "Khoảng thời gian"),
     action: action(spam.action, DEFAULTS.spam.action, "chống spam"),
     duration: duration(spam.duration, DEFAULTS.spam.duration, "chống spam"),
+    warning: warning(spam.warning, "chống spam"),
   };
 
   const honeypot = input.honeypot || {};
@@ -163,6 +182,7 @@ function normalizeConfig(input, { strict = false } = {}) {
       DEFAULTS.honeypot.duration,
       "kênh bẫy",
     ),
+    warning: warning(honeypot.warning, "kênh bẫy"),
   };
   if (strict && honeypot.enabled && !config.honeypot.channelId)
     throw bad("Chọn kênh bẫy trước khi bật.");
@@ -219,6 +239,7 @@ module.exports = {
   DEFAULTS,
   MAX_WORDS,
   MAX_RULES,
+  MAX_WARNING,
   emptyConfig,
   normalizeConfig,
   createAutomodConfig,
