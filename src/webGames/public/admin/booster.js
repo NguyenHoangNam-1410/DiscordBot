@@ -2,7 +2,7 @@
 
 // Tab Booster của trang quản trị. app.js gọi window.AdminBooster(kit).
 window.AdminBooster = (kit) => {
-  const { $, el, api, status, fold, ui } = kit;
+  const { $, el, api, status, iconButton, fold, ui } = kit;
   const { emojiPanel, insertText } = kit.compose;
   const { svg, card, showTip, hideTip } = ui;
   const RANGES = [
@@ -699,10 +699,15 @@ window.AdminBooster = (kit) => {
     row.append(
       avatar(booster),
       main,
-      button("Xóa role", "bo-remove", () => {
-        if (confirm(`Xóa role riêng "${role.name}" của ${booster.name}?`))
-          act(`/booster/roles/${booster.id}/remove`, "Đã xóa role riêng.");
-      }),
+      iconButton(
+        "trash-2",
+        "Xóa role",
+        () => {
+          if (confirm(`Xóa role riêng "${role.name}" của ${booster.name}?`))
+            act(`/booster/roles/${booster.id}/remove`, "Đã xóa role riêng.");
+        },
+        { label: `Xóa role ${role.name} của ${booster.name}`, danger: true },
+      ),
     );
     return row;
   }

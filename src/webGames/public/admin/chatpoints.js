@@ -6,6 +6,7 @@
 window.AdminChatPoints = (kit) => {
   const icon = window.AdminIcon;
   const { $, el, api, status, rolePicker, roleChip, ui, compose, fold } = kit;
+  const { iconButton } = kit;
   const { field, radios } = compose;
   const VIEWS = [
     ["overview", "chart-column", "Tổng quan"],
@@ -801,13 +802,19 @@ window.AdminChatPoints = (kit) => {
           (item) => item.roleId === row.roleId && item.points === row.points,
         )?.reached;
         const actions = el("td", "cp-row-actions");
-        const edit = button("Sửa", "ghost small", () => editReward(index));
-        edit.setAttribute("aria-label", `Sửa mốc ${number(row.points)} điểm`);
-        const remove = button("Xóa", "ghost small danger", () => {
-          draft.rewards.splice(index, 1);
-          render();
+        const edit = iconButton("pencil", "Sửa mốc", () => editReward(index), {
+          label: `Sửa mốc ${number(row.points)} điểm`,
         });
-        remove.setAttribute("aria-label", `Xóa mốc ${number(row.points)} điểm`);
+        const remove = iconButton(
+          "trash-2",
+          "Xóa mốc",
+          () => {
+            draft.rewards.splice(index, 1);
+            render();
+          },
+          { label: `Xóa mốc ${number(row.points)} điểm`, danger: true },
+        );
+        edit.disabled = remove.disabled = busy;
         actions.append(edit, remove);
         line.append(
           el("td", "cp-total", number(row.points)),

@@ -428,7 +428,7 @@ window.AdminGameConfig = (kit) => {
       },
       `help-${item.key}`,
     );
-    help.title = "Giải thích";
+    help.dataset.tip = "Giải thích";
     help.setAttribute("aria-label", `Giải thích: ${name}`);
     help.setAttribute("aria-controls", info.id);
     const show = () => {
@@ -450,7 +450,7 @@ window.AdminGameConfig = (kit) => {
       },
       `reset-${item.key}`,
     );
-    back.title = `Về mặc định: ${describe(item, String(item.fallback))}`;
+    back.dataset.tip = `Về mặc định: ${describe(item, String(item.fallback))}`;
     back.setAttribute("aria-label", `Về mặc định: ${name}`);
     wrap.append(...[control].flat(), state, back);
     const error = el("p", "gc-error");
@@ -776,7 +776,7 @@ window.AdminGameConfig = (kit) => {
         `gear-${game}`,
       );
       gear.setAttribute("aria-label", `Cấu hình ${row.label}`);
-      gear.title = `Cấu hình ${row.label}`;
+      gear.dataset.tip = `Cấu hình ${row.label}`;
       gear.setAttribute("aria-expanded", String(open));
       const last = el("td", "gc-gear-cell");
       last.append(gear);

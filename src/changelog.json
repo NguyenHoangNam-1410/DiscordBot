@@ -1,5 +1,16 @@
 [
   {
+    "id": "45bbe47d-d2bb-4fba-b68f-6cb560f5aa56",
+    "updatedAt": "2026-12-22T16:41:44.468Z",
+    "auditedAt": "2026-12-22T16:41:44.468Z",
+    "title": "Nút sửa, xóa gọn hơn trên trang quản trị web",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Nút Sửa và Xóa ở danh sách mốc role điểm chat và role riêng của Booster đổi thành icon nhỏ, rê chuột vào sẽ hiện tên nút."
+    ]
+  },
+  {
     "id": "f1296e41-dcb7-4991-ae94-4716c3d8afb7",
     "updatedAt": "2026-12-22T15:25:43.771Z",
     "auditedAt": "2026-12-22T15:25:43.771Z",
