@@ -64,6 +64,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/activity.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "activity.js")),
+      },
+    ],
+    [
       "/admin/style.css",
       {
         type: "text/css; charset=utf-8",
@@ -342,6 +349,16 @@ function createAdminConsole({
         json(res, 200, result);
         return true;
       }
+    }
+    if (route === "/stats/activity" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      const query = {};
+      for (const name of ["range", "metric", "channel"]) {
+        const value = url.searchParams.get(name);
+        if (value) query[name] = value.slice(0, 30);
+      }
+      json(res, 200, await backend.getActivityStats(current.guildId, query));
+      return true;
     }
     if (route === "/stats/members" && req.method === "GET") {
       const current = await session(req, cookieValue);

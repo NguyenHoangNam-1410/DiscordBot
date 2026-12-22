@@ -13,6 +13,7 @@ function createAdminBackend(
     emojiStats = null,
     booster = null,
     memberStats = null,
+    activity = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -21,6 +22,8 @@ function createAdminBackend(
     giveaways || require("../giveaway/service").giveaways();
   const statsService = () =>
     emojiStats || require("../emojiStats/service").emojiStats();
+  const activityService = () =>
+    activity || require("../activityStats/service").activityStats();
   const membersService = () =>
     memberStats || require("../memberStats/service").memberStats();
   function guildOf(guildId) {
@@ -637,6 +640,33 @@ function createAdminBackend(
   async function resolveUser(guildId, userId) {
     return lookupUser(guildOf(guildId), userId);
   }
+  // Thống kê hoạt động (chat/reaction/voice, heatmap) cho tab Hoạt động.
+  async function getActivityStats(guildId, query = {}) {
+    const guild = guildOf(guildId);
+    let report;
+    try {
+      report = activityService().report(guild, {
+        range: query.range || "30d",
+        metric: query.metric || "chat",
+        channelId: query.channel || null,
+      });
+    } catch (error) {
+      if (error.code === "INVALID") error.httpStatus = 400;
+      throw error;
+    }
+    const ids = new Set();
+    for (const list of Object.values(report.top))
+      for (const row of list) ids.add(row.userId);
+    const people = {};
+    for (const id of [...ids].slice(0, 30))
+      people[id] = (await lookupUser(guild, id)) || {
+        id,
+        name: id,
+        username: null,
+        avatar: null,
+      };
+    return { ...report, people };
+  }
   // Thống kê thành viên cho tab Thành viên.
   function getMemberStats(guildId, range) {
     const guild = guildOf(guildId);
@@ -769,6 +799,7 @@ function createAdminBackend(
     boosterAction,
     getEmojiStats,
     getMemberStats,
+    getActivityStats,
     canGiveaway,
     listGiveaways,
     getGiveaway,

@@ -1,5 +1,18 @@
 [
   {
+    "id": "8e73f2b1-b729-4b88-b605-06956d22d265",
+    "updatedAt": "2026-12-22T01:07:00.366Z",
+    "auditedAt": "2026-12-22T01:07:00.366Z",
+    "title": "Thống kê hoạt động",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Tab Hoạt động ở trang quản trị: số người chat, thả reaction, ngồi voice mỗi ngày; người năng động nhất.",
+      "Bản đồ nhiệt theo kênh và theo giờ trong tuần để biết kênh nào, lúc nào sôi động.",
+      "Lệnh mới /thongke hoatdong xem nhanh ngay trong Discord."
+    ]
+  },
+  {
     "id": "e5468706-ee30-413c-b782-503d0367e61f",
     "updatedAt": "2026-12-22T00:12:28.806Z",
     "auditedAt": "2026-12-22T00:12:28.806Z",

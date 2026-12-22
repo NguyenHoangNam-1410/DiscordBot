@@ -122,6 +122,9 @@ const memberStatsService = require("./memberStats/service").memberStats({
   logger,
   memberEvents: memberEventsEnabled(),
 });
+const activityService = require("./activityStats/service").activityStats({
+  logger,
+});
 const boosterService = require("./booster/service").boosters({
   logger,
   memberEvents: memberEventsEnabled(),
@@ -166,6 +169,7 @@ async function shutdown(signal, exitCode = 0) {
   emojiStats.stop();
   boosterService.stop();
   memberStatsService.stop();
+  activityService.stop();
   await serverLog.stop();
   rateLimiter.stop();
   await bankPayments.stop();
@@ -276,6 +280,7 @@ client.once(Events.ClientReady, async () => {
   emojiStats.attach(client);
   boosterService.attach(client);
   memberStatsService.attach(client);
+  activityService.attach(client);
   maintenanceTimers.push(startTimedChallengeMaintenance(client, logger));
   maintenanceTimers.push(startCommerceMaintenance(client, logger));
   maintenanceTimers.push(startBlackjackDuelMaintenance(client, logger));
