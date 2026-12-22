@@ -984,6 +984,9 @@ function createAdminBackend(
     );
     return { name: person.name, total };
   }
+  function clearVoicePoints(guildId) {
+    return chatPointsService().store.clearVoice(guildOf(guildId).id);
+  }
   const importChatPoints = (guildId) =>
     chatPointsService().importTatsu(guildOf(guildId));
   const compareChatPoints = (guildId) =>
@@ -1122,6 +1125,7 @@ function createAdminBackend(
     setChatPoints,
     adjustChatPoints,
     importChatPoints,
+    clearVoicePoints,
     compareChatPoints,
     getReactionRoles,
     saveReactionRole,

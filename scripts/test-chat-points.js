@@ -164,6 +164,7 @@ for (const channel of channels.values())
   assert.deepEqual(store.get(GUILD, A), {
     total: 20,
     earned: 20,
+    voice: 0,
     imported: 0,
     rank: 1,
   });
@@ -327,6 +328,7 @@ for (const channel of channels.values())
   assert.deepEqual(store.get(GUILD, A), {
     total: 5000,
     earned: 0,
+    voice: 0,
     imported: 5000,
     rank: 1,
   });
@@ -452,6 +454,81 @@ for (const channel of channels.values())
   );
   set({ mode: "trial" });
   assert.match((await run(interaction("top"))).content, /chưa mở/);
+
+  // ---- Voice: gộp vào tổng, lưu riêng ----
+  const ROOM = "300000000000000007";
+  const room = { id: ROOM, parentId: CAT, sent: [] };
+  room.send = async (payload) => room.sent.push(payload.content);
+  channels.set(ROOM, room);
+  const states = new Map();
+  guild.voiceStates = { cache: states };
+  const sit = (id, extra = {}) =>
+    states.set(id, { id, channelId: ROOM, member: members.get(id), ...extra });
+  const voiceClient = { guilds: { cache: new Map([[GUILD, guild]]) } };
+  const wait = async (times) => {
+    for (let i = 0; i < times; i++) await service.voiceTick(voiceClient);
+  };
+  const voiceOf = (id) => store.get(GUILD, id).voice;
+  const voice = {
+    enabled: true,
+    points: 5,
+    minutes: 2,
+    dailyMax: 12,
+    countMuted: true,
+  };
+  await service.importTatsu(guild);
+  set({ mode: "trial", voice });
+  sit(A);
+  await wait(4);
+  assert.equal(voiceOf(A), 0, "ngồi một mình");
+  sit(B, { selfDeaf: true });
+  await wait(2);
+  assert.equal(voiceOf(A), 0, "người tắt loa không được tính là có mặt");
+  sit(B, { member: { user: { bot: true } } });
+  await wait(2);
+  assert.equal(voiceOf(A), 0, "bot không được tính");
+  sit(B, { selfMute: true });
+  const start = store.get(GUILD, A).total;
+  await wait(1);
+  assert.equal(voiceOf(A), 0);
+  await wait(1);
+  assert.deepEqual([voiceOf(A), voiceOf(B)], [5, 5]);
+  assert.equal(store.get(GUILD, A).total, start + 5);
+  assert.equal(store.get(GUILD, A).earned, 0, "không ảnh hưởng so với Tatsu");
+  // Người tắt mic vẫn giúp phòng đủ 2 người dù không được cộng.
+  set({ mode: "trial", voice: { ...voice, countMuted: false } });
+  await wait(2);
+  assert.deepEqual([voiceOf(A), voiceOf(B)], [10, 5]);
+  // Trần mỗi ngày, mở lại vào ngày mới.
+  await wait(4);
+  assert.equal(voiceOf(A), 12);
+  clock += 24 * 3_600_000;
+  await wait(2);
+  assert.equal(voiceOf(A), 17);
+  // Kênh AFK, category loại trừ.
+  guild.afkChannelId = ROOM;
+  await wait(2);
+  guild.afkChannelId = null;
+  set({ mode: "trial", voice, noChannels: [CAT] });
+  await wait(2);
+  set({ mode: "trial" });
+  await wait(2);
+  assert.equal(voiceOf(A), 17);
+  // Lên mốc trong voice: chúc mừng ngay tại kênh voice.
+  const target = store.get(GUILD, A).total + 5;
+  set({ mode: "live", voice, rewards: [{ roleId: R.bronze, points: target }] });
+  members.get(A).roles.cache.clear();
+  await wait(2);
+  assert.deepEqual(roles(A), [R.bronze]);
+  assert.deepEqual(room.sent, [`<@${A}> đã đặt chân đến <@&${R.bronze}>`]);
+  assert.match(
+    (await run(interaction("xem"))).embeds[0].data.description,
+    /từ voice: \*\*22\*\*/,
+  );
+  // Gỡ điểm voice trả tổng về như cũ.
+  assert.equal(backend.clearVoicePoints(GUILD), 2);
+  assert.deepEqual([store.get(GUILD, A).total, voiceOf(A)], [start, 0]);
+  assert.throws(() => set({ voice: { ...voice, minutes: 0 } }), /phút voice/);
   console.log("chat points tests passed");
 })().catch((error) => {
   console.error(error);

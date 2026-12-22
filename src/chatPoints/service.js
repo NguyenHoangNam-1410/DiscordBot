@@ -9,6 +9,7 @@ const { selfAssignProblem } = require("../services/roleSafety");
 const REASON = "Mốc điểm chat";
 const ROLE_RETRY_MS = 10 * 60_000;
 const SWEEP_MS = 10 * 60_000;
+const VOICE_TICK_MS = 60_000;
 
 function createChatPoints({
   db,
@@ -69,29 +70,34 @@ function createChatPoints({
       return 0;
     const points = random(config.min, config.max);
     const total = store.earn(guild.id, author.id, points);
-    if (config.mode === "live" && config.rewards.length) {
-      const failed = await syncRoles(guild, author.id, total, message.member);
-      // Chỉ chúc mừng mốc vừa vượt qua bằng tin này, không nhắc mốc đã đạt từ trước.
-      const reward = config.rewards.findLast(
-        (row) => row.points <= total && row.points > total - points,
-      );
-      if (reward && config.levelUp.enabled && !failed.has(reward.roleId))
-        await congratulate(message, reward, total, config).catch((error) =>
+    await reward(guild, author.id, message.member, channel, points, total);
+    return points;
+  }
+  // Gắn role và chúc mừng sau khi vừa cộng điểm (chat hoặc voice).
+  async function reward(guild, userId, member, channel, gained, total) {
+    const config = store.config(guild.id);
+    if (config.mode !== "live" || !config.rewards.length) return;
+    const failed = await syncRoles(guild, userId, total, member);
+    // Chỉ chúc mừng mốc vừa vượt qua, không nhắc mốc đã đạt từ trước.
+    const crossed = config.rewards.findLast(
+      (row) => row.points <= total && row.points > total - gained,
+    );
+    if (crossed && config.levelUp.enabled && !failed.has(crossed.roleId))
+      await congratulate(guild, userId, channel, crossed, total).catch(
+        (error) =>
           logger?.warn(
             { guildId: guild.id, err: error.message, code: error.code },
             "chat points level up message failed",
           ),
-        );
-    }
-    return points;
+      );
   }
-  function congratulate({ guild, author, channel }, reward, total, config) {
-    const { channelId, message } = config.levelUp;
+  function congratulate(guild, userId, channel, crossed, total) {
+    const { channelId, message } = store.config(guild.id).levelUp;
     // Kênh đã chọn bị xóa thì gửi tại kênh đang chat.
     const target = guild.channels.cache.get(channelId) || channel;
     const values = {
-      user: `<@${author.id}>`,
-      roleReward: `<@&${reward.roleId}>`,
+      user: `<@${userId}>`,
+      roleReward: `<@&${crossed.roleId}>`,
       points: total.toLocaleString("vi-VN"),
     };
     return target.send({
@@ -100,8 +106,91 @@ function createChatPoints({
         (_, key) => values[key],
       ),
       // Chỉ nhắc người vừa lên mốc, không ping cả role.
-      allowedMentions: { users: [author.id], roles: [], parse: [] },
+      allowedMentions: { users: [userId], roles: [], parse: [] },
     });
+  }
+
+  // ---- Voice -------------------------------------------------------------------
+  const minutes = new Map(); // guild:user → số phút voice chưa đổi ra điểm
+  let ticking = false;
+  // Chạy mỗi phút. Bot chỉ biết ai ngồi trong kênh, không biết ai đang nói, nên chống treo
+  // máy bằng điều kiện: từ 2 người không tắt loa trở lên, và trần điểm mỗi ngày.
+  async function voiceTick(client) {
+    if (ticking) return;
+    ticking = true;
+    try {
+      const present = new Set();
+      for (const guild of client.guilds.cache.values()) {
+        const config = store.config(guild.id);
+        if (config.mode === "off" || !config.voice.enabled) continue;
+        await voiceGuild(guild, config, present);
+      }
+      for (const key of minutes.keys())
+        if (!present.has(key)) minutes.delete(key);
+    } finally {
+      ticking = false;
+    }
+  }
+  async function voiceGuild(guild, config, present) {
+    const { voice, noChannels, noRoles } = config;
+    const rooms = new Map();
+    for (const state of [...guild.voiceStates.cache.values()]) {
+      if (!state.channelId) continue;
+      present.add(`${guild.id}:${state.id}`);
+      const channel = guild.channels.cache.get(state.channelId);
+      if (
+        !channel ||
+        channel.id === guild.afkChannelId ||
+        noChannels.includes(channel.id) ||
+        (channel.parentId && noChannels.includes(channel.parentId)) ||
+        state.selfDeaf ||
+        state.serverDeaf
+      )
+        continue;
+      const member =
+        state.member || (await guild.members.fetch(state.id).catch(() => null));
+      if (!member || member.user.bot) continue;
+      if (!rooms.has(channel)) rooms.set(channel, []);
+      rooms.get(channel).push({ state, member });
+    }
+    for (const [channel, people] of rooms) {
+      if (people.length < 2) continue;
+      for (const { state, member } of people) {
+        const silent = state.selfMute || state.serverMute || state.suppress;
+        if (
+          (silent && !voice.countMuted) ||
+          noRoles.some((id) => member.roles.cache.has(id)) ||
+          isMuted(guild.id, state.id)
+        )
+          continue;
+        const key = `${guild.id}:${state.id}`;
+        const count = (minutes.get(key) || 0) + 1;
+        if (count < voice.minutes) {
+          minutes.set(key, count);
+          continue;
+        }
+        minutes.delete(key);
+        const { gained, total } = store.earnVoice(
+          guild.id,
+          state.id,
+          voice.points,
+          voice.dailyMax,
+        );
+        if (gained)
+          await reward(guild, state.id, member, channel, gained, total);
+      }
+    }
+  }
+  function startVoice(client) {
+    const timer = setInterval(
+      () =>
+        voiceTick(client).catch((error) =>
+          logger?.warn({ err: error.message }, "voice points failed"),
+        ),
+      VOICE_TICK_MS,
+    );
+    timer.unref?.();
+    return timer;
   }
 
   // Gắn role của các mốc đã đạt. Chỉ gỡ role mốc thấp hơn khi admin chọn "chỉ giữ role cao nhất";
@@ -209,6 +298,8 @@ function createChatPoints({
   return {
     store,
     onMessage,
+    voiceTick,
+    startVoice,
     syncRoles,
     adjust,
     importTatsu,

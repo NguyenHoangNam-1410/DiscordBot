@@ -507,7 +507,7 @@ function createAdminConsole({
       return true;
     }
     const pointsRoute = route.match(
-      /^\/chat-points(?:\/(adjust|import|compare))?$/,
+      /^\/chat-points(?:\/(adjust|import|compare|clear-voice))?$/,
     );
     if (pointsRoute && req.method === "POST") {
       const current = await session(req, cookieValue);
@@ -518,6 +518,8 @@ function createAdminConsole({
         result = await backend.adjustChatPoints(current.guildId, input);
       else if (action === "import")
         result = await backend.importChatPoints(current.guildId);
+      else if (action === "clear-voice")
+        result = await backend.clearVoicePoints(current.guildId);
       else if (action === "compare")
         result = await backend.compareChatPoints(current.guildId);
       else await backend.setChatPoints(current.guildId, input, current.userId);

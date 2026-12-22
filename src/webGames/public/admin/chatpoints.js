@@ -58,6 +58,7 @@ window.AdminChatPoints = (kit) => {
       noChannels: config.noChannels.filter((id) => known.has(id)).sort(),
       noRoles: config.noRoles.filter(roleById),
       rewards: config.rewards.map((row) => ({ ...row })),
+      voice: { ...config.voice },
       levelUp: {
         ...config.levelUp,
         channelId: view.channels.some(
@@ -78,16 +79,16 @@ window.AdminChatPoints = (kit) => {
   }
 
   // ---- Cách tính ---------------------------------------------------------------
-  function numberInput(key, label, max) {
+  function numberInput(key, label, max, target = draft) {
     const input = el("input", "am-duration");
     input.type = "number";
     input.min = key === "cooldownSeconds" ? 0 : 1;
     input.max = max;
-    input.value = draft[key];
+    input.value = target[key];
     input.disabled = busy;
     input.setAttribute("aria-label", label);
     input.addEventListener("input", () => {
-      draft[key] = input.value === "" ? "" : Number(input.value);
+      target[key] = input.value === "" ? "" : Number(input.value);
       refresh();
     });
     return input;
@@ -152,6 +153,82 @@ window.AdminChatPoints = (kit) => {
       ),
     );
     box.append(form);
+    return box;
+  }
+
+  // ---- Voice -------------------------------------------------------------------
+  function voiceCard() {
+    const { voice } = draft;
+    const box = ui.card(
+      "Điểm voice",
+      "Cộng vào cùng tổng điểm. Chỉ tính khi kênh có từ 2 người không tắt loa; không tính bot và kênh AFK. Kênh và role loại trừ bên dưới áp dụng cho cả voice.",
+    );
+    box.append(
+      check("Cộng điểm khi ngồi voice", voice.enabled, false, (on) => {
+        voice.enabled = on;
+        render();
+      }),
+    );
+    if (voice.enabled) {
+      const form = el("div", "cp-form");
+      form.append(
+        field(
+          "Mức cộng",
+          inline(
+            numberInput("points", "Điểm voice", data.limits.points, voice),
+            el("span", "muted", "điểm mỗi"),
+            numberInput(
+              "minutes",
+              "Số phút voice",
+              data.limits.voiceMinutes,
+              voice,
+            ),
+            el("span", "muted", "phút"),
+          ),
+        ),
+        field(
+          "Tối đa mỗi người mỗi ngày",
+          inline(
+            numberInput(
+              "dailyMax",
+              "Điểm voice tối đa mỗi ngày",
+              data.limits.voiceDaily,
+              voice,
+            ),
+            el("span", "muted", "điểm"),
+          ),
+          "Bot không biết ai đang nói nên trần này là cách chính để hạn chế treo máy. Tính lại lúc 0 giờ.",
+        ),
+        check("Tính cả người tắt mic", voice.countMuted, false, (on) => {
+          voice.countMuted = on;
+          render();
+        }),
+      );
+      box.append(form);
+    }
+    const total = data.summary.voice;
+    if (total) {
+      const actions = el("div", "ga-actions");
+      actions.append(
+        el("span", "muted", `Đã cộng ${number(total)} điểm voice.`),
+        button("Gỡ hết điểm voice", "ghost small danger", () => {
+          if (
+            !confirm(
+              `Trừ ${number(total)} điểm voice khỏi tổng điểm của mọi người? Role đã nhận vẫn giữ.`,
+            )
+          )
+            return;
+          run("/clear-voice", {}, (view) => {
+            takeScores(view);
+            status(
+              `✅ Đã gỡ điểm voice của ${number(view.result)} người.`,
+              "ok",
+            );
+          });
+        }),
+      );
+      box.append(actions);
+    }
     return box;
   }
 
@@ -512,7 +589,7 @@ window.AdminChatPoints = (kit) => {
     const { people } = data.summary;
     if (
       !confirm(
-        `Nhập điểm từ Tatsu?${people ? ` Điểm hiện có của ${number(people)} người trong bot sẽ bị thay bằng điểm Tatsu, kể cả phần admin đã cộng/trừ.` : ""}`,
+        `Nhập điểm từ Tatsu?${people ? ` Điểm hiện có của ${number(people)} người trong bot sẽ bị thay bằng điểm Tatsu, kể cả điểm voice và phần admin đã cộng/trừ.` : ""}`,
       )
     )
       return;
@@ -676,6 +753,9 @@ window.AdminChatPoints = (kit) => {
           "cp-name" + (row.person ? "" : " muted"),
           row.person?.name || `Đã rời server · ${row.userId}`,
         ),
+        ...(row.voice
+          ? [el("span", "muted cp-voice", `voice ${number(row.voice)}`)]
+          : []),
         el("strong", "cp-total", number(row.total)),
       );
       line.addEventListener("click", () => {
@@ -733,7 +813,13 @@ window.AdminChatPoints = (kit) => {
     const grid = el("div", "cp-grid");
     const left = el("div", "cp-col");
     const right = el("div", "cp-col");
-    left.append(rulesCard(), excludeCard(), rewardsCard(), levelUpCard());
+    left.append(
+      rulesCard(),
+      voiceCard(),
+      excludeCard(),
+      rewardsCard(),
+      levelUpCard(),
+    );
     right.append(tatsuCard(), boardCard());
     grid.append(left, right);
     const bar = el("div", "ga-actions ga-bar");

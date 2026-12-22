@@ -289,6 +289,7 @@ client.once(Events.ClientReady, async () => {
       .healthHistory({ logger })
       .start(client),
   );
+  maintenanceTimers.push(chatPointsService.startVoice(client));
   maintenanceTimers.push(startTimedChallengeMaintenance(client, logger));
   maintenanceTimers.push(startCommerceMaintenance(client, logger));
   maintenanceTimers.push(startBlackjackDuelMaintenance(client, logger));
