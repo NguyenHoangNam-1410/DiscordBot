@@ -3,6 +3,7 @@
 // Trang Reaction role: danh sách bảng, soạn emoji → role, đăng, sửa và xóa tin.
 // app.js gọi window.AdminReactionRole(kit).
 window.AdminReactionRole = (kit) => {
+  const icon = window.AdminIcon;
   const { $, el, api, status, rolePicker, roleChip, compose } = kit;
   const { field, radios } = compose;
   const MODES = [
@@ -46,7 +47,7 @@ window.AdminReactionRole = (kit) => {
   // ---- Danh sách ---------------------------------------------------------------
   function list(body) {
     const head = el("div", "ga-head");
-    const create = el("button", "primary", "＋ Tạo bảng");
+    const create = el("button", "primary", [icon("plus"), "Tạo bảng"]);
     create.type = "button";
     create.addEventListener("click", () => open(null));
     head.append(el("h2", "", "Reaction role"), create);
@@ -108,7 +109,7 @@ window.AdminReactionRole = (kit) => {
         const line = el("div");
         text().inline(
           line,
-          `${item.emoji || "❔"} → ${item.roleId ? `<@&${item.roleId}>` : "…"}`,
+          `${item.emoji || "?"} → ${item.roleId ? `<@&${item.roleId}>` : "…"}`,
           false,
         );
         lines.append(line);
@@ -198,7 +199,7 @@ window.AdminReactionRole = (kit) => {
           refocus: false,
         }),
       );
-    const remove = el("button", "ghost small", "×");
+    const remove = el("button", "ghost small", [icon("x")]);
     remove.type = "button";
     remove.disabled = busy;
     remove.setAttribute("aria-label", `Xóa dòng ${index + 1}`);
@@ -215,7 +216,7 @@ window.AdminReactionRole = (kit) => {
     draft.items.forEach((item, index) => rows.append(itemRow(item, index)));
     const nodes = [rows];
     if (draft.items.length < data.limits.items) {
-      const add = el("button", "chip rr-add", "＋ Thêm dòng");
+      const add = el("button", "chip rr-add", [icon("plus"), "Thêm dòng"]);
       add.type = "button";
       add.disabled = busy;
       add.addEventListener("click", () => {
@@ -345,13 +346,9 @@ window.AdminReactionRole = (kit) => {
     const had = current;
     run("/reaction-roles" + (had.id ? "/" + had.id : ""), draft, (view) => {
       open(view.panels.find((panel) => panel.id === view.savedId));
-      if (view.warnings.length)
-        status("⚠️ " + view.warnings.join(" "), "error");
+      if (view.warnings.length) status(view.warnings.join(" "), "error");
       else
-        status(
-          had.live ? "✅ Đã cập nhật bảng." : "✅ Đã đăng bảng vào kênh.",
-          "ok",
-        );
+        status(had.live ? "Đã cập nhật bảng." : "Đã đăng bảng vào kênh.", "ok");
     });
   }
   function removePanel() {
@@ -364,12 +361,12 @@ window.AdminReactionRole = (kit) => {
       return;
     run(`/reaction-roles/${current.id}/delete`, {}, () => {
       current = draft = null;
-      status("✅ Đã xóa bảng.", "ok");
+      status("Đã xóa bảng.", "ok");
     });
   }
   function editor(body) {
     const head = el("div", "ga-head");
-    const back = el("button", "ghost small", "← Danh sách");
+    const back = el("button", "ghost small", [icon("arrow-left"), "Danh sách"]);
     back.type = "button";
     back.disabled = busy;
     back.addEventListener("click", () => {

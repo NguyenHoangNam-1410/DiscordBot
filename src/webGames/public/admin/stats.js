@@ -2,6 +2,7 @@
 
 // Thống kê → Emoji & sticker. app.js gọi window.AdminStats(kit); phần dùng chung nằm ở stats-ui.js.
 window.AdminStats = (kit) => {
+  const icon = window.AdminIcon;
   const { $, el, api, status, ui } = kit;
   const { number, showTip, hideTip, card, selectField, columnChart } = ui;
   const day = ui.fullDay;
@@ -84,7 +85,7 @@ window.AdminStats = (kit) => {
     return el(
       "span",
       "st-glyph st-glyph-text" + size,
-      item.key.startsWith("u:") ? item.name : "🏷️",
+      item.key.startsWith("u:") ? item.name : [icon("sticker")],
     );
   }
   function itemLabel(item) {
@@ -391,7 +392,9 @@ window.AdminStats = (kit) => {
       meta.push(kindLabel);
       if (!item.server && !item.key.startsWith("u:")) meta.push("ngoài server");
       if (item.type === "emoji" && item.uses)
-        meta.push(`💬 ${number(item.messages)} · 👆 ${number(item.reactions)}`);
+        meta.push(
+          `${number(item.messages)} trong tin · ${number(item.reactions)} reaction`,
+        );
       if (item.users) meta.push(`${number(item.users)} người`);
       meta.push(item.lastDay ? `gần nhất ${day(item.lastDay)}` : "chưa dùng");
       name.append(el("span", "st-rank-meta", meta.join(" · ")));
@@ -471,7 +474,7 @@ window.AdminStats = (kit) => {
         el(
           "p",
           "muted",
-          `💬 trong tin ${number(item.messages)} · 👆 reaction ${number(item.reactions)}`,
+          `${number(item.messages)} trong tin · ${number(item.reactions)} reaction`,
         ),
       );
     box.append(info);

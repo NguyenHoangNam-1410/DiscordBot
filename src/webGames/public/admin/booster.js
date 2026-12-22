@@ -688,10 +688,10 @@ window.AdminBooster = (kit) => {
         el("span", "", "Icon chờ duyệt:"),
         img,
         button("Duyệt", "ghost small", () =>
-          act(`/booster/icons/${booster.id}/approve`, "✅ Đã duyệt icon."),
+          act(`/booster/icons/${booster.id}/approve`, "Đã duyệt icon."),
         ),
         button("Từ chối", "ghost small", () =>
-          act(`/booster/icons/${booster.id}/reject`, "✅ Đã từ chối icon."),
+          act(`/booster/icons/${booster.id}/reject`, "Đã từ chối icon."),
         ),
       );
       main.append(pending);
@@ -701,7 +701,7 @@ window.AdminBooster = (kit) => {
       main,
       button("Xóa role", "bo-remove", () => {
         if (confirm(`Xóa role riêng "${role.name}" của ${booster.name}?`))
-          act(`/booster/roles/${booster.id}/remove`, "✅ Đã xóa role riêng.");
+          act(`/booster/roles/${booster.id}/remove`, "Đã xóa role riêng.");
       }),
     );
     return row;
@@ -1061,7 +1061,7 @@ window.AdminBooster = (kit) => {
                 body: "{}",
               });
               status(
-                `Đã gửi thử: kênh ${result.channel ? "✓" : "✗"} · DM ${result.dm ? "✓" : "✗ (tắt hoặc bị chặn)"}.`,
+                `Kết quả gửi thử: kênh ${result.channel ? "đã gửi" : "không gửi"} · DM ${result.dm ? "đã gửi" : "không gửi (tắt hoặc bị chặn)"}.`,
                 "ok",
               );
             } catch (error) {
@@ -1178,7 +1178,7 @@ window.AdminBooster = (kit) => {
         body: JSON.stringify({ config: draft }),
       });
       apply(view);
-      status("✅ Đã lưu cấu hình Booster.", "ok");
+      status("Đã lưu cấu hình Booster.", "ok");
     } catch (error) {
       status(error.message, "error");
     } finally {

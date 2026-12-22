@@ -224,7 +224,7 @@ window.AdminAnnounce = (kit) => {
       });
       draft = { ...draft, title: "", content: "" };
       status(
-        `✅ Đã đăng vào #${channel?.name || ""}.` +
+        `Đã đăng vào #${channel?.name || ""}.` +
           (result.logged ? "" : " Mod log đang tắt nên chưa ghi người gửi."),
         "ok",
       );

@@ -2,14 +2,7 @@
 
 (() => {
   const $ = (id) => document.getElementById(id);
-  const ICONS = {
-    text: "#",
-    announcement: "📢",
-    voice: "🔊",
-    stage: "🎙️",
-    forum: "💬",
-    media: "🖼️",
-  };
+  const icon = window.AdminIcon;
   const KIND_LABELS = {
     announcement: "Thông báo",
     voice: "Kênh thoại",
@@ -29,15 +22,27 @@
   let aboveSaved = new Set();
   let aboveDraft = new Set();
 
-  function el(tag, className, text) {
+  // content: chữ, hoặc mảng gồm icon và chữ (chữ được bọc span để có khoảng cách với icon).
+  function el(tag, className, content) {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
+    if (Array.isArray(content))
+      node.append(
+        ...content.map((part) =>
+          typeof part === "string" ? el("span", "", part) : part,
+        ),
+      );
+    else if (content !== undefined) node.textContent = content;
     return node;
   }
   function status(text, kind = "") {
     const box = $("status");
-    box.textContent = text || "";
+    box.replaceChildren();
+    if (text) {
+      if (kind)
+        box.append(icon(kind === "ok" ? "circle-check" : "triangle-alert"));
+      box.append(el("span", "", text));
+    }
     box.className = "notice" + (kind ? " " + kind : "");
   }
   // Vệt chạy ngang dưới thanh trên cùng khi còn việc đang tải hoặc đang lưu.
@@ -132,7 +137,7 @@
         (blocked ? " blocked" : "") +
         (blocked !== saved.has(channel.id) ? " changed" : ""),
     );
-    item.append(el("span", "icon", ICONS[channel.kind] || "#"));
+    item.append(el("span", "icon", [icon(icon.channel(channel.kind))]));
     const info = el("span", "info");
     info.append(el("div", "name", channel.name));
     const badges = el("div", "badges");
@@ -223,12 +228,14 @@
     if (role.color) node.style.setProperty("--role", role.color);
     else node.classList.add("plain");
   }
+  // Kênh và danh mục có icon riêng, role có chấm màu.
+  const roleMark = (role) => (role.icon ? icon(role.icon) : el("span", "dot"));
   function roleChip(role, key, editable, onRemove) {
     const chip = el("span", "role-chip");
     paintRole(chip, role);
-    chip.append(el("span", "dot"), el("span", "role-name", role.name));
+    chip.append(roleMark(role), el("span", "role-name", role.name));
     if (editable) {
-      const remove = el("button", "remove", "×");
+      const remove = el("button", "remove", [icon("x")]);
       remove.type = "button";
       remove.setAttribute("aria-label", `Bỏ role ${role.name}`);
       remove.addEventListener(
@@ -252,7 +259,7 @@
     const box = el("div", "role-picker");
     const input = el("input", "picker");
     input.type = "search";
-    input.placeholder = options?.placeholder || "＋ Tìm role để thêm…";
+    input.placeholder = options?.placeholder || "Tìm role để thêm…";
     input.autocomplete = "off";
     input.setAttribute("role", "combobox");
     input.setAttribute("aria-expanded", "false");
@@ -263,7 +270,7 @@
     const list = el("ul", "role-options");
     list.setAttribute("role", "listbox");
     list.hidden = true;
-    box.append(input, list);
+    box.append(icon("search", "picker-icon"), input, list);
     let matches = [],
       active = 0;
     const choose = (role) => {
@@ -305,7 +312,7 @@
         const item = el("li", "role-option");
         item.setAttribute("role", "option");
         paintRole(item, role);
-        item.append(el("span", "dot"), el("span", "role-name", role.name));
+        item.append(roleMark(role), el("span", "role-name", role.name));
         if (role.administrator)
           item.append(el("span", "badge", "Administrator"));
         if (role.note) item.append(el("span", "badge", role.note));
@@ -460,7 +467,7 @@
       const first = el(
         "option",
         "",
-        free.length ? "＋ Thêm lệnh cần giới hạn…" : "Đã thêm mọi lệnh",
+        free.length ? "Thêm lệnh cần giới hạn…" : "Đã thêm mọi lệnh",
       );
       first.value = "";
       select.append(first);
@@ -552,7 +559,7 @@
             modDraft = item.id;
             renderMod();
           },
-          placeholder: role ? "Tìm role khác…" : "＋ Tìm role để chọn…",
+          placeholder: role ? "Tìm role khác…" : "Tìm role để chọn…",
           emptyAll: "Không còn role nào dùng được.",
         }),
       );
@@ -735,7 +742,8 @@
       .filter((channel) => channel.kind !== "voice" && channel.kind !== "stage")
       .map((channel) => ({
         id: channel.id,
-        name: "#" + channel.name,
+        name: channel.name,
+        icon: icon.channel(channel.kind),
         color: null,
       }));
   function renderAutomod() {
@@ -811,7 +819,7 @@
     if (!amDraft.wordRules.length)
       body.append(el("p", "muted", "Chưa có luật nào."));
     if (amDraft.wordRules.length < 20) {
-      const add = el("button", "ghost am-add", "＋ Thêm luật");
+      const add = el("button", "ghost am-add", [icon("plus"), "Thêm luật"]);
       add.type = "button";
       add.addEventListener("click", () => {
         const next =
@@ -867,7 +875,7 @@
         amChannels(),
         amDraft.spam.channels,
         (list) => (amDraft.spam.channels = list),
-        "＋ Tìm kênh…",
+        "Tìm kênh…",
         "Để trống = mọi kênh.",
       ),
     );
@@ -902,11 +910,10 @@
     pick.append(select);
     trap.append(pick, amAction("honeypot"));
     trap.append(
-      el(
-        "p",
-        "log-note",
-        "⚠️ Chỉ chọn kênh trống, không ai dùng. Mọi tin nhắn của người thường ở kênh này đều bị xử lý.",
-      ),
+      el("p", "log-note", [
+        icon("triangle-alert"),
+        "Chỉ chọn kênh trống, không ai dùng. Mọi tin nhắn của người thường ở kênh này đều bị xử lý.",
+      ]),
     );
     body.append(trap);
 
@@ -927,7 +934,7 @@
         am.roles,
         amDraft.exemptRoles,
         (list) => (amDraft.exemptRoles = list),
-        "＋ Tìm role…",
+        "Tìm role…",
         "Chưa có role nào.",
       ),
     );
@@ -1070,12 +1077,14 @@
     const channels = [
       ...logs.categories.map((category) => ({
         id: category.id,
-        name: "📁 " + category.name,
+        name: category.name,
+        icon: "folder",
         color: null,
       })),
       ...logs.channels.map((channel) => ({
         id: channel.id,
-        name: (channel.kind === "voice" ? "🔊 " : "#") + channel.name,
+        name: channel.name,
+        icon: icon.channel(channel.kind),
         color: null,
       })),
     ];
@@ -1084,16 +1093,11 @@
         "ignoredChannels",
         "Kênh bị bỏ qua",
         channels,
-        "＋ Tìm kênh hoặc danh mục…",
+        "Tìm kênh hoặc danh mục…",
       ),
     );
     card.append(
-      ignoreEditor(
-        "ignoredRoles",
-        "Role bị bỏ qua",
-        logs.roles,
-        "＋ Tìm role…",
-      ),
+      ignoreEditor("ignoredRoles", "Role bị bỏ qua", logs.roles, "Tìm role…"),
     );
     if (
       JSON.stringify([logDraft.ignoredChannels, logDraft.ignoredRoles]) !==
@@ -1452,7 +1456,7 @@
             body: JSON.stringify({ config: amDraft }),
           }),
         );
-        status("✅ Đã lưu automod. Áp dụng ngay.", "ok");
+        status("Đã lưu automod. Áp dụng ngay.", "ok");
         return;
       }
       if (tab === "logs") {
@@ -1462,7 +1466,7 @@
             body: JSON.stringify({ config: logDraft }),
           }),
         );
-        status("✅ Đã lưu cấu hình nhật ký. Áp dụng ngay.", "ok");
+        status("Đã lưu cấu hình nhật ký. Áp dụng ngay.", "ok");
         return;
       }
       if (tab === "mod") {
@@ -1472,7 +1476,7 @@
             body: JSON.stringify({ muteRoleId: modDraft }),
           }),
         );
-        status("✅ Đã lưu cấu hình kiểm duyệt.", "ok");
+        status("Đã lưu cấu hình kiểm duyệt.", "ok");
         return;
       }
       if (tab === "perms") {
@@ -1490,7 +1494,7 @@
             body: JSON.stringify({ grants }),
           }),
         );
-        status("✅ Đã lưu phân quyền. Áp dụng ngay cho mọi lệnh.", "ok");
+        status("Đã lưu phân quyền. Áp dụng ngay cho mọi lệnh.", "ok");
         return;
       }
       const view = await api("/channels", {
@@ -1498,7 +1502,7 @@
         body: JSON.stringify({ blocked: [...draft] }),
       });
       load(view);
-      status("✅ Đã lưu. Bot áp dụng ngay, không cần khởi động lại.", "ok");
+      status("Đã lưu. Bot áp dụng ngay, không cần khởi động lại.", "ok");
     } catch (error) {
       status(error.message, "error");
     } finally {

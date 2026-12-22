@@ -169,10 +169,10 @@ async function testWeb(backend) {
       );
     }
     const html = await (await fetch(origin + "/admin/")).text();
-    // Mỗi mục có URL riêng, cùng trả về index.html; trang chỉ nạp sẵn app.js.
+    // Mỗi mục có URL riêng, cùng trả về index.html; trang chỉ nạp sẵn bộ icon và app.js.
     assert.deepEqual(
       [...html.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1]),
-      ["/admin/app.js"],
+      ["/admin/icons.js", "/admin/app.js"],
     );
     const links = [...html.matchAll(/href="(\/admin\/[^".]*)"/g)].map(
       (match) => match[1],

@@ -25,7 +25,9 @@ window.AdminActivity = (kit) => {
   const metricInfo = () => METRICS.find(([key]) => key === data.metric);
   const channelName = (channel) =>
     channel.name
-      ? (channel.voice ? "🔊 " : "# ") + channel.name
+      ? channel.voice
+        ? `${channel.name} (voice)`
+        : "#" + channel.name
       : "Kênh đã xóa";
 
   // ---- Bộ lọc ----------------------------------------------------------------------

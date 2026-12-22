@@ -3,6 +3,7 @@
 // Dùng chung cho các trang soạn tin (Thông báo, Reaction role, thư Booster):
 // ô nhập, chọn kênh, chèn role/kênh/emoji và xem trước kiểu Discord.
 window.AdminCompose = ({ el, rolePicker, roleChip }) => {
+  const icon = window.AdminIcon;
   // Chèn chữ tại con trỏ rồi báo như người dùng vừa gõ.
   function insertText(area, text) {
     const start = area.selectionStart ?? area.value.length;
@@ -39,7 +40,8 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
   }
   const channelItem = (channel) => ({
     id: channel.id,
-    name: (channel.kind === "announcement" ? "📢 " : "#") + channel.name,
+    name: channel.name,
+    icon: icon.channel(channel.kind),
     color: null,
     note: channel.botCanSend === false ? "Bot không gửi được" : "",
   });
@@ -132,7 +134,7 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
         roles: roles.map((role) => ({ ...role, note: "" })),
         taken: () => false,
         onChoose: (role) => insert(`<@&${role.id}>`),
-        placeholder: "＋ Chèn role…",
+        placeholder: "Chèn role…",
         ariaLabel: "Chèn role vào nội dung",
         refocus: false,
       }),
@@ -140,7 +142,7 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
         roles: channels.map((item) => ({ ...channelItem(item), note: "" })),
         taken: () => false,
         onChoose: (channel) => insert(`<#${channel.id}>`),
-        placeholder: "＋ Chèn kênh…",
+        placeholder: "Chèn kênh…",
         ariaLabel: "Chèn kênh vào nội dung",
         refocus: false,
       }),

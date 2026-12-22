@@ -19,6 +19,7 @@ const OAUTH_MS = 10 * 60_000;
 const PAGE_PATH =
   /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|announce|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
+  "icons",
   "app",
   "home",
   "health",
