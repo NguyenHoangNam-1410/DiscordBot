@@ -21,6 +21,7 @@ window.AdminChatPoints = (kit) => {
   let busy = false;
   let compared = null;
   let channelQuery = "";
+  let fixedChannel = false; // đang chọn "Kênh chỉ định" cho tin lên mốc
   const opened = new Set(); // category đang mở
   const adjust = { userId: "", delta: "" };
 
@@ -57,7 +58,16 @@ window.AdminChatPoints = (kit) => {
       noChannels: config.noChannels.filter((id) => known.has(id)).sort(),
       noRoles: config.noRoles.filter(roleById),
       rewards: config.rewards.map((row) => ({ ...row })),
+      levelUp: {
+        ...config.levelUp,
+        channelId: view.channels.some(
+          (channel) => channel.id === config.levelUp.channelId,
+        )
+          ? config.levelUp.channelId
+          : null,
+      },
     };
+    fixedChannel = Boolean(draft.levelUp.channelId);
     savedJson = JSON.stringify(draft);
   }
   function refresh() {
@@ -373,6 +383,108 @@ window.AdminChatPoints = (kit) => {
     return box;
   }
 
+  // ---- Tin lên mốc ---------------------------------------------------------------
+  function messagePreview() {
+    const box = el("div", "ga-preview cp-preview");
+    box.id = "cp-preview";
+    const top = draft.rewards.find((row) => roleById(row.roleId));
+    const sample = draft.levelUp.message
+      .replaceAll("{user}", "**@Thành viên**")
+      .replaceAll("{roleReward}", top ? `<@&${top.roleId}>` : "**@Role mốc**")
+      .replaceAll("{points}", number(top?.points || 5000));
+    box.append(
+      el("div", "ga-preview-label", "Xem trước"),
+      compose.text(data).rich(sample || "…"),
+    );
+    return box;
+  }
+  function levelUpCard() {
+    const { levelUp } = draft;
+    const box = ui.card(
+      "Tin chúc mừng lên mốc",
+      "Gửi khi thành viên vừa chat đủ điểm và nhận được role. Người đã đủ điểm từ trước chỉ nhận role, không có tin.",
+    );
+    box.append(
+      check("Gửi tin khi lên mốc", levelUp.enabled, false, (on) => {
+        levelUp.enabled = on;
+        render();
+      }),
+    );
+    if (!levelUp.enabled) return box;
+    const area = el("textarea", "am-words");
+    area.setAttribute("aria-label", "Nội dung tin lên mốc");
+    const tokens = el("div", "chips");
+    for (const [token, label] of [
+      ["{user}", "Người lên mốc"],
+      ["{roleReward}", "Role nhận được"],
+      ["{points}", "Số điểm"],
+    ]) {
+      const chip = button(token, "chip", () => compose.insertText(area, token));
+      chip.title = label;
+      tokens.append(chip);
+    }
+    const form = el("div", "cp-form");
+    form.append(
+      field("Nội dung", [
+        compose.counted(area, data.limits.message, {
+          value: levelUp.message,
+          disabled: busy,
+          onInput(value) {
+            levelUp.message = value;
+            $("cp-preview")?.replaceWith(messagePreview());
+            refresh();
+          },
+        }),
+        tokens,
+        ...(data.emojis.length
+          ? [
+              compose.emojiPanel(data.emojis, (code) =>
+                compose.insertText(area, code),
+              ),
+            ]
+          : []),
+      ]),
+      field(
+        "Nơi gửi",
+        radios(
+          "cp-place",
+          "Nơi gửi",
+          [
+            ["here", "Ngay kênh vừa cán mốc"],
+            ["fixed", "Kênh chỉ định"],
+          ],
+          fixedChannel ? "fixed" : "here",
+          (value) => {
+            fixedChannel = value === "fixed";
+            if (!fixedChannel) levelUp.channelId = null;
+            render();
+          },
+        ),
+        fixedChannel
+          ? ""
+          : "Bot gửi tại kênh có tin nhắn giúp thành viên đủ điểm.",
+      ),
+      ...(fixedChannel
+        ? [
+            compose.channelField("cp-channel", {
+              label: "Kênh chỉ định",
+              hint: levelUp.channelId ? "" : "Hãy chọn kênh trước khi lưu.",
+              channels: data.channels,
+              value: levelUp.channelId,
+              disabled: busy,
+              onPick(id) {
+                levelUp.channelId = id;
+                render();
+              },
+            }),
+          ]
+        : []),
+      messagePreview(),
+    );
+    box.append(form);
+    return box;
+  }
+
   // ---- Tatsu -------------------------------------------------------------------
   async function run(path, payload, done) {
     if (busy) return;
@@ -599,6 +711,8 @@ window.AdminChatPoints = (kit) => {
 
   function save() {
     if (!dirty()) return;
+    if (draft.levelUp.enabled && fixedChannel && !draft.levelUp.channelId)
+      return status("Hãy chọn kênh gửi tin lên mốc.", "error");
     run("", draft, (view) => {
       take({ ...view, board: data.board });
       status("✅ Đã lưu cấu hình điểm chat.", "ok");
@@ -619,7 +733,7 @@ window.AdminChatPoints = (kit) => {
     const grid = el("div", "cp-grid");
     const left = el("div", "cp-col");
     const right = el("div", "cp-col");
-    left.append(rulesCard(), excludeCard(), rewardsCard());
+    left.append(rulesCard(), excludeCard(), rewardsCard(), levelUpCard());
     right.append(tatsuCard(), boardCard());
     grid.append(left, right);
     const bar = el("div", "ga-actions ga-bar");

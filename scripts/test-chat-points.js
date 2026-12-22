@@ -228,14 +228,60 @@ for (const channel of channels.values())
   await say(A); // 30
   assert.deepEqual(roles(A), []);
   set({ mode: "live", rewards: [bronze, gold] });
+  const posts = [];
+  for (const channel of channels.values())
+    channel.send = async (payload) => posts.push([channel.id, payload]);
   clock += 60_000;
   await say(A); // 40: đủ cả hai mốc
+  // Mốc Đồng đã đạt từ trước nên chỉ có tin cho mốc Vàng, tại kênh đang chat, không ping role.
+  assert.deepEqual(posts, [
+    [
+      CHAT,
+      {
+        content: `<@${A}> đã đặt chân đến <@&${R.gold}>`,
+        allowedMentions: { users: [A], roles: [], parse: [] },
+      },
+    ],
+  ]);
   assert.deepEqual(roles(A), [R.bronze, R.gold]);
   // Chỉ giữ role cao nhất.
   set({ mode: "live", stack: false, rewards: [bronze, gold] });
   clock += 60_000;
   await say(A);
   assert.deepEqual(roles(A), [R.gold]);
+  assert.equal(posts.length, 1, "không nhắc lại mốc cũ");
+  // Kênh riêng và {points}; role gắn lỗi hoặc tắt tin thì không gửi.
+  const goal = (n, levelUp) =>
+    set({
+      mode: "live",
+      rewards: [{ roleId: R.bronze, points: n }],
+      levelUp: {
+        enabled: true,
+        channelId: null,
+        message: "{points}",
+        ...levelUp,
+      },
+    });
+  goal(60, { channelId: GAME });
+  clock += 60_000;
+  await say(A); // 60
+  assert.deepEqual([posts[1][0], posts[1][1].content], [GAME, "60"]);
+  members.get(A).roles.cache.clear();
+  goal(70, { enabled: false });
+  clock += 60_000;
+  await say(A);
+  members.get(A).roles.cache.clear();
+  goal(80);
+  members.get(A).fail = true;
+  clock += 60_000;
+  await say(A);
+  members.get(A).fail = false;
+  assert.equal(posts.length, 2);
+  clock += 11 * 60_000;
+  assert.throws(() => goal(90, { message: " " }), /nội dung/);
+  assert.throws(() => goal(90, { channelId: CAT }), /Chỉ đăng được/);
+  set({ mode: "live", stack: false, rewards: [bronze, gold] });
+
   // Gắn role lỗi: vẫn cộng điểm, không thử lại liên tục.
   members.get(B).fail = true;
   await service.adjust(guild, B, 30);

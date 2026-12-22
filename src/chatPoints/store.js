@@ -15,7 +15,9 @@ const LIMITS = Object.freeze({
   channels: 100,
   roles: 25,
   total: 1_000_000_000,
+  message: 1_000,
 });
+const DEFAULT_MESSAGE = "{user} đã đặt chân đến {roleReward}";
 const DEFAULTS = Object.freeze({
   mode: "off",
   min: 10,
@@ -27,6 +29,12 @@ const DEFAULTS = Object.freeze({
   noRoles: [],
   stack: true,
   rewards: [],
+  // channelId null = gửi ngay tại kênh thành viên đang chat.
+  levelUp: Object.freeze({
+    enabled: true,
+    channelId: null,
+    message: DEFAULT_MESSAGE,
+  }),
 });
 const fail = (message) =>
   Object.assign(new Error(message), { code: "INVALID", httpStatus: 400 });
@@ -79,6 +87,15 @@ function normalizeConfig(input) {
     throw fail("Mỗi role chỉ dùng cho 1 mốc.");
   if (new Set(rewards.map((row) => row.points)).size < rewards.length)
     throw fail("Có 2 mốc trùng số điểm.");
+  // Cấu hình lưu từ trước chưa có phần này thì dùng mặc định.
+  const levelUp = { ...DEFAULTS.levelUp, ...input.levelUp };
+  const message = String(levelUp.message ?? "").trim();
+  if (message.length > LIMITS.message)
+    throw fail(`Tin lên mốc tối đa ${LIMITS.message} ký tự (kể cả mã emoji).`);
+  if (levelUp.enabled && !message) throw fail("Hãy nhập nội dung tin lên mốc.");
+  const channelId = levelUp.channelId ? String(levelUp.channelId) : null;
+  if (channelId && !/^\d{17,20}$/.test(channelId))
+    throw fail("Kênh gửi tin lên mốc không hợp lệ.");
   return {
     mode: input.mode,
     min,
@@ -95,6 +112,11 @@ function normalizeConfig(input) {
     noRoles: ids(input.noRoles, LIMITS.roles, "Role không tính điểm"),
     stack: input.stack !== false,
     rewards,
+    levelUp: {
+      enabled: Boolean(levelUp.enabled),
+      channelId,
+      message: message || DEFAULT_MESSAGE,
+    },
   };
 }
 

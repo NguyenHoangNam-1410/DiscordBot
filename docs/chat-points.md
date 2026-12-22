@@ -6,6 +6,7 @@ Thành viên chat được cộng điểm, xem hạng bằng `/diemchat xem` và
 - **Cách cộng:** ngẫu nhiên trong khoảng đã đặt, mỗi người chờ đủ thời gian mới được cộng tiếp. Không tính bot, webhook, lệnh (`COMMAND_PREFIX`, `t!`), tin bị automod chặn, người đang bị mute.
 - **Loại trừ:** cả category (kể cả kênh tạo sau này) hoặc từng kênh; thread theo kênh chứa nó. Có thể loại trừ theo role.
 - **Role theo mốc:** gắn ở lần được cộng điểm kế tiếp hoặc khi admin cộng điểm. Không dùng được role có quyền quản trị, role được cấp quyền trong bot, role cao hơn bot. Bot không tự gỡ role của mốc chưa đạt.
+- **Tin chúc mừng:** gửi khi tin chat vừa đưa người đó qua mốc và role đã gắn được; tại kênh đang chat hoặc kênh cố định. Biến: `{user}`, `{roleReward}`, `{points}`. Ping người lên mốc, không ping role. Người đã đủ điểm từ trước chỉ nhận role.
 
 ## Chuyển từ Tatsu
 
