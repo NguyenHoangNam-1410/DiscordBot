@@ -17,7 +17,7 @@ Bot đếm emoji/sticker người dùng trong server từ khi tính năng đư�
 - `/thongke sticker [khoang] [kieu] [sapxep] [nguoidung] [sticker]`
 - Khoảng: Hôm nay, 7/30/90 ngày, Toàn bộ. `sapxep: Ít nhất` gồm cả emoji/sticker của server chưa ai dùng.
 - Ai được dùng lệnh: trang quản trị → Phân quyền → Lệnh tự chọn (`/thongke`).
-- Trang quản trị (`/admin web`) → **Thống kê**: biểu đồ theo ngày/tuần/tháng tách Unicode/tĩnh/động, tỷ lệ theo kiểu và nguồn, xếp hạng có tìm kiếm, người dùng nhiều nhất, chọn khoảng ngày tùy ý; bấm một emoji hoặc một người để xem chi tiết.
+- Trang quản trị (`/admin web`) → **Thống kê → Emoji & sticker**: biểu đồ theo ngày/tuần/tháng tách Unicode/tĩnh/động, tỷ lệ theo kiểu và nguồn, xếp hạng có tìm kiếm, người dùng nhiều nhất, chọn khoảng ngày tùy ý; bấm một emoji hoặc một người để xem chi tiết.
 
 ## Kỹ thuật
 

@@ -1,6 +1,6 @@
 # Thống kê thành viên
 
-Tab **Thành viên** ở `/admin web` và lệnh `/thongke thanhvien` (ai được dùng: chỉnh ở Lệnh tự chọn).
+Trang **Thống kê → Thành viên** ở `/admin web` và lệnh `/thongke thanhvien` (ai được dùng: chỉnh ở Lệnh tự chọn).
 
 ## Bot ghi lại gì
 

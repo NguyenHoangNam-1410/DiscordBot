@@ -53,6 +53,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/stats-ui.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "stats-ui.js")),
+      },
+    ],
+    [
       "/admin/stats.js",
       {
         type: "text/javascript; charset=utf-8",

@@ -233,7 +233,7 @@ async function testWeb({ service, guild }) {
     assert.equal(response.status, 200);
     assert.match(
       await (await fetch(origin + "/admin/")).text(),
-      /data-tab="members"/,
+      /data-stats-view="members"/,
     );
     response = await fetch(origin + "/api/admin/stats/members");
     assert.equal(response.status, 401);

@@ -1,9 +1,10 @@
 "use strict";
 
-// Tab Thống kê (emoji & sticker) của trang quản trị. app.js gọi window.AdminStats(kit).
+// Thống kê → Emoji & sticker. app.js gọi window.AdminStats(kit); phần dùng chung nằm ở stats-ui.js.
 window.AdminStats = (kit) => {
-  const { $, el, api, status } = kit;
-  const SVG = "http://www.w3.org/2000/svg";
+  const { $, el, api, status, ui } = kit;
+  const { number, svg, showTip, hideTip, card, selectField } = ui;
+  const day = ui.fullDay;
   const KINDS = [
     ["unicode", "Unicode"],
     ["static", "Tĩnh"],
@@ -34,21 +35,12 @@ window.AdminStats = (kit) => {
   let shown = PAGE;
   let search = "";
   let loading = 0;
-  let resizeTimer = null;
 
-  const number = (value) => Number(value || 0).toLocaleString("vi-VN");
-  const day = (value) => (value ? value.split("-").reverse().join("/") : "—");
   const fold = (text) =>
     String(text || "")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
-  function svg(tag, attrs = {}) {
-    const node = document.createElementNS(SVG, tag);
-    for (const [key, value] of Object.entries(attrs))
-      node.setAttribute(key, String(value));
-    return node;
-  }
   function chipGroup(label, options, value, onPick) {
     const group = el("div", "filters");
     group.setAttribute("role", "group");
@@ -69,6 +61,7 @@ window.AdminStats = (kit) => {
   function set(patch) {
     q = { ...q, ...patch };
     shown = PAGE;
+    if (patch.range) ui.shareRange(patch.range);
     load();
   }
 
@@ -96,38 +89,6 @@ window.AdminStats = (kit) => {
   }
   function itemLabel(item) {
     return item.key.startsWith("u:") ? item.name : `:${item.name}:`;
-  }
-
-  // ---- Tooltip dùng chung ---------------------------------------------------
-  let tip = null;
-  function showTip(event, lines) {
-    if (!tip) {
-      tip = el("div", "st-tip");
-      tip.setAttribute("role", "tooltip");
-      document.body.append(tip);
-    }
-    tip.replaceChildren(
-      ...lines.map(([text, swatch, strong]) => {
-        const row = el("div", "st-tip-row");
-        if (swatch) row.append(el("span", "st-swatch k-" + swatch));
-        row.append(el(strong ? "strong" : "span", "", text));
-        return row;
-      }),
-    );
-    tip.hidden = false;
-    const pad = 12;
-    const box = tip.getBoundingClientRect();
-    let x = event.clientX + pad;
-    let y = event.clientY + pad;
-    if (x + box.width > window.innerWidth - 8)
-      x = event.clientX - box.width - pad;
-    if (y + box.height > window.innerHeight - 8)
-      y = event.clientY - box.height - pad;
-    tip.style.left = Math.max(8, x) + "px";
-    tip.style.top = Math.max(8, y) + "px";
-  }
-  function hideTip() {
-    if (tip) tip.hidden = true;
   }
 
   // ---- Biểu đồ cột chồng theo thời gian ------------------------------------
@@ -286,53 +247,19 @@ window.AdminStats = (kit) => {
   // ---- Khung chính ----------------------------------------------------------
   function tiles() {
     const t = data.totals;
-    const what = data.type === "sticker" ? "sticker" : "emoji";
-    const row = el("div", "st-tiles");
-    const tile = (label, value, note) => {
-      const box = el("div", "st-tile");
-      box.append(
-        el("p", "st-tile-label", label),
-        el("p", "st-tile-value", value),
-      );
-      if (note) box.append(el("p", "st-tile-note", note));
-      return box;
-    };
-    row.append(
-      tile("Tổng lượt dùng", number(t.uses)),
-      tile(
-        `${what[0].toUpperCase() + what.slice(1)} khác nhau`,
-        number(t.distinct),
-      ),
-      tile("Người dùng", number(t.users)),
-    );
+    const what = data.type === "sticker" ? "Sticker" : "Emoji";
+    const items = [
+      ["Tổng lượt dùng", number(t.uses)],
+      [`${what} khác nhau`, number(t.distinct)],
+      ["Người dùng", number(t.users)],
+    ];
     if (!data.userId)
-      row.append(
-        tile(
-          `${what === "emoji" ? "Emoji" : "Sticker"} server chưa dùng`,
-          number(t.unusedServerAssets),
-          `trên ${number(t.serverAssets)} ${what} của server`,
-        ),
-      );
-    return row;
-  }
-  // Dropdown gọn cho thanh lọc; giá trị khác mặc định được tô nổi để dễ thấy.
-  function selectField(label, options, value, onPick, fallback = "") {
-    const wrap = el("label", "st-field");
-    wrap.append(el("span", "st-field-label", label));
-    const select = el(
-      "select",
-      "st-select" + (value !== fallback ? " st-select-on" : ""),
-    );
-    for (const [key, text] of options) {
-      const option = el("option", "", text);
-      option.value = key;
-      option.selected = key === value;
-      select.append(option);
-    }
-    select.name = label;
-    select.addEventListener("change", () => onPick(select.value));
-    wrap.append(select);
-    return wrap;
+      items.push([
+        `${what} server chưa dùng`,
+        number(t.unusedServerAssets),
+        `trên ${number(t.serverAssets)} ${what.toLowerCase()} của server`,
+      ]);
+    return ui.tiles(items);
   }
   function isDefault() {
     const base = fresh();
@@ -341,21 +268,7 @@ window.AdminStats = (kit) => {
     );
   }
   function filters() {
-    const bar = el("div", "st-toolbar");
-    bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", "Bộ lọc thống kê");
-    const row = el("div", "st-toolbar-row");
-    row.append(
-      selectField(
-        "Loại",
-        [
-          ["emoji", "Emoji"],
-          ["sticker", "Sticker"],
-        ],
-        q.type,
-        (type) => set({ type, kind: "", source: "", key: "" }),
-        "emoji",
-      ),
+    const fields = [
       selectField(
         "Khoảng",
         RANGES,
@@ -373,7 +286,17 @@ window.AdminStats = (kit) => {
         },
         "30d",
       ),
-    );
+      selectField(
+        "Loại",
+        [
+          ["emoji", "Emoji"],
+          ["sticker", "Sticker"],
+        ],
+        q.type,
+        (type) => set({ type, kind: "", source: "", key: "" }),
+        "emoji",
+      ),
+    ];
     if (q.range === "custom") {
       const input = (name, label, value) => {
         const wrap = el("label", "st-field st-field-date");
@@ -387,12 +310,12 @@ window.AdminStats = (kit) => {
         wrap.append(field);
         return wrap;
       };
-      row.append(
+      fields.push(
         input("from", "Từ ngày", q.from),
         input("to", "Đến ngày", q.to),
       );
     }
-    row.append(
+    fields.push(
       selectField(
         "Kiểu",
         [
@@ -404,7 +327,7 @@ window.AdminStats = (kit) => {
       ),
     );
     if (q.type === "emoji")
-      row.append(
+      fields.push(
         selectField(
           "Nguồn",
           [
@@ -432,26 +355,19 @@ window.AdminStats = (kit) => {
         if (id) set({ user: id });
         else status("Nhập ID hoặc mention người dùng (17–20 chữ số).", "error");
       });
-      row.append(form);
+      fields.push(form);
     }
-    if (!isDefault()) {
-      const reset = el("button", "st-reset", "Đặt lại");
-      reset.type = "button";
-      reset.addEventListener("click", () => set(fresh()));
-      row.append(reset);
-    }
-    bar.append(row);
-    const active = el("div", "st-active");
+    const active = [];
     if (q.user) {
       const person = data?.people?.[q.user];
-      active.append(
+      active.push(
         removable(`Người dùng: ${person?.name || q.user}`, person?.avatar, () =>
           set({ user: "" }),
         ),
       );
     }
     if (q.key)
-      active.append(
+      active.push(
         removable(
           data?.detail
             ? `Đang xem: ${itemLabel(data.detail)}`
@@ -460,16 +376,12 @@ window.AdminStats = (kit) => {
           () => set({ key: "" }),
         ),
       );
-    if (data)
-      active.append(
-        el(
-          "span",
-          "st-range muted",
-          `${data.range.label}${data.range.from ? ` · ${day(data.range.from)} → ${day(data.range.to)}` : ""}`,
-        ),
-      );
-    bar.append(active);
-    return bar;
+    return ui.toolbar({
+      fields,
+      active,
+      range: data?.range,
+      onReset: isDefault() ? null : () => set(fresh()),
+    });
   }
   function removable(text, avatar, onRemove) {
     const chip = el("span", "st-pill");
@@ -486,14 +398,6 @@ window.AdminStats = (kit) => {
     close.addEventListener("click", onRemove);
     chip.append(close);
     return chip;
-  }
-  function card(title, note) {
-    const box = el("section", "st-card");
-    const head = el("div", "st-card-head");
-    head.append(el("h3", "", title));
-    if (note) head.append(el("p", "muted", note));
-    box.append(head);
-    return box;
   }
   function kindsForChart() {
     if (q.key && data.detail)
@@ -513,15 +417,8 @@ window.AdminStats = (kit) => {
           : "Mỗi cột là 1 tháng",
     );
     const kinds = kindsForChart();
-    if (kinds.length > 1) {
-      const legend = el("div", "st-legend");
-      for (const [kind, label] of kinds) {
-        const item = el("span", "st-legend-item");
-        item.append(el("span", "st-swatch k-" + kind), el("span", "", label));
-        legend.append(item);
-      }
-      box.append(legend);
-    }
+    if (kinds.length > 1)
+      box.append(ui.legend(kinds.map(([kind, label]) => ["k-" + kind, label])));
     const host = el("div", "st-chart");
     box.append(host);
     requestAnimationFrame(() => columnChart(host, data.series, kinds));
@@ -658,13 +555,7 @@ window.AdminStats = (kit) => {
       const row = el("li");
       const button = el("button", "st-user");
       button.type = "button";
-      if (person.avatar) {
-        const img = el("img", "st-avatar");
-        img.src = person.avatar;
-        img.alt = "";
-        img.loading = "lazy";
-        button.append(img);
-      } else button.append(el("span", "st-avatar st-avatar-empty"));
+      button.append(ui.avatar(person));
       const name = el("span", "st-user-name");
       name.append(el("span", "", person.name));
       if (person.username)
@@ -716,47 +607,26 @@ window.AdminStats = (kit) => {
     return box;
   }
 
-  // Thanh lọc dính ngay dưới thanh tiêu đề trang (cao khác nhau trên điện thoại/máy tính).
-  function stickTop() {
-    const top = document.querySelector(".top");
-    $("stats-body").style.setProperty(
-      "--st-top",
-      (top ? top.getBoundingClientRect().height : 0) + "px",
-    );
-  }
   function render() {
-    const body = $("stats-body");
-    // Giữ chỗ con trỏ trên dropdown vừa đổi sau khi vẽ lại.
-    const focused = body.contains(document.activeElement)
-      ? document.activeElement.name
-      : null;
-    body.replaceChildren();
-    const head = el("div", "intro");
-    head.append(el("h2", "", "Thống kê emoji & sticker"));
-    head.append(
-      el(
-        "p",
-        "muted",
-        (data?.since
-          ? `Ghi nhận từ ${day(data.since)}`
-          : "Chưa có dữ liệu — bot bắt đầu đếm từ khi bật tính năng") +
-          ". Không tính tin và reaction của bot; mỗi emoji tính 1 lần trong một tin nhắn; reaction trên tin của bot không tính.",
-      ),
-    );
-    body.append(head, filters());
-    stickTop();
-    if (focused)
-      body
-        .querySelector(`.st-toolbar [name="${CSS.escape(focused)}"]`)
-        ?.focus();
-    if (!data) return;
-    if (q.key && data.detail) body.append(detailCard());
-    else body.append(tiles());
-    const grid = el("div", "st-grid" + (q.key || q.user ? " st-grid-one" : ""));
-    grid.append(timeCard());
-    if (!q.key) grid.append(shareCard());
-    if (!q.user) grid.append(usersCard());
-    body.append(grid, rankingCard());
+    const content = [];
+    if (data) {
+      content.push(q.key && data.detail ? detailCard() : tiles());
+      const grid = el(
+        "div",
+        "st-grid" + (q.key || q.user ? " st-grid-one" : ""),
+      );
+      grid.append(timeCard());
+      if (!q.key) grid.append(shareCard());
+      if (!q.user) grid.append(usersCard());
+      content.push(grid, rankingCard());
+    }
+    ui.mount($("emoji-body"), {
+      about:
+        "Emoji và sticker nào được dùng nhiều, ít. Không tính bot và reaction trên tin của bot; mỗi emoji tính 1 lần trong một tin nhắn.",
+      since: data ? data.since : undefined,
+      bar: filters(),
+      content,
+    });
   }
 
   async function load() {
@@ -767,7 +637,7 @@ window.AdminStats = (kit) => {
       if ((key === "from" || key === "to") && q.range !== "custom") continue;
       params.set(key, value);
     }
-    $("stats-body").classList.add("st-loading");
+    $("emoji-body").classList.add("st-loading");
     try {
       const view = await api("/stats/emoji?" + params.toString());
       if (ticket !== loading) return;
@@ -778,25 +648,24 @@ window.AdminStats = (kit) => {
       if (ticket !== loading) return;
       status(error.message, "error");
     } finally {
-      if (ticket === loading) $("stats-body").classList.remove("st-loading");
+      if (ticket === loading) $("emoji-body").classList.remove("st-loading");
     }
     if (ticket === loading) render();
   }
 
-  window.addEventListener("resize", () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      stickTop();
-      const host = document.querySelector("#stats-body .st-chart");
-      if (host && data && !$("stats-panel").hidden)
-        columnChart(host, data.series, kindsForChart());
-    }, 150);
+  ui.onResize($("emoji-body"), () => {
+    const host = $("emoji-body").querySelector(".st-chart");
+    if (host && data) columnChart(host, data.series, kindsForChart());
   });
 
   return {
     async show() {
-      if (!data) await load();
-      else render();
+      const range =
+        q.range === "custom" ? q.range : ui.pickRange(RANGES, q.range);
+      if (!data || range !== q.range) {
+        q = { ...q, range };
+        await load();
+      } else render();
     },
     reset() {
       q = fresh();
