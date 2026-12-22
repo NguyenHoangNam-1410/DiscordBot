@@ -40,7 +40,24 @@
     box.textContent = text || "";
     box.className = "notice" + (kind ? " " + kind : "");
   }
-  async function api(path, options = {}) {
+  // Vệt chạy ngang dưới thanh trên cùng khi còn việc đang tải hoặc đang lưu.
+  // Chờ 150 ms mới hiện để không nhấp nháy với yêu cầu nhanh.
+  let loadingJobs = 0;
+  let loadingTimer = null;
+  async function withLoading(job) {
+    if (!loadingJobs++)
+      loadingTimer = setTimeout(() => ($("loadbar").hidden = false), 150);
+    try {
+      return await job();
+    } finally {
+      if (!--loadingJobs) {
+        clearTimeout(loadingTimer);
+        $("loadbar").hidden = true;
+      }
+    }
+  }
+  const api = (path, options) => withLoading(() => request(path, options));
+  async function request(path, options = {}) {
     const response = await fetch("/api/admin" + path, {
       credentials: "same-origin",
       headers: options.body ? { "Content-Type": "application/json" } : {},
@@ -1175,7 +1192,6 @@
     stats: { path: "stats", label: "Thống kê", panel: "stats-panel" },
   };
   const STATS_VIEWS = ["activity", "members", "emoji", "chatbot"];
-  const LOADING = "Đang tải…";
   let limited = false; // chỉ có quyền Giveaway
   let guildName = "";
   const pathOf = (name, sub) =>
@@ -1308,7 +1324,7 @@
   const modules = {};
   async function use(name) {
     const [files, create] = MODULES[name];
-    await Promise.all(files.map(script));
+    await withLoading(() => Promise.all(files.map(script)));
     return (modules[name] ||= create());
   }
   // Các mục nằm sẵn trong app.js: dữ liệu tải một lần, giữ bản nháp khi chuyển mục.
@@ -1351,8 +1367,6 @@
     if (name === "stats") markStatsView();
     statsUi?.hideTip();
     updateBars();
-    // Chỉ báo đang tải khi chờ lâu, để không nhấp nháy.
-    const waiting = setTimeout(() => status(LOADING), 300);
     const here = () => tab === name && (name !== "stats" || statsView === sub);
     try {
       const jobs = [];
@@ -1375,9 +1389,6 @@
       await Promise.all(jobs);
     } catch (error) {
       if (here()) status(error.message, "error");
-    } finally {
-      clearTimeout(waiting);
-      if ($("status").textContent === LOADING) status("");
     }
     updateBars();
   }
@@ -1619,5 +1630,5 @@
       event.preventDefault();
   });
   setInterval(tickSession, 30_000);
-  start();
+  withLoading(start);
 })();
