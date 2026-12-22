@@ -345,7 +345,7 @@ function createWebServer({
     }
     if (
       admin &&
-      /^\/admin(?:\/|\/app\.js|\/giveaway\.js|\/stats\.js|\/booster\.js|\/members\.js|\/activity\.js|\/gameconfig\.js|\/style\.css|\/giveaway(?:\/\d{1,9})?)?$/.test(
+      /^\/admin(?:\/|\/app\.js|\/giveaway\.js|\/stats\.js|\/booster\.js|\/members\.js|\/activity\.js|\/gameconfig\.js|\/login\.js|\/style\.css|\/giveaway(?:\/\d{1,9})?)?$/.test(
         url.pathname,
       ) &&
       (await admin.handle(req, res, url, { json, body, allowed, cookieValue }))
@@ -353,6 +353,14 @@ function createWebServer({
       return;
     if (!url.pathname.startsWith("/api/"))
       return json(res, 404, { error: "Không tìm thấy trang." });
+    // Callback OAuth là điều hướng cross-site từ discord.com; tự kiểm tra bằng state + cookie.
+    if (
+      admin &&
+      req.method === "GET" &&
+      url.pathname.startsWith("/api/admin/oauth/") &&
+      (await admin.handle(req, res, url, { json, body, allowed, cookieValue }))
+    )
+      return;
     if (req.method === "POST" && req.headers.origin !== config.origin)
       return json(res, 403, { error: "Nguồn truy cập không hợp lệ." });
     if (req.headers["sec-fetch-site"] === "cross-site")

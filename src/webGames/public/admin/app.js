@@ -1414,8 +1414,16 @@
     }
   }
   async function start() {
-    const ticket = new URLSearchParams(location.hash.slice(1)).get("ticket");
-    if (ticket) history.replaceState(null, "", location.pathname);
+    const hash = new URLSearchParams(location.hash.slice(1));
+    const ticket = hash.get("ticket");
+    const loginError = hash.get("error");
+    const picking = hash.has("pick");
+    if (location.hash) history.replaceState(null, "", location.pathname);
+    if (picking) {
+      $("session-info").textContent = "Chọn server";
+      await login?.pick();
+      return;
+    }
     try {
       if (ticket)
         await api("/login", {
@@ -1442,6 +1450,7 @@
     } catch (error) {
       $("session-info").textContent = "Chưa đăng nhập";
       status(error.message, "error");
+      await login?.show(loginError);
     }
   }
 
@@ -1517,7 +1526,10 @@
     $("savebar").hidden = true;
     $("logout").hidden = true;
     $("session-info").textContent = "Đã đăng xuất";
-    status("Đã đăng xuất. Dùng /admin web trong Discord để mở lại.");
+    status(
+      "Đã đăng xuất. Đăng nhập bằng Discord hoặc dùng /admin web để mở lại.",
+    );
+    await login?.show();
   });
   window.addEventListener("beforeunload", (event) => {
     if (
@@ -1579,6 +1591,7 @@
     api,
     status,
   });
+  const login = window.AdminLogin?.({ $, el, api, status });
   const booster = window.AdminBooster?.({
     $,
     el,
