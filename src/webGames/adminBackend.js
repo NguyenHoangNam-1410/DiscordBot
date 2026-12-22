@@ -996,11 +996,16 @@ function createAdminBackend(
       { getAutomod, getLogs, lookupUser, getHealthNow },
     );
   }
-  const guildName = (guildId) => guildOf(guildId).name;
+  const guildIcon = (guild) =>
+    guild.iconURL?.({ extension: "png", size: 128 }) || null;
+  function guildInfo(guildId) {
+    const guild = guildOf(guildId);
+    return { name: guild.name, icon: guildIcon(guild) };
+  }
   return {
     getOverview,
     getHealth,
-    guildName,
+    guildInfo,
     getAnnounce,
     getReactionRoles,
     saveReactionRole,

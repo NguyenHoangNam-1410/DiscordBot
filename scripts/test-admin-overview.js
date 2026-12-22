@@ -81,6 +81,16 @@ const overview = async (backend) => {
     "mod",
   ]);
 
+  // Tên và avatar server cho thanh tiêu đề.
+  const backend = createAdminBackend(client, { db });
+  assert.deepEqual(backend.guildInfo(GUILD), {
+    name: "Server thử",
+    icon: null,
+  });
+  guild.iconURL = ({ size }) =>
+    `https://cdn.discordapp.com/icons/x.png?${size}`;
+  assert.match(backend.guildInfo(GUILD).icon, /x\.png\?128$/);
+
   // Bật mod log và role mute thì hết cảnh báo; có lịch sử xử lý.
   const store = serverLogStore();
   const config = store.config(GUILD);
