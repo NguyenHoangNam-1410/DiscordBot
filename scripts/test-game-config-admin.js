@@ -276,10 +276,7 @@ async function testWeb() {
   const origin = config2.origin;
   try {
     assert.equal((await fetch(origin + "/admin/gameconfig.js")).status, 200);
-    assert.match(
-      await (await fetch(origin + "/admin/")).text(),
-      /app\.js/,
-    );
+    assert.match(await (await fetch(origin + "/admin/")).text(), /app\.js/);
     assert.equal((await fetch(origin + "/api/admin/game-config")).status, 401);
     const ticket = web.issueAdminTicket(GUILD, ADMIN).split("#ticket=")[1];
     let response = await fetch(origin + "/api/admin/login", {
