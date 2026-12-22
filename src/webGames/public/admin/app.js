@@ -1321,6 +1321,7 @@
   async function save() {
     const button = $("save");
     button.disabled = true;
+    button.setAttribute("aria-busy", "true");
     try {
       if (tab === "commands") {
         loadCommands(
@@ -1402,6 +1403,7 @@
       status(error.message, "error");
     } finally {
       button.disabled = false;
+      button.removeAttribute("aria-busy");
     }
   }
   async function start() {

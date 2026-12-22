@@ -12,6 +12,7 @@ const {
 } = require("discord.js");
 const pino = require("pino");
 const { db } = require("./db");
+const { clientCacheOptions } = require("./clientCache");
 
 const { loadCommands } = require("./commandRegistry");
 const monitoring = require("./services/monitoringService");
@@ -100,6 +101,7 @@ const moderation = moderationRuntime(logger);
 // Partial để nhận sự kiện sửa/xóa tin không còn trong cache (nội dung cũ lấy từ SQLite).
 const client = new Client({
   intents,
+  ...clientCacheOptions(),
   partials: [
     Partials.Message,
     Partials.GuildMember,
