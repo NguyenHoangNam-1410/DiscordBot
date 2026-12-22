@@ -184,7 +184,15 @@ async function buildOverview(
       warn("points", "Có role mốc điểm chat mà bot không gắn được.");
   });
   part("Booster", () => {
-    const { store } = booster();
+    const { store, levelInfo } = booster();
+    const { tier, earned, short, margin } = levelInfo(guild);
+    if (short)
+      warn(
+        "booster",
+        `Thiếu ${short} boost để giữ Level ${tier}, server có thể tụt xuống Level ${earned}.`,
+      );
+    else if (margin === 0)
+      warn("booster", `Vừa đủ Level ${tier}, mất 1 boost là thiếu.`);
     const { thanks } = store.config(guild.id);
     feature(
       "booster",

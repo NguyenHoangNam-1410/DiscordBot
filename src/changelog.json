@@ -1,5 +1,34 @@
 [
   {
+    "id": "3ac2c5bc-110d-4d86-bb53-1192cc2bd22f",
+    "updatedAt": "2026-12-22T14:32:33.822Z",
+    "auditedAt": "2026-12-22T14:32:33.822Z",
+    "title": "Trang Booster dễ theo dõi hơn trên admin web",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Sửa lỗi hiện số boost âm (ví dụ -2 boost) khi Discord còn giữ tạm Level cũ, cả trên admin web và /booster thongtin. Giờ ghi rõ còn thiếu bao nhiêu boost để giữ Level.",
+      "Thêm thanh tiến trình Level và cảnh báo nguy cơ tụt Level. Kênh báo mất boost cũng nhận tin khi thiếu boost giữ Level và khi server đã tụt Level.",
+      "Biểu đồ tách rõ số thật và số ước tính, thêm khoảng 7 ngày.",
+      "Danh sách Booster có tìm kiếm, sắp xếp và lọc theo role riêng. Role riêng có bảng quản lý kèm trạng thái boost và thời gian ân hạn còn lại.",
+      "Thư cảm ơn xem trước ngay khi gõ, có nút chèn biến và emoji. Nhật ký lọc theo loại sự kiện và hiện tên thành viên."
+    ]
+  },
+  {
+    "id": "c3b8ccc0-23ce-44b3-ac38-e24a8621f789",
+    "updatedAt": "2026-12-22T14:27:07.720Z",
+    "auditedAt": "2026-12-22T14:27:07.720Z",
+    "title": "Trang Điểm chat mới trên admin web",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Trang Điểm chat chia năm tab: Tổng quan, Cách tính, Role và thông báo, Thành viên, Nhập từ Tatsu.",
+      "Admin tìm thành viên theo tên hoặc ID, xem chi tiết, chỉnh điểm kèm lý do; mọi lần điều chỉnh đều có lịch sử.",
+      "Bot phát được role theo mốc cho mọi người đã đủ điểm cùng lúc, không cần chờ họ chat.",
+      "Nhập điểm từ Tatsu có xem trước và hoàn tác; có biểu đồ điểm cộng mỗi ngày."
+    ]
+  },
+  {
     "id": "cefac70a-f438-4599-bc9b-d2515936da25",
     "updatedAt": "2026-12-22T14:05:59.548Z",
     "auditedAt": "2026-12-22T14:05:59.548Z",

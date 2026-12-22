@@ -1,10 +1,37 @@
 "use strict";
 
-// Trang Điểm chat: cách tính điểm, kênh loại trừ, role theo mốc, nhập từ Tatsu, bảng xếp hạng.
-// app.js gọi window.AdminChatPoints(kit).
+// Trang Điểm chat, năm tab: Tổng quan, Cách tính, Role và thông báo, Thành viên, Nhập từ Tatsu.
+// File này giữ khung trang, bản nháp cấu hình và ba tab đầu; hai tab sau ở chatpoints-members.js
+// và chatpoints-tatsu.js. app.js gọi window.AdminChatPoints(kit).
 window.AdminChatPoints = (kit) => {
-  const { $, el, api, status, rolePicker, roleChip, ui, compose } = kit;
+  const { $, el, api, status, rolePicker, roleChip, ui, compose, fold } = kit;
   const { field, radios } = compose;
+  const VIEWS = [
+    ["overview", "📊", "Tổng quan"],
+    ["rules", "🧮", "Cách tính"],
+    ["rewards", "🏅", "Role & thông báo"],
+    ["members", "👥", "Thành viên"],
+    ["tatsu", "🔄", "Nhập từ Tatsu"],
+  ];
+  // Mục nào của bản nháp thuộc tab nào, để đếm thay đổi và chỉ hiện đúng chỗ.
+  const FIELDS = {
+    rules: {
+      mode: "trạng thái",
+      min: "điểm ít nhất",
+      max: "điểm nhiều nhất",
+      cooldownSeconds: "thời gian chờ",
+      name: "tên điểm",
+      emoji: "biểu tượng",
+      voice: "điểm voice",
+      noChannels: "kênh loại trừ",
+      noRoles: "role loại trừ",
+    },
+    rewards: {
+      rewards: "mốc role",
+      stack: "cách giữ role",
+      levelUp: "tin lên mốc",
+    },
+  };
   const MODES = [
     ["off", "Tắt"],
     ["trial", "Chạy thử"],
@@ -17,13 +44,13 @@ window.AdminChatPoints = (kit) => {
   };
   let data = null;
   let draft = null;
-  let savedJson = "";
+  let saved = null; // bản nháp ngay sau khi tải, để biết mục nào đã đổi
+  let view = "overview";
+  let shell = null;
   let busy = false;
-  let compared = null;
-  let channelQuery = "";
+  let stats = null;
+  let statDays = 30;
   let fixedChannel = false; // đang chọn "Kênh chỉ định" cho tin lên mốc
-  const opened = new Set(); // category đang mở
-  const adjust = { userId: "", delta: "" };
 
   const number = (value) => Number(value).toLocaleString("vi-VN");
   const time = (ms) =>
@@ -36,13 +63,50 @@ window.AdminChatPoints = (kit) => {
       year: "numeric",
     });
   const roleById = (id) => data.roles.find((role) => role.id === id);
-  const dirty = () => Boolean(draft) && JSON.stringify(draft) !== savedJson;
+  const changed = (tab) =>
+    draft
+      ? Object.keys(FIELDS[tab] || {}).filter(
+          (key) => JSON.stringify(draft[key]) !== JSON.stringify(saved[key]),
+        )
+      : [];
+  const dirty = () => Object.keys(FIELDS).some((tab) => changed(tab).length);
   const button = (text, className, onClick, disabled = false) => {
     const node = el("button", className, text);
     node.type = "button";
     node.disabled = busy || disabled;
     node.addEventListener("click", onClick);
     return node;
+  };
+
+  // Hộp thoại dùng chung: className "cp-drawer" thì trượt từ cạnh phải.
+  function openDialog(title, className = "") {
+    const dialog = el("dialog", `gc-dialog ${className}`.trim());
+    dialog.setAttribute("aria-label", title);
+    const head = el("div", "cp-dialog-head");
+    const close = button("×", "gc-chip-x", () => dialog.close());
+    close.setAttribute("aria-label", "Đóng");
+    head.append(el("h3", "", title), close);
+    const body = el("div", "cp-dialog-body");
+    const foot = el("div", "actions");
+    dialog.append(head, body, foot);
+    dialog.addEventListener("close", () => dialog.remove());
+    // Bấm ra ngoài hộp thoại thì đóng.
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    return { dialog, body, foot, close: () => dialog.close() };
+  }
+  const table = (heads, className = "") => {
+    const box = el("table", `gc-table ${className}`.trim());
+    const line = el("tr");
+    for (const [text, cls = ""] of heads) line.append(el("th", cls, text));
+    const thead = el("thead");
+    thead.append(line);
+    const rows = el("tbody");
+    box.append(thead, rows);
+    return { box, rows };
   };
 
   function take(view) {
@@ -69,14 +133,172 @@ window.AdminChatPoints = (kit) => {
       },
     };
     fixedChannel = Boolean(draft.levelUp.channelId);
-    savedJson = JSON.stringify(draft);
+    saved = JSON.parse(JSON.stringify(draft));
   }
   function refresh() {
-    const save = $("cp-save");
-    if (save) save.disabled = busy || !dirty();
-    const note = $("cp-dirty");
-    if (note) note.textContent = dirty() ? "Có thay đổi chưa lưu" : "";
+    if (!shell) return;
+    const names = [];
+    for (const tab of shell.tabs.children) {
+      const list = changed(tab.dataset.view);
+      names.push(...list.map((key) => FIELDS[tab.dataset.view][key]));
+      const mark = tab.querySelector(".gc-count");
+      mark.textContent = list.length || "";
+      mark.hidden = !list.length;
+      mark.title = `${list.length} mục chưa lưu`;
+    }
+    shell.bar.hidden = !names.length;
+    shell.text.textContent = "Chưa lưu: " + names.join(", ");
+    shell.save.disabled = shell.undo.disabled = busy;
+    shell.save.setAttribute("aria-busy", String(busy));
   }
+
+  // ---- Tổng quan ---------------------------------------------------------------
+  const goTo = (label, next) =>
+    button(label, "ghost small", () => openView(next));
+  function overviewView() {
+    const { summary, config, milestones, tatsu } = data;
+    const state = ui.card("Trạng thái");
+    const line = el("div", "cp-inline");
+    line.append(
+      el(
+        "span",
+        "gc-badge" + (config.mode === "live" ? "" : " cp-badge-quiet"),
+        MODES.find(([key]) => key === config.mode)[1],
+      ),
+      el("span", "", MODE_NOTES[config.mode]),
+      goTo("Đổi trạng thái", "rules"),
+    );
+    state.append(line);
+    const broken = config.rewards.filter(
+      (row) => !roleById(row.roleId) || roleById(row.roleId).problem,
+    ).length;
+    if (broken) {
+      const warn = el(
+        "div",
+        "warn cp-warn",
+        `${broken} mốc có role bot không gắn được.`,
+      );
+      warn.append(goTo("Xem mốc", "rewards"));
+      state.append(warn);
+    }
+    const others = summary.total - summary.earned - summary.voice;
+    const tiles = ui.tiles([
+      ["Người có điểm", number(summary.people)],
+      ["Tổng điểm", number(summary.total)],
+      [
+        "Từ chat",
+        number(summary.earned),
+        tatsu ? `Từ lần nhập ${time(tatsu.at)}` : "",
+      ],
+      ["Từ voice", number(summary.voice)],
+      ["Từ Tatsu và admin", number(others)],
+    ]);
+    const nodes = [state, tiles, growthCard()];
+    if (milestones.length) {
+      const below = summary.people - milestones[0].reached;
+      nodes.push(
+        ui.barsCard(
+          "Thành viên theo mốc",
+          "Mỗi người tính ở mốc cao nhất đã đạt.",
+          [
+            { label: "Chưa tới mốc", count: below },
+            ...milestones.map((row) => ({
+              label: roleById(row.roleId)?.name || "Role đã xóa",
+              count: row.here,
+            })),
+          ],
+          "k-message",
+        ),
+      );
+    }
+    return nodes;
+  }
+  function growthCard() {
+    const box = ui.card(
+      "Điểm cộng mỗi ngày",
+      "Điểm bot tự cộng, không gồm lần nhập Tatsu và phần admin điều chỉnh.",
+    );
+    const range = el("div", "filters");
+    for (const days of [7, 30, 90]) {
+      const pick = button(`${days} ngày`, "chip", () => {
+        statDays = days;
+        loadStats();
+      });
+      pick.classList.toggle("active", days === statDays);
+      pick.setAttribute("aria-pressed", String(days === statDays));
+      range.append(pick);
+    }
+    box.append(range);
+    if (!stats) return box;
+    if (!stats.rows.length) {
+      box.append(
+        ui.empty("Chưa có số liệu. Bot bắt đầu ghi từ lần cộng điểm kế tiếp."),
+      );
+      return box;
+    }
+    const sum = (key) => stats.rows.reduce((total, row) => total + row[key], 0);
+    box.append(
+      el(
+        "p",
+        "",
+        `${number(sum("total"))} điểm · trung bình ${number(Math.round(sum("people") / stats.rows.length))} người được cộng mỗi ngày.`,
+      ),
+      ui.legend([
+        ["k-message", "Chat"],
+        ["k-reaction", "Voice"],
+      ]),
+    );
+    const host = el("div", "cp-chart");
+    box.append(host);
+    drawChart = () =>
+      ui.columnChart(
+        host,
+        {
+          bucket: "day",
+          points: stats.rows.map((row) => ({
+            ...row,
+            message: row.chat,
+            reaction: row.voice,
+          })),
+        },
+        [
+          ["message", "Chat"],
+          ["reaction", "Voice"],
+        ],
+        {
+          label: "Điểm cộng mỗi ngày",
+          lines: (row) => [[`${number(row.people)} người được cộng`, null]],
+        },
+      );
+    if (stats.since)
+      box.append(
+        el(
+          "p",
+          "muted small-note",
+          `Số liệu có từ ${ui.fullDay(stats.since)}.`,
+        ),
+      );
+    return box;
+  }
+  let drawChart = null; // vẽ sau khi khung đã nằm trong trang để biết bề ngang
+  async function loadStats() {
+    const days = statDays;
+    try {
+      const next = await api("/chat-points/stats?days=" + days);
+      if (days !== statDays) return;
+      stats = next;
+    } catch (error) {
+      status(error.message, "error");
+    }
+    if (view === "overview") render();
+  }
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!$("points-panel").hidden) drawChart?.();
+    }, 150);
+  });
 
   // ---- Cách tính ---------------------------------------------------------------
   function numberInput(key, label, max, target = draft) {
@@ -161,7 +383,7 @@ window.AdminChatPoints = (kit) => {
     const { voice } = draft;
     const box = ui.card(
       "Điểm voice",
-      "Cộng vào cùng tổng điểm. Chỉ tính khi kênh có từ 2 người không tắt loa; không tính bot và kênh AFK. Kênh và role loại trừ bên dưới áp dụng cho cả voice.",
+      "Cộng vào cùng tổng điểm. Chỉ tính khi kênh có từ 2 người không tắt loa; không tính bot và kênh AFK. Kênh và role loại trừ áp dụng cho cả voice.",
     );
     box.append(
       check("Cộng điểm khi ngồi voice", voice.enabled, false, (on) => {
@@ -218,12 +440,9 @@ window.AdminChatPoints = (kit) => {
             )
           )
             return;
-          run("/clear-voice", {}, (view) => {
-            takeScores(view);
-            status(
-              `✅ Đã gỡ điểm voice của ${number(view.result)} người.`,
-              "ok",
-            );
+          run("/clear-voice", {}, async ({ result }) => {
+            await reload();
+            status(`✅ Đã gỡ điểm voice của ${number(result)} người.`, "ok");
           });
         }),
       );
@@ -233,12 +452,6 @@ window.AdminChatPoints = (kit) => {
   }
 
   // ---- Loại trừ ----------------------------------------------------------------
-  function toggleChannel(id, on, children = []) {
-    const drop = new Set([id, ...children]);
-    draft.noChannels = draft.noChannels.filter((other) => !drop.has(other));
-    if (on) draft.noChannels.push(id);
-    draft.noChannels.sort();
-  }
   function check(label, checked, disabled, onChange) {
     const line = el("label", "cp-check");
     const input = el("input");
@@ -249,101 +462,185 @@ window.AdminChatPoints = (kit) => {
     line.append(input, el("span", "", label));
     return line;
   }
-  function channelTree() {
-    const tree = el("div", "cp-tree");
-    tree.id = "cp-tree";
-    const query = channelQuery.trim().toLowerCase().replace(/^#/, "");
-    const redraw = (focus) => {
-      tree.replaceWith(channelTree());
-      $("cp-tree").querySelector(`[data-id="${focus}"] input`)?.focus();
-      refresh();
+  const isVoice = (channel) => ["voice", "stage"].includes(channel.kind);
+  const channelLabel = (channel) =>
+    (isVoice(channel) ? "🔊 " : "# ") + channel.name;
+  // Danh sách đang loại trừ, mỗi mục một dòng, bỏ được ngay tại chỗ.
+  function excludedList() {
+    const list = el("ul", "cp-excluded");
+    const add = (id, name, note) => {
+      const line = el("li");
+      const text = el("span", "cp-excluded-name");
+      text.append(el("strong", "", name), el("span", "muted", note));
+      const remove = button("×", "gc-chip-x", () => {
+        draft.noChannels = draft.noChannels.filter((other) => other !== id);
+        render();
+      });
+      remove.setAttribute("aria-label", `Tính điểm lại ở ${name}`);
+      line.append(text, remove);
+      list.append(line);
     };
     for (const group of data.channelGroups) {
-      const whole = Boolean(group.id) && draft.noChannels.includes(group.id);
-      const hit = group.name.toLowerCase().includes(query);
-      const shown = group.channels.filter(
-        (channel) => hit || channel.name.toLowerCase().includes(query),
-      );
-      if (query && !hit && !shown.length) continue;
-      const count = group.channels.filter((channel) =>
-        draft.noChannels.includes(channel.id),
-      ).length;
-      const node = el("div", "cp-group");
-      const head = el("div", "cp-group-head");
-      const key = group.id || "none";
-      const open = Boolean(query) || opened.has(key);
-      const toggle = button(open ? "▾" : "▸", "cp-toggle", () => {
-        if (opened.has(key)) opened.delete(key);
-        else opened.add(key);
-        redraw(key);
-        $("cp-tree").querySelector(`[data-id="${key}"] .cp-toggle`)?.focus();
-      });
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.setAttribute("aria-label", `Các kênh trong ${group.name}`);
-      head.dataset.id = key;
-      head.append(toggle);
-      if (group.id)
-        head.append(
-          check(group.name, whole, false, (on) => {
-            toggleChannel(
-              group.id,
-              on,
-              group.channels.map((channel) => channel.id),
-            );
-            redraw(group.id);
-          }),
+      if (group.id && draft.noChannels.includes(group.id))
+        add(
+          group.id,
+          `📁 ${group.name}`,
+          `Cả category, ${group.channels.length} kênh và kênh tạo sau này`,
         );
-      else head.append(el("span", "", group.name));
-      head.append(
-        el(
-          "span",
-          "muted cp-count",
-          whole
-            ? "Loại trừ cả category"
-            : count
-              ? `Loại trừ ${count}/${group.channels.length} kênh`
-              : `${group.channels.length} kênh`,
-        ),
-      );
-      node.append(head);
-      if (open) {
-        const list = el("div", "cp-channels");
-        for (const channel of shown) {
-          const line = check(
-            (["voice", "stage"].includes(channel.kind) ? "🔊 " : "#") +
-              channel.name,
-            whole || draft.noChannels.includes(channel.id),
-            whole,
-            (on) => {
-              toggleChannel(channel.id, on);
-              redraw(channel.id);
-            },
-          );
-          line.dataset.id = channel.id;
-          list.append(line);
-        }
-        node.append(list);
-      }
-      tree.append(node);
+      for (const channel of group.channels)
+        if (draft.noChannels.includes(channel.id))
+          add(channel.id, channelLabel(channel), group.name);
     }
-    if (!tree.children.length)
-      tree.append(el("p", "muted", "Không có kênh nào khớp."));
-    return tree;
+    return list;
+  }
+  // Hộp chọn kênh: sửa trên một bản riêng, bấm Áp dụng mới đưa vào bản nháp.
+  function pickChannels() {
+    const chosen = new Set(draft.noChannels);
+    const opened = new Set();
+    let query = "";
+    let only = "all";
+    const { dialog, body, foot, close } = openDialog(
+      "Chọn nơi không tính điểm",
+    );
+    const search = el("input", "gc-search");
+    search.type = "search";
+    search.placeholder = "Tìm category hoặc kênh…";
+    search.setAttribute("aria-label", "Tìm category hoặc kênh");
+    const filters = el("div", "filters");
+    const tree = el("div", "cp-tree");
+    const count = el("span", "muted cp-picked");
+    count.setAttribute("aria-live", "polite");
+    const KINDS = [
+      ["all", "Tất cả", () => true],
+      ["text", "Kênh chat", (channel) => !isVoice(channel)],
+      ["voice", "Kênh voice", isVoice],
+      [
+        "picked",
+        "Đã chọn",
+        (channel, group) => chosen.has(channel.id) || chosen.has(group.id),
+      ],
+    ];
+    for (const [key, label] of KINDS) {
+      const pick = button(label, "chip", () => {
+        only = key;
+        draw();
+      });
+      pick.dataset.kind = key;
+      filters.append(pick);
+    }
+    function draw(focus) {
+      const word = fold(query.trim().replace(/^#/, ""));
+      const fits = KINDS.find(([key]) => key === only)[2];
+      tree.replaceChildren();
+      for (const group of data.channelGroups) {
+        const whole = Boolean(group.id) && chosen.has(group.id);
+        const hit = fold(group.name).includes(word);
+        const shown = group.channels.filter(
+          (channel) =>
+            fits(channel, group) && (hit || fold(channel.name).includes(word)),
+        );
+        const alone =
+          !group.channels.length &&
+          hit &&
+          (only === "all" || (only === "picked" && whole));
+        if (!shown.length && !alone) continue;
+        const picked = group.channels.filter((channel) =>
+          chosen.has(channel.id),
+        ).length;
+        const key = group.id || "none";
+        const open = Boolean(word) || only !== "all" || opened.has(key);
+        const node = el("div", "cp-group");
+        const head = el("div", "cp-group-head");
+        head.dataset.id = key;
+        const toggle = button(open ? "▾" : "▸", "cp-toggle", () => {
+          if (opened.has(key)) opened.delete(key);
+          else opened.add(key);
+          draw(`[data-id="${key}"] .cp-toggle`);
+        });
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.setAttribute("aria-label", `Các kênh trong ${group.name}`);
+        head.append(toggle);
+        if (group.id) {
+          const all = check(group.name, whole, false, (on) => {
+            // Chọn cả category thì bỏ các kênh lẻ bên trong cho gọn.
+            for (const channel of group.channels) chosen.delete(channel.id);
+            if (on) chosen.add(group.id);
+            else chosen.delete(group.id);
+            draw(`[data-id="${key}"] input`);
+          });
+          all.querySelector("input").indeterminate = !whole && picked > 0;
+          head.append(all);
+        } else head.append(el("span", "", group.name));
+        head.append(
+          el(
+            "span",
+            "muted cp-count",
+            whole ? "Cả category" : `${picked}/${group.channels.length} kênh`,
+          ),
+        );
+        node.append(head);
+        if (open) {
+          const list = el("div", "cp-channels");
+          for (const channel of shown) {
+            const line = check(
+              channelLabel(channel),
+              whole || chosen.has(channel.id),
+              whole,
+              (on) => {
+                if (on) chosen.add(channel.id);
+                else chosen.delete(channel.id);
+                draw(`[data-id="${channel.id}"] input`);
+              },
+            );
+            line.dataset.id = channel.id;
+            list.append(line);
+          }
+          node.append(list);
+        }
+        tree.append(node);
+      }
+      if (!tree.children.length)
+        tree.append(el("p", "muted", "Không có kênh nào khớp."));
+      for (const pick of filters.children) {
+        const on = pick.dataset.kind === only;
+        pick.classList.toggle("active", on);
+        pick.setAttribute("aria-pressed", String(on));
+      }
+      const { channels: max } = data.limits;
+      count.textContent =
+        `Đã chọn ${chosen.size}/${max} mục` +
+        (chosen.size > max ? ", vượt giới hạn. Chọn cả category cho gọn." : "");
+      apply.disabled = chosen.size > max;
+      if (focus) tree.querySelector(focus)?.focus();
+    }
+    search.addEventListener("input", () => {
+      query = search.value;
+      draw();
+    });
+    const apply = button("Áp dụng", "primary", () => {
+      draft.noChannels = [...chosen].sort();
+      close();
+      render();
+    });
+    body.append(
+      el(
+        "p",
+        "muted small-note",
+        "Tích category để loại trừ mọi kênh bên trong, kể cả kênh tạo sau này. Thread tính theo kênh chứa nó.",
+      ),
+      search,
+      filters,
+      tree,
+    );
+    foot.append(count, button("Hủy", "ghost", close), apply);
+    dialog.classList.add("cp-channel-dialog");
+    draw();
   }
   function excludeCard() {
     const box = ui.card(
       "Không tính điểm",
-      "Tích category để loại trừ mọi kênh bên trong, kể cả kênh tạo sau này; hoặc mở ra để chọn từng kênh. Thread tính theo kênh chứa nó.",
+      "Tin nhắn và thời gian voice ở những nơi này, hoặc của người có role này, không được cộng điểm.",
     );
-    const search = el("input", "ga-input");
-    search.type = "search";
-    search.placeholder = "Tìm category hoặc kênh…";
-    search.setAttribute("aria-label", "Tìm kênh loại trừ");
-    search.value = channelQuery;
-    search.addEventListener("input", () => {
-      channelQuery = search.value;
-      $("cp-tree").replaceWith(channelTree());
-    });
     const chips = el("div", "chips");
     for (const id of draft.noRoles)
       chips.append(
@@ -352,10 +649,20 @@ window.AdminChatPoints = (kit) => {
           render();
         }),
       );
+    const pick = button(
+      "＋ Chọn kênh hoặc category",
+      "ghost small",
+      pickChannels,
+    );
+    pick.classList.add("cp-pick");
     box.append(
-      search,
-      channelTree(),
-      field("Role không được tính điểm", [
+      field("Kênh và category", [
+        draft.noChannels.length
+          ? excludedList()
+          : el("p", "st-empty", "Mọi kênh đều được tính điểm."),
+        pick,
+      ]),
+      field("Role", [
         ...(draft.noRoles.length ? [chips] : []),
         rolePicker("cp-no-role", "Role", {
           roles: data.roles.map((role) => ({ ...role, note: "" })),
@@ -374,70 +681,145 @@ window.AdminChatPoints = (kit) => {
   }
 
   // ---- Role theo mốc -------------------------------------------------------------
+  // index trống = thêm mốc mới.
+  function editReward(index = null) {
+    const row = index === null ? null : draft.rewards[index];
+    let roleId = row?.roleId || null;
+    const { dialog, body, foot, close } = openDialog(
+      row ? "Sửa mốc" : "Thêm mốc",
+    );
+    const points = el("input", "ga-input");
+    points.type = "number";
+    points.min = 1;
+    points.max = data.limits.total;
+    points.placeholder = "Ví dụ 5000";
+    points.value = row?.points ?? "";
+    points.setAttribute("aria-label", "Điểm cần đạt");
+    const target = el("div", "cp-form");
+    const error = el("p", "gc-error");
+    error.setAttribute("role", "alert");
+    const others = draft.rewards.filter((other) => other !== row);
+    const drawRole = () => {
+      const role = roleId && roleById(roleId);
+      target.replaceChildren();
+      if (roleId) {
+        const chips = el("div", "chips");
+        chips.append(
+          roleChip(role || { name: "Role đã xóa" }, "role", true, () => {
+            roleId = null;
+            drawRole();
+          }),
+        );
+        target.append(chips);
+        return;
+      }
+      target.append(
+        rolePicker("cp-reward-role", "Role", {
+          roles: data.roles
+            .filter((item) => !item.problem)
+            .map((item) => ({ ...item, note: "" })),
+          taken: (item) => others.some((other) => other.roleId === item.id),
+          onChoose: (item) => {
+            roleId = item.id;
+            drawRole();
+          },
+          placeholder: "Tìm role…",
+          ariaLabel: "Role của mốc",
+          refocus: false,
+        }),
+        el(
+          "span",
+          "muted small-note",
+          "Role có quyền quản trị hoặc cao hơn bot không có trong danh sách.",
+        ),
+      );
+    };
+    drawRole();
+    const submit = () => {
+      const value = Number(points.value);
+      const problem =
+        !Number.isInteger(value) || value < 1 || value > data.limits.total
+          ? "Điểm phải là số nguyên từ 1."
+          : others.some((other) => other.points === value)
+            ? "Đã có mốc khác dùng số điểm này."
+            : !roleId
+              ? "Hãy chọn role."
+              : "";
+      error.textContent = problem;
+      if (problem) return;
+      draft.rewards = [...others, { roleId, points: value }].sort(
+        (a, b) => a.points - b.points,
+      );
+      close();
+      render();
+    };
+    points.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") submit();
+    });
+    body.append(
+      field("Điểm cần đạt", points),
+      field("Role nhận được", target),
+      error,
+    );
+    foot.append(
+      button("Hủy", "ghost", close),
+      button(row ? "Xong" : "Thêm mốc", "primary", submit),
+    );
+    dialog.classList.add("cp-small-dialog");
+    points.focus();
+  }
   function rewardsCard() {
     const box = ui.card(
       "Role theo mốc",
-      "Bot gắn role ở lần được cộng điểm kế tiếp sau khi đủ mốc, nên người đã đủ điểm từ trước sẽ nhận khi họ chat.",
+      "Bot gắn role ở lần được cộng điểm kế tiếp sau khi đủ mốc. Muốn phát ngay cho mọi người thì dùng Đồng bộ role.",
     );
-    const rows = el("div", "rr-rows");
-    draft.rewards.forEach((row, index) => {
-      const line = el("div", "rr-row");
-      const points = el("input", "ga-input");
-      points.type = "number";
-      points.min = 1;
-      points.max = data.limits.total;
-      points.value = row.points;
-      points.placeholder = "Điểm";
-      points.disabled = busy;
-      points.setAttribute("aria-label", `Điểm của mốc ${index + 1}`);
-      points.addEventListener("input", () => {
-        row.points = points.value === "" ? "" : Number(points.value);
-        refresh();
-      });
-      const target = el("div", "rr-role");
-      if (row.roleId) {
+    if (draft.rewards.length) {
+      const { box: list, rows } = table([
+        ["Điểm"],
+        ["Role"],
+        ["Đã đạt", "cp-num"],
+        [""],
+      ]);
+      draft.rewards.forEach((row, index) => {
         const role = roleById(row.roleId);
-        target.append(
-          roleChip(role || { name: "Role đã xóa" }, "role", !busy, () => {
-            row.roleId = null;
-            render();
-          }),
-        );
+        const line = el("tr");
+        const name = el("td");
+        const chips = el("div", "chips");
+        chips.append(roleChip(role || { name: "Role đã xóa" }, "role", false));
         const problem = role ? role.problem : "Chọn role khác";
-        if (problem) target.append(el("span", "bo-warn", problem));
-      } else
-        target.append(
-          rolePicker("cp-role-" + index, "Role", {
-            roles: data.roles
-              .filter((role) => !role.problem)
-              .map((role) => ({ ...role, note: "" })),
-            taken: (role) =>
-              draft.rewards.some((other) => other.roleId === role.id),
-            onChoose: (role) => {
-              row.roleId = role.id;
-              render();
-            },
-            placeholder: "Chọn role…",
-            ariaLabel: `Role của mốc ${index + 1}`,
-            refocus: false,
-          }),
-        );
-      const remove = button("×", "ghost small", () => {
-        draft.rewards.splice(index, 1);
-        render();
-      });
-      remove.setAttribute("aria-label", `Xóa mốc ${index + 1}`);
-      line.append(points, target, remove);
-      rows.append(line);
-    });
-    box.append(rows);
-    if (draft.rewards.length < data.limits.rewards)
-      box.append(
-        button("＋ Thêm mốc", "chip rr-add", () => {
-          draft.rewards.push({ points: "", roleId: null });
+        if (problem) chips.append(el("span", "bo-warn", problem));
+        name.append(chips);
+        const reached = data.milestones.find(
+          (item) => item.roleId === row.roleId && item.points === row.points,
+        )?.reached;
+        const actions = el("td", "cp-row-actions");
+        const edit = button("Sửa", "ghost small", () => editReward(index));
+        edit.setAttribute("aria-label", `Sửa mốc ${number(row.points)} điểm`);
+        const remove = button("Xóa", "ghost small danger", () => {
+          draft.rewards.splice(index, 1);
           render();
-        }),
-      );
+        });
+        remove.setAttribute("aria-label", `Xóa mốc ${number(row.points)} điểm`);
+        actions.append(edit, remove);
+        line.append(
+          el("td", "cp-total", number(row.points)),
+          name,
+          el(
+            "td",
+            "cp-num",
+            reached === undefined ? "Chưa lưu" : `${number(reached)} người`,
+          ),
+          actions,
+        );
+        rows.append(line);
+      });
+      box.append(list);
+    } else box.append(ui.empty("Chưa có mốc nào."));
+    if (draft.rewards.length < data.limits.rewards) {
+      const add = button("＋ Thêm mốc", "ghost small", () => editReward());
+      add.classList.add("cp-pick");
+      box.append(add);
+    }
     if (draft.rewards.length > 1)
       box.append(
         field(
@@ -479,7 +861,7 @@ window.AdminChatPoints = (kit) => {
     const { levelUp } = draft;
     const box = ui.card(
       "Tin chúc mừng lên mốc",
-      "Gửi khi thành viên vừa chat đủ điểm và nhận được role. Người đã đủ điểm từ trước chỉ nhận role, không có tin.",
+      "Gửi khi thành viên vừa chat đủ điểm và nhận được role. Người đã đủ điểm từ trước chỉ nhận role, không có tin; Đồng bộ role cũng không gửi tin.",
     );
     box.append(
       check("Gửi tin khi lên mốc", levelUp.enabled, false, (on) => {
@@ -562,292 +944,205 @@ window.AdminChatPoints = (kit) => {
     return box;
   }
 
-  // ---- Tatsu -------------------------------------------------------------------
+  // ---- Gọi máy chủ và khung trang ------------------------------------------------
+  // done nhận kết quả; trả về true nếu thành công.
   async function run(path, payload, done) {
-    if (busy) return;
+    if (busy) return false;
     busy = true;
     render();
     try {
-      done(
-        await api("/chat-points" + path, {
-          method: "POST",
-          body: JSON.stringify(payload),
-        }),
-      );
+      const result = await api("/chat-points" + path, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      await done?.(result);
+      return true;
     } catch (error) {
       status(error.message, "error");
+      return false;
     } finally {
       busy = false;
       if (data) render();
     }
   }
-  // Giữ phần cấu hình đang sửa dở khi chỉ số điểm thay đổi.
-  function takeScores(view) {
-    data = { ...data, summary: view.summary, board: view.board };
-  }
-  function importTatsu() {
-    const { people } = data.summary;
-    if (
-      !confirm(
-        `Nhập điểm từ Tatsu?${people ? ` Điểm hiện có của ${number(people)} người trong bot sẽ bị thay bằng điểm Tatsu, kể cả điểm voice và phần admin đã cộng/trừ.` : ""}`,
-      )
-    )
-      return;
-    status("Đang đọc bảng điểm Tatsu, có thể mất vài chục giây…");
-    run("/import", {}, (view) => {
-      compared = null;
-      takeScores(view);
-      status(`✅ Đã nhập điểm của ${number(view.result)} người.`, "ok");
-    });
-  }
-  function compareTatsu() {
-    status("Đang đọc bảng điểm Tatsu, có thể mất vài chục giây…");
-    run("/compare", {}, (view) => {
-      compared = view;
-      status("");
-    });
-  }
-  function comparison() {
-    const { tatsu, bot, since } = compared;
-    const box = el("div", "cp-compare");
-    box.append(
-      ui.tiles([
-        ["Tatsu cộng thêm", number(tatsu)],
-        ["Bot cộng thêm", number(bot)],
-        [
-          "Bot so với Tatsu",
-          tatsu ? Math.round((bot / tatsu) * 100) + "%" : "—",
-        ],
-      ]),
-      el("p", "muted small-note", `Tính từ lần nhập ${time(since)}.`),
-    );
-    const ratio = bot ? tatsu / bot : 0;
-    const scaled = (value) =>
-      Math.min(data.limits.points, Math.max(1, Math.round(value * ratio)));
-    if (tatsu < 1000 || !bot)
-      box.append(
-        el(
-          "p",
-          "",
-          "Chưa đủ dữ liệu để gợi ý. Để bot chạy thử khoảng 1 ngày rồi so lại.",
-        ),
-      );
-    else if (Math.abs(ratio - 1) < 0.1)
-      box.append(el("p", "", "Hai bên lệch dưới 10%, giữ mức hiện tại."));
-    else {
-      const [min, max] = [data.config.min, data.config.max].map(scaled);
-      box.append(
-        el(
-          "p",
-          "",
-          `Để gần với Tatsu, đặt mỗi lần cộng từ ${number(min)} tới ${number(max)} điểm. Chỉ đúng nếu bạn chưa đổi cách tính từ lần nhập trên.`,
-        ),
-        button("Dùng mức này", "ghost", () => {
-          Object.assign(draft, { min, max });
-          render();
-        }),
-      );
+  // Tải lại số liệu nhưng giữ phần cấu hình đang sửa dở.
+  async function reload() {
+    const keep = dirty() ? draft : null;
+    const fixed = fixedChannel;
+    take(await api("/chat-points"));
+    if (keep) {
+      draft = keep;
+      fixedChannel = fixed;
     }
-    return box;
+    if (view === "overview") loadStats();
   }
-  function tatsuCard() {
-    const last = data.summary.lastImport;
-    const box = ui.card(
-      "Nhập từ Tatsu",
-      "Chạy thử song song với Tatsu, so mức điểm cho khớp, rồi nhập lại lần cuối trước khi mở để không ai mất điểm.",
-    );
-    if (!data.hasKey)
-      box.append(
-        el(
-          "div",
-          "warn",
-          "Bot chưa đọc được TATSU_API_KEY. Thêm khóa vào .env trên máy chủ rồi khởi động lại bot.",
-        ),
-      );
-    box.append(
-      el(
-        "p",
-        "",
-        last
-          ? `Lần nhập gần nhất: ${time(last.at)}, ${number(last.people)} người, ${number(last.total)} điểm.`
-          : "Chưa nhập lần nào.",
-      ),
-    );
-    if (compared) box.append(comparison());
-    const actions = el("div", "ga-actions");
-    actions.append(
-      button(
-        last ? "Nhập lại" : "Nhập điểm",
-        "ghost",
-        importTatsu,
-        !data.hasKey,
-      ),
-      button("So với Tatsu", "ghost", compareTatsu, !data.hasKey || !last),
-    );
-    box.append(actions);
-    return box;
-  }
-
-  // ---- Bảng xếp hạng ---------------------------------------------------------------
-  async function openPage(page) {
-    if (busy) return;
-    busy = true;
-    try {
-      takeScores(await api("/chat-points?page=" + page));
-    } catch (error) {
-      status(error.message, "error");
-    } finally {
-      busy = false;
-      render();
-    }
-  }
-  function boardCard() {
-    const { board, summary } = data;
-    const box = ui.card(
-      "Bảng xếp hạng",
-      `${number(summary.people)} người · ${number(summary.total)} điểm. Bấm một người để điền vào ô cộng/trừ.`,
-    );
-    const user = el("input", "ga-input");
-    user.placeholder = "ID người dùng";
-    user.value = adjust.userId;
-    user.disabled = busy;
-    user.setAttribute("aria-label", "ID người dùng");
-    user.addEventListener("input", () => (adjust.userId = user.value.trim()));
-    const delta = el("input", "ga-input");
-    delta.type = "number";
-    delta.placeholder = "Số điểm, ví dụ 500 hoặc -500";
-    delta.value = adjust.delta;
-    delta.disabled = busy;
-    delta.setAttribute("aria-label", "Số điểm cộng hoặc trừ");
-    delta.addEventListener("input", () => (adjust.delta = delta.value));
-    const form = el("div", "cp-adjust");
-    form.append(
-      user,
-      delta,
-      button("Cộng/trừ", "ghost", () => {
-        const userId = adjust.userId.match(/\d{17,20}/)?.[0];
-        if (!userId || !Number(adjust.delta))
-          return status("Nhập ID người dùng và số điểm khác 0.", "error");
-        run("/adjust", { userId, delta: Number(adjust.delta) }, (view) => {
-          takeScores(view);
-          adjust.userId = adjust.delta = "";
-          status(
-            `✅ ${view.result.name} hiện có ${number(view.result.total)} điểm.`,
-            "ok",
-          );
-        });
-      }),
-    );
-    box.append(form);
-    if (!board.rows.length) box.append(ui.empty("Chưa có ai có điểm."));
-    const list = el("ol", "st-users");
-    for (const row of board.rows) {
-      const item = el("li");
-      const line = el("button", "st-user");
-      line.type = "button";
-      line.append(
-        el("span", "st-rank-no", "#" + row.rank),
-        ui.avatar(row.person || {}),
-        el(
-          "span",
-          "cp-name" + (row.person ? "" : " muted"),
-          row.person?.name || `Đã rời server · ${row.userId}`,
-        ),
-        ...(row.voice
-          ? [el("span", "muted cp-voice", `voice ${number(row.voice)}`)]
-          : []),
-        el("strong", "cp-total", number(row.total)),
-      );
-      line.addEventListener("click", () => {
-        adjust.userId = row.userId;
-        user.value = row.userId;
-        delta.focus();
-      });
-      item.append(line);
-      list.append(item);
-    }
-    box.append(list);
-    if (board.pages > 1) {
-      const pager = el("div", "ga-actions");
-      pager.append(
-        button(
-          "← Trước",
-          "ghost small",
-          () => openPage(board.page - 1),
-          board.page <= 1,
-        ),
-        el("span", "muted", `Trang ${board.page}/${board.pages}`),
-        button(
-          "Sau →",
-          "ghost small",
-          () => openPage(board.page + 1),
-          board.page >= board.pages,
-        ),
-      );
-      box.append(pager);
-    }
-    return box;
-  }
-
   function save() {
     if (!dirty()) return;
-    if (draft.levelUp.enabled && fixedChannel && !draft.levelUp.channelId)
+    if (draft.levelUp.enabled && fixedChannel && !draft.levelUp.channelId) {
+      openView("rewards");
       return status("Hãy chọn kênh gửi tin lên mốc.", "error");
-    run("", draft, (view) => {
-      take({ ...view, board: data.board });
+    }
+    run("", draft, (next) => {
+      take(next);
       status("✅ Đã lưu cấu hình điểm chat.", "ok");
     });
   }
-  function render() {
-    const body = $("points-body");
-    body.replaceChildren(el("h2", "", "Điểm chat"));
-    if (!data) return;
-    if (!data.canManageRoles && draft.rewards.length)
-      body.append(
-        el(
-          "div",
-          "warn",
-          "Bot thiếu quyền Quản lý role nên chưa gắn được role cho ai.",
-        ),
-      );
-    const grid = el("div", "cp-grid");
-    const left = el("div", "cp-col");
-    const right = el("div", "cp-col");
-    left.append(
-      rulesCard(),
-      voiceCard(),
-      excludeCard(),
-      rewardsCard(),
-      levelUpCard(),
-    );
-    right.append(tatsuCard(), boardCard());
-    grid.append(left, right);
-    const bar = el("div", "ga-actions ga-bar");
+  function undo() {
+    draft = JSON.parse(JSON.stringify(saved));
+    fixedChannel = Boolean(draft.levelUp.channelId);
+    render();
+  }
+
+  const ctx = {
+    ...kit,
+    button,
+    check,
+    number,
+    time,
+    openDialog,
+    table,
+    run,
+    reload,
+    openView,
+    changed,
+    roleById: (id) => roleById(id),
+    data: () => data,
+    view: () => view,
+    busy: () => busy,
+    render: () => render(),
+    // Đưa mức điểm gợi ý vào bản nháp.
+    suggest(values) {
+      Object.assign(draft, values);
+      openView("rules");
+    },
+  };
+  const members = window.AdminPointsMembers(ctx);
+  const tatsu = window.AdminPointsTatsu(ctx);
+
+  function openView(next, { replace = false } = {}) {
+    const moved = next !== view;
+    if (moved) status(""); // thông báo của tab trước
+    view = next;
+    kit.setPath(view, replace);
+    render();
+    if (view === "overview" && (moved || !stats)) loadStats();
+    if (view === "members") members.load();
+    if (view === "tatsu" || view === "rewards") tatsu.poll();
+  }
+  function build() {
+    const tabs = el("div", "filters gc-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Các phần của Điểm chat");
+    VIEWS.forEach(([key, icon, label], position) => {
+      const tab = el("button", "chip");
+      tab.type = "button";
+      tab.id = `cp-tab-${key}`;
+      tab.dataset.view = key;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", "cp-content");
+      const glyph = el("span", "", icon);
+      glyph.setAttribute("aria-hidden", "true");
+      tab.append(glyph, el("span", "", label), el("span", "gc-count"));
+      tab.addEventListener("click", () => openView(key));
+      tab.addEventListener("keydown", (event) => {
+        const last = VIEWS.length - 1;
+        const next = {
+          ArrowRight: position === last ? 0 : position + 1,
+          ArrowLeft: position ? position - 1 : last,
+          Home: 0,
+          End: last,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        openView(VIEWS[next][0]);
+        tabs.children[next].focus();
+      });
+      tabs.append(tab);
+    });
+    const content = el("div", "gc-content cp-content");
+    content.id = "cp-content";
+    content.setAttribute("role", "tabpanel");
+    const bar = el("div", "savebar gc-savebar");
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", "Thay đổi chưa lưu");
+    const text = el("span", "gc-dirty");
+    text.setAttribute("aria-live", "polite");
+    const actions = el("div", "actions");
+    const back = button("Hoàn tác", "ghost", undo);
     const submit = button("Lưu", "primary", save);
-    submit.id = "cp-save";
-    const note = el("span", "muted");
-    note.id = "cp-dirty";
-    bar.append(submit, note);
-    body.append(grid, bar);
+    actions.append(back, submit);
+    bar.append(text, actions);
+    const warn = el(
+      "div",
+      "warn",
+      "Bot thiếu quyền Quản lý role nên chưa gắn được role cho ai.",
+    );
+    $("points-body").replaceChildren(
+      el("h2", "", "Điểm chat"),
+      warn,
+      tabs,
+      content,
+      bar,
+    );
+    shell = { tabs, content, bar, text, warn, undo: back, save: submit };
+  }
+  function render() {
+    if (!data) return;
+    if (!shell) build();
+    // Vẽ lại thì đưa con trỏ về đúng ô đang dùng.
+    const active = document.activeElement;
+    const inside = shell.content.contains(active);
+    const label = inside && active.getAttribute("aria-label");
+    const fid = inside && active.dataset.fid;
+    const caret =
+      inside && active.matches("textarea, [type=search]")
+        ? active.selectionStart
+        : null;
+    drawChart = null;
+    shell.warn.hidden = data.canManageRoles || !draft.rewards.length;
+    const nodes = {
+      overview: overviewView,
+      rules: () => [rulesCard(), voiceCard(), excludeCard()],
+      rewards: () => [rewardsCard(), tatsu.syncCard(), levelUpCard()],
+      members: members.view,
+      tatsu: tatsu.view,
+    }[view]();
+    shell.content.replaceChildren(...nodes);
+    shell.content.dataset.view = view;
+    shell.content.setAttribute("aria-labelledby", `cp-tab-${view}`);
+    for (const tab of shell.tabs.children) {
+      const on = tab.dataset.view === view;
+      tab.classList.toggle("active", on);
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+    }
+    const again = fid
+      ? `[data-fid="${CSS.escape(fid)}"]`
+      : label && `[aria-label="${CSS.escape(label)}"]`;
+    if (again) {
+      const next = shell.content.querySelector(again);
+      next?.focus({ preventScroll: true });
+      if (caret !== null) next?.setSelectionRange?.(caret, caret);
+    }
+    drawChart?.();
     refresh();
   }
   return {
-    async show() {
+    async show(sub) {
+      if (VIEWS.some(([key]) => key === sub)) view = sub;
       // Đang sửa dở thì giữ nguyên, không tải đè.
-      if (data && dirty()) return render();
-      try {
-        const view = await api("/chat-points");
-        kit.setGuild?.(view.guild);
-        take(view);
-        status("");
-      } catch (error) {
-        status(error.message, "error");
+      if (!data || !dirty()) {
+        const next = await api("/chat-points");
+        kit.setGuild?.(next.guild);
+        take(next);
       }
-      render();
+      stats = null;
+      openView(view, { replace: true });
     },
     dirty,
     reset() {
-      data = draft = compared = null;
+      data = draft = saved = stats = shell = null;
+      $("points-body").replaceChildren();
     },
   };
 };

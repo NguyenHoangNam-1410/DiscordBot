@@ -17,7 +17,7 @@ const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
 // Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
 const PAGE_PATH =
-  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|announce|reaction-roles|chat-points|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|announce|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
   "app",
   "home",
@@ -27,6 +27,8 @@ const SCRIPTS = [
   "announce",
   "reactionrole",
   "chatpoints",
+  "chatpoints-members",
+  "chatpoints-tatsu",
   "giveaway",
   "booster",
   "gameconfig",
@@ -494,53 +496,71 @@ function createAdminConsole({
       );
       return true;
     }
-    if (route === "/chat-points" && req.method === "GET") {
-      const current = await session(req, cookieValue);
-      json(
-        res,
-        200,
-        await backend.getChatPoints(
-          current.guildId,
-          url.searchParams.get("page"),
-        ),
-      );
+    const pointsView = route.match(
+      /^\/chat-points(?:\/(members|history|stats|jobs)(?:\/(\d{17,20}))?)?$/,
+    );
+    if (pointsView && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      const [, name, userId] = pointsView;
+      const param = (key) => url.searchParams.get(key);
+      if (userId && name !== "members") throw fail(404, "Không tìm thấy.");
+      const view = userId
+        ? await backend.getPointMember(guildId, userId)
+        : name === "members"
+          ? await backend.listPointMembers(guildId, {
+              page: param("page"),
+              query: param("q"),
+            })
+          : name === "history"
+            ? await backend.getPointHistory(guildId, param("before"))
+            : name === "stats"
+              ? backend.getPointStats(guildId, param("days"))
+              : name === "jobs"
+                ? await backend.getPointJobs(guildId)
+                : await backend.getChatPoints(guildId);
+      json(res, 200, view);
       return true;
     }
     const pointsRoute = route.match(
-      /^\/chat-points(?:\/(adjust|import|compare|clear-voice))?$/,
+      /^\/chat-points(?:\/(adjust|clear-voice|tatsu\/(?:read|import|undo)|roles\/(?:scan|start|stop|(\d{17,20}))))?$/,
     );
     if (pointsRoute && req.method === "POST") {
-      const current = await session(req, cookieValue);
-      const action = pointsRoute[1] || "config";
+      const { guildId, userId } = await session(req, cookieValue);
+      const [, path = "config", memberId] = pointsRoute;
+      const action = memberId ? "roles/member" : path;
       const input = await body(req, MAX_BODY);
-      let result = null;
-      if (action === "adjust")
-        result = await backend.adjustChatPoints(current.guildId, input);
-      else if (action === "import")
-        result = await backend.importChatPoints(current.guildId);
-      else if (action === "clear-voice")
-        result = await backend.clearVoicePoints(current.guildId);
-      else if (action === "compare")
-        result = await backend.compareChatPoints(current.guildId);
-      else await backend.setChatPoints(current.guildId, input, current.userId);
-      if (action !== "compare")
+      const result = await {
+        config: () => backend.setChatPoints(guildId, input, userId),
+        adjust: () => backend.adjustChatPoints(guildId, input, userId),
+        "clear-voice": () => backend.clearVoicePoints(guildId, userId),
+        "tatsu/read": () => backend.readTatsuPoints(guildId),
+        "tatsu/import": () => backend.importTatsuPoints(guildId, input, userId),
+        "tatsu/undo": () => backend.undoTatsuImport(guildId, userId),
+        "roles/scan": () => backend.scanPointRoles(guildId),
+        "roles/start": () => backend.startPointRoles(guildId, userId),
+        "roles/stop": () => backend.stopPointRoles(guildId),
+        "roles/member": () => backend.syncPointMember(guildId, memberId),
+      }[action]();
+      if (action !== "roles/scan")
         logger?.info(
           {
-            guildId: current.guildId,
-            userId: current.userId,
+            guildId,
+            userId,
             action,
             ...(action === "adjust"
-              ? { targetId: input.userId, delta: input.delta }
-              : {}),
+              ? { targetId: input.userId, op: input.op, amount: input.amount }
+              : memberId
+                ? { targetId: memberId }
+                : {}),
           },
           "admin updated chat points",
         );
       json(
         res,
         200,
-        action === "compare"
-          ? result
-          : { ...(await backend.getChatPoints(current.guildId)), result },
+        action === "config"
+          ? await backend.getChatPoints(guildId)
+          : { result: result ?? null },
       );
       return true;
     }
@@ -569,6 +589,18 @@ function createAdminConsole({
         "admin updated reaction roles",
       );
       json(res, 200, result);
+      return true;
+    }
+    if (route === "/booster/events" && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      json(
+        res,
+        200,
+        await backend.getBoosterEvents(guildId, {
+          type: url.searchParams.get("type"),
+          before: url.searchParams.get("before"),
+        }),
+      );
       return true;
     }
     if (route === "/booster/test" && req.method === "POST") {

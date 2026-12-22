@@ -149,9 +149,11 @@ module.exports = {
         .setDescription(
           [
             `**${info.count}** boost · **Level ${info.tier}**`,
-            info.margin != null
-              ? `Dư **${info.margin}** boost so với mốc Level ${info.tier}`
-              : "Chưa đạt Level 1",
+            info.short
+              ? `Thiếu **${info.short}** boost để giữ Level ${info.tier}. Discord thường giữ Level thêm 72 giờ`
+              : info.margin != null
+                ? `Dư **${info.margin}** boost so với mốc Level ${info.tier}`
+                : "Chưa đạt Level 1",
             info.toNext != null
               ? `Cần thêm **${info.toNext}** boost để lên Level ${info.tier + 1}`
               : "Đã đạt Level cao nhất",

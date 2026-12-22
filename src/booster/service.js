@@ -9,7 +9,14 @@ const {
   MessageType,
   PermissionFlagsBits: Flags,
 } = require("discord.js");
-const { boosterStore, renderTemplate, tierOf, TIERS } = require("./store");
+const {
+  boosterStore,
+  renderTemplate,
+  tierOf,
+  levelOf,
+  LEVEL_GRACE_MS,
+  TIERS,
+} = require("./store");
 
 const BOOST_MESSAGES = new Set([
   MessageType.GuildBoost,
@@ -251,18 +258,25 @@ function createBoosterService({
     if (after == null) return null;
     const { changed, previous } = store.snapshot(newGuild.id, after);
     const base = before ?? previous;
-    if (!changed || base == null || after >= base) return null;
-    const lost = base - after;
-    const tierBefore = tierOf(base),
-      tierAfter = tierOf(after);
-    const next = TIERS[tierAfter];
-    let text = `📉 Server vừa mất **${lost}** boost: còn **${after}** boost (Level ${tierAfter}).`;
-    if (tierAfter < tierBefore)
-      text += ` ⚠️ Đã tụt từ Level ${tierBefore} xuống Level ${tierAfter}.`;
-    else if (tierAfter > 0)
-      text += ` Còn dư ${after - next} boost trước khi tụt Level.`;
-    await notify(newGuild, text);
-    return lost;
+    const lost = changed && base != null ? Math.max(0, base - after) : 0;
+    const level = levelOf(after, newGuild.premiumTier);
+    const fell = oldGuild?.premiumTier > level.tier;
+    if (!lost && !fell) return null;
+    const text = [
+      lost &&
+        `📉 Server vừa mất **${lost}** boost: còn **${after}** boost (Level ${level.tier}).`,
+      fell &&
+        `⚠️ Server đã tụt từ Level ${oldGuild.premiumTier} xuống Level ${level.tier}.`,
+      level.short
+        ? `⚠️ Cần thêm **${level.short}** boost để giữ Level ${level.tier}. Discord thường giữ Level thêm 72 giờ, sau đó server tụt xuống Level ${level.earned}.`
+        : lost &&
+          level.margin != null &&
+          (level.margin
+            ? `Còn dư ${level.margin} boost so với mốc Level ${level.tier}.`
+            : `Vừa đủ Level ${level.tier}, mất thêm 1 boost là thiếu.`),
+    ];
+    await notify(newGuild, text.filter(Boolean).join(" "));
+    return lost || null;
   }
 
   // ---- Dọn role riêng khi ngừng boost ------------------------------------------------
@@ -619,6 +633,7 @@ function createBoosterService({
       icon: role.iconURL?.({ size: 64 }) || null,
       emoji: role.unicodeEmoji || null,
       lostAt: row.lostAt,
+      createdAt: row.createdAt,
       pendingIcon: Boolean(row.pendingIcon),
       updatedAt: row.updatedAt,
     };
@@ -685,8 +700,7 @@ function createBoosterService({
   }
 
   async function report(guild, { days = 90 } = {}) {
-    const count = guild.premiumSubscriptionCount ?? 0;
-    const tier = guild.premiumTier ?? tierOf(count);
+    const level = levelInfo(guild);
     const { list, complete } = await members(guild);
     const counted = store.boostCounts(guild.id);
     const rows = store.customRoles(guild.id);
@@ -705,11 +719,22 @@ function createBoosterService({
       if (member?.premiumSince) {
         seen.add(member.id);
         boosters.push(memberView(guild, member, counted, byUser));
-      } else
+      } else {
+        // Đã rời server thì vẫn lấy tên và avatar từ tài khoản Discord.
+        const user =
+          !member &&
+          (await client?.users?.fetch?.(row.userId).catch(() => null));
         boosters.push({
-          ...memberView(guild, member || { id: row.userId }, counted, byUser),
+          ...memberView(
+            guild,
+            member || { id: row.userId, user },
+            counted,
+            byUser,
+          ),
           boosting: false,
+          left: !member,
         });
+      }
     }
     boosters.sort(
       (a, b) =>
@@ -720,14 +745,10 @@ function createBoosterService({
     const since = boosters
       .filter((b) => b.boosting && b.since)
       .map((b) => b.since);
-    const nextTier = tier < 3 ? TIERS[tier + 1] : null;
     return {
       guild: { id: guild.id, name: guild.name },
-      count,
-      tier,
+      ...level,
       tiers: TIERS,
-      margin: tier > 0 ? count - TIERS[tier] : null,
-      toNext: nextTier != null ? nextTier - count : null,
       boosterCount: boosters.filter((b) => b.boosting).length,
       complete,
       memberEvents,
@@ -735,7 +756,6 @@ function createBoosterService({
       boosters,
       series: series(guild.id, since, days),
       firstSnapshot: store.snapshots(guild.id, 0)[0]?.at ?? null,
-      events: store.events(guild.id, 25),
       config,
       graceHours: config.roles.graceHours,
       roleSlots: { used: guild.roles.cache.size, max: 250 },
@@ -746,6 +766,21 @@ function createBoosterService({
         const ref = referenceRole(guild);
         return ref ? { id: ref.id, name: ref.name } : null;
       })(),
+    };
+  }
+  // Level hiện tại; đang thiếu boost thì kèm lúc bắt đầu thiếu và lúc Discord dự kiến hạ Level.
+  function levelInfo(guild) {
+    const level = levelOf(
+      guild.premiumSubscriptionCount ?? 0,
+      guild.premiumTier,
+    );
+    const shortSince = level.short
+      ? store.belowSince(guild.id, TIERS[level.tier])
+      : null;
+    return {
+      ...level,
+      shortSince,
+      dropAt: shortSince && shortSince + LEVEL_GRACE_MS,
     };
   }
   function memberView(guild, member, counted, byUser) {
@@ -774,13 +809,8 @@ function createBoosterService({
   }
   // Trạng thái cho lệnh /booster thongtin.
   function status(guild, member) {
-    const count = guild.premiumSubscriptionCount ?? 0;
-    const tier = guild.premiumTier ?? tierOf(count);
     return {
-      count,
-      tier,
-      margin: tier > 0 ? count - TIERS[tier] : null,
-      toNext: tier < 3 ? TIERS[tier + 1] - count : null,
+      ...levelInfo(guild),
       since: member?.premiumSinceTimestamp ?? null,
       boostsCounted: store.boostCounts(guild.id).get(member?.id)?.boosts || 0,
       role: member
@@ -796,6 +826,7 @@ function createBoosterService({
     attach,
     stop,
     sweep,
+    levelInfo,
     report,
     status,
     editRole,
