@@ -1,5 +1,16 @@
 [
   {
+    "id": "06815d70-b305-4962-9ad4-676bc357bdb7",
+    "updatedAt": "2026-12-22T02:09:51.722Z",
+    "auditedAt": "2026-12-22T02:09:51.722Z",
+    "title": "Chuẩn hóa giao diện admin web",
+    "type": "maintenance",
+    "scope": "system",
+    "changes": [
+      "Gom màu và kích thước nút của trang admin web về hệ thống token, thêm trạng thái vô hiệu hóa cho các nút phụ và giảm chuyển động khi hệ thống bật tùy chọn giảm hiệu ứng."
+    ]
+  },
+  {
     "id": "809d5d85-04aa-4622-b2b9-114589f3a62a",
     "updatedAt": "2026-12-22T01:58:42.306Z",
     "auditedAt": "2026-12-22T01:58:42.306Z",
