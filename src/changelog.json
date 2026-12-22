@@ -1,5 +1,17 @@
 [
   {
+    "id": "577658f4-1400-4d26-9f89-e712fd9cb8be",
+    "updatedAt": "2026-12-22T01:49:47.337Z",
+    "auditedAt": "2026-12-22T01:49:47.337Z",
+    "title": "Cấu hình game trên admin web",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Tab Cấu hình lệnh có thêm cấu hình game: bảo trì và kênh chơi từng game, giới hạn cược, hệ số thắng, ante Poker.",
+      "Chỉnh được xu khởi đầu, thưởng Vua tiếng Việt và Cờ vua, EXP, tỷ lệ drop xu và tỷ lệ Gacha; dùng chung với lệnh /game nên hai nơi luôn khớp."
+    ]
+  },
+  {
     "id": "8e73f2b1-b729-4b88-b605-06956d22d265",
     "updatedAt": "2026-12-22T01:07:00.366Z",
     "auditedAt": "2026-12-22T01:07:00.366Z",

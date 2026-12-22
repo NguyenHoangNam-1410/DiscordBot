@@ -1277,6 +1277,7 @@
     if (name === "members") await members?.show();
     if (name === "activity") await activity?.show();
     if (name === "booster") await booster?.show();
+    if (name === "commands") await gameConfig?.show();
     if (name === "commands" && !cmds) {
       try {
         loadCommands(await api("/commands"));
@@ -1504,6 +1505,7 @@
     booster?.reset();
     giveaway?.reset();
     stats?.reset();
+    gameConfig?.reset();
     cmds = null;
     mod = null;
     logs = null;
@@ -1523,6 +1525,7 @@
       amChangedCount() ||
       cmdChangedCount() ||
       giveaway?.dirty() ||
+      gameConfig?.dirty() ||
       booster?.dirty()
     )
       event.preventDefault();
@@ -1566,6 +1569,12 @@
     setGuild(guild) {
       $("guild-name").textContent = guild.name;
     },
+  });
+  const gameConfig = window.AdminGameConfig?.({
+    $,
+    el,
+    api,
+    status,
   });
   const booster = window.AdminBooster?.({
     $,

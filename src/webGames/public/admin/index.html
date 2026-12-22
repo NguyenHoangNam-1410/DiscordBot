@@ -10,6 +10,7 @@
     <script src="/admin/stats.js" defer></script>
     <script src="/admin/members.js" defer></script>
     <script src="/admin/activity.js" defer></script>
+    <script src="/admin/gameconfig.js" defer></script>
     <script src="/admin/booster.js" defer></script>
     <script src="/admin/app.js" defer></script>
   </head>
@@ -204,11 +205,13 @@
           <div class="intro">
             <h2>Cấu hình lệnh</h2>
             <p class="muted">
-              Bật/tắt các tính năng bot tự chạy trong chat. Ai được dùng lệnh
+              Bật/tắt các tính năng bot tự chạy trong chat và cấu hình game (bảo
+              trì, kênh, giới hạn cược, thưởng, drop, Gacha). Ai được dùng lệnh
               nào chỉnh ở tab Phân quyền.
             </p>
           </div>
           <div id="commands-body"></div>
+          <div id="gameconfig-body"></div>
         </section>
         <section id="automod-panel" hidden>
           <div class="intro">
