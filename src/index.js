@@ -125,6 +125,9 @@ const memberStatsService = require("./memberStats/service").memberStats({
 const activityService = require("./activityStats/service").activityStats({
   logger,
 });
+const chatPointsService = require("./chatPoints/service").chatPoints({
+  logger,
+});
 const boosterService = require("./booster/service").boosters({
   logger,
   memberEvents: memberEventsEnabled(),
@@ -326,6 +329,12 @@ client.on(Events.MessageCreate, (message) => {
   } catch (error) {
     logger.warn({ err: error.message }, "automod inspect failed");
   }
+  // Tin bị automod chặn không được tính điểm.
+  chatPointsService
+    .onMessage(message)
+    .catch((error) =>
+      logger.warn({ err: error.message }, "chat points failed"),
+    );
   // Kênh admin đã chặn: bot không đọc lệnh chữ, không trả lời, không tự đổi link.
   // Nhóm admin bỏ qua danh sách chặn; chủ bot (ADMIN_USER_ID) thuộc nhóm admin ở mọi server.
   const admin = Boolean(message.guildId) && isAdminMessage(message);

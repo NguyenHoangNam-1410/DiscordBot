@@ -3,6 +3,7 @@
 // Số liệu trang Tổng quan của admin web: gom từ các dịch vụ có sẵn, không gọi thêm Discord
 // ngoài tên người trong phần xử lý gần đây.
 const { PermissionFlagsBits } = require("discord.js");
+const { selfAssignProblem } = require("../services/roleSafety");
 
 const LOG_NAMES = {
   chat: "Chat",
@@ -16,7 +17,7 @@ const RECENT = 5;
 
 async function buildOverview(
   guild,
-  { activity, members, chatbot, booster, giveaways, reactionRoles },
+  { activity, members, chatbot, booster, giveaways, reactionRoles, chatPoints },
   { getAutomod, getLogs, lookupUser, getHealthNow },
 ) {
   const failed = [];
@@ -165,6 +166,22 @@ async function buildOverview(
       !guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles)
     )
       warn("rr", "Bot thiếu quyền Quản lý role nên không gắn được role.");
+  });
+  part("Điểm chat", () => {
+    const { mode, rewards } = chatPoints().store.config(guild.id);
+    feature(
+      "points",
+      "Điểm chat",
+      mode !== "off",
+      { off: "Chưa bật", trial: "Đang chạy thử", live: "Đã mở" }[mode],
+    );
+    if (
+      mode === "live" &&
+      rewards.some(({ roleId }) =>
+        selfAssignProblem(guild, guild.roles.cache.get(roleId)),
+      )
+    )
+      warn("points", "Có role mốc điểm chat mà bot không gắn được.");
   });
   part("Booster", () => {
     const { store } = booster();

@@ -17,7 +17,7 @@ const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
 // Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
 const PAGE_PATH =
-  /^\/admin(?:\/(?:channels|permissions|commands|moderation|automod|logs|announce|reaction-roles|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+  /^\/admin(?:\/(?:channels|permissions|commands|moderation|automod|logs|announce|reaction-roles|chat-points|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
   "app",
   "home",
@@ -26,6 +26,7 @@ const SCRIPTS = [
   "compose",
   "announce",
   "reactionrole",
+  "chatpoints",
   "giveaway",
   "booster",
   "gameconfig",
@@ -490,6 +491,54 @@ function createAdminConsole({
         res,
         200,
         await backend.sendAnnounce(current.guildId, input, current.userId),
+      );
+      return true;
+    }
+    if (route === "/chat-points" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      json(
+        res,
+        200,
+        await backend.getChatPoints(
+          current.guildId,
+          url.searchParams.get("page"),
+        ),
+      );
+      return true;
+    }
+    const pointsRoute = route.match(
+      /^\/chat-points(?:\/(adjust|import|compare))?$/,
+    );
+    if (pointsRoute && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const action = pointsRoute[1] || "config";
+      const input = await body(req, MAX_BODY);
+      let result = null;
+      if (action === "adjust")
+        result = await backend.adjustChatPoints(current.guildId, input);
+      else if (action === "import")
+        result = await backend.importChatPoints(current.guildId);
+      else if (action === "compare")
+        result = await backend.compareChatPoints(current.guildId);
+      else await backend.setChatPoints(current.guildId, input, current.userId);
+      if (action !== "compare")
+        logger?.info(
+          {
+            guildId: current.guildId,
+            userId: current.userId,
+            action,
+            ...(action === "adjust"
+              ? { targetId: input.userId, delta: input.delta }
+              : {}),
+          },
+          "admin updated chat points",
+        );
+      json(
+        res,
+        200,
+        action === "compare"
+          ? result
+          : { ...(await backend.getChatPoints(current.guildId)), result },
       );
       return true;
     }

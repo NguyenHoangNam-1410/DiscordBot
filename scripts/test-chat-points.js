@@ -1,0 +1,371 @@
+"use strict";
+
+process.env.DB_PATH = ":memory:";
+delete process.env.TATSU_API_KEY;
+const assert = require("node:assert/strict");
+const { ChannelType, PermissionFlagsBits } = require("discord.js");
+const { db } = require("../src/db");
+const { chatPoints } = require("../src/chatPoints/service");
+const command = require("../src/commands/diemchat");
+const { createAdminBackend } = require("../src/webGames/adminBackend");
+
+const GUILD = "100000000000000001";
+const ADMIN = "200000000000000001";
+const uid = (n) => "2000000000000001" + String(10 + n);
+const CAT = "300000000000000001";
+const GAME = "300000000000000002"; // trong CAT
+const CHAT = "300000000000000003"; // ngoài category
+const R = {
+  bronze: "400000000000000001",
+  gold: "400000000000000002",
+  mod: "400000000000000003",
+  skip: "400000000000000004",
+};
+
+const role = (id, name, position, flags = []) => [
+  id,
+  {
+    id,
+    name,
+    position,
+    color: 0,
+    managed: false,
+    permissions: {
+      has: (flag) => flags.some((key) => PermissionFlagsBits[key] === flag),
+    },
+  },
+];
+const members = new Map();
+function member(id) {
+  const cache = new Map();
+  const value = {
+    id,
+    displayName: "Người_" + id.slice(-2),
+    user: { id, username: "u" + id.slice(-2), bot: false },
+    roles: {
+      cache,
+      calls: 0,
+      async add(roleId) {
+        value.roles.calls++;
+        if (value.fail) throw new Error("Missing Permissions");
+        cache.set(roleId, {});
+      },
+      async remove(roleId) {
+        cache.delete(roleId);
+      },
+    },
+  };
+  members.set(id, value);
+  return value;
+}
+const channels = new Map(
+  [
+    [CAT, ChannelType.GuildCategory, "Trò chơi", null],
+    [GAME, ChannelType.GuildText, "casino", CAT],
+    [CHAT, ChannelType.GuildText, "chat", null],
+  ].map(([id, type, name, parentId]) => [id, { id, type, name, parentId }]),
+);
+const guild = {
+  id: GUILD,
+  name: "Server thử",
+  channels: { cache: channels },
+  roles: {
+    cache: new Map([
+      role(R.bronze, "Đồng", 1),
+      role(R.gold, "Vàng", 2),
+      role(R.mod, "Mod", 3, ["BanMembers"]),
+      role(R.skip, "Không tính", 1),
+    ]),
+  },
+  members: {
+    me: null,
+    async fetch(query) {
+      if (typeof query === "object")
+        return new Map(
+          query.user
+            .filter((id) => members.has(id))
+            .map((id) => [id, members.get(id)]),
+        );
+      if (!members.has(query)) throw new Error("Unknown Member");
+      return members.get(query);
+    },
+  },
+};
+const emojis = new Map([
+  [
+    "500000000000000001",
+    {
+      id: "500000000000000001",
+      name: "tim",
+      available: true,
+      toString: () => "<:tim:500000000000000001>",
+    },
+  ],
+]);
+emojis.find = (fn) => [...emojis.values()].find(fn);
+guild.emojis = { cache: emojis };
+guild.members.me = {
+  roles: { highest: { position: 10 } },
+  permissions: { has: () => true },
+};
+for (const channel of channels.values())
+  channel.permissionsFor = () => ({ has: () => true });
+
+(async () => {
+  let clock = Date.UTC(2026, 11, 22);
+  let muted = null;
+  let tatsu = [];
+  let key = "";
+  const service = chatPoints({
+    now: () => clock,
+    random: (min) => min,
+    prefix: "!",
+    apiKey: () => key,
+    isMuted: (_, id) => id === muted,
+    fetchRankings: async () => tatsu,
+  });
+  const { store } = service;
+  const backend = createAdminBackend(
+    {
+      guilds: { cache: new Map([[GUILD, guild]]) },
+      users: { fetch: async () => null },
+    },
+    { db, chatPoints: service },
+  );
+  const base = {
+    ...store.config(GUILD),
+    min: 10,
+    max: 10,
+    cooldownSeconds: 60,
+  };
+  const set = (patch) =>
+    backend.setChatPoints(GUILD, { ...base, ...patch }, ADMIN);
+  const say = (id, { channelId = CHAT, content = "xin chào", ...extra } = {}) =>
+    service.onMessage({
+      guild,
+      channelId,
+      channel: channels.get(channelId),
+      content,
+      author: { id, bot: false },
+      member: members.get(id) || member(id),
+      ...extra,
+    });
+  const [A, B, C] = [uid(1), uid(2), uid(3)];
+
+  // Mặc định tắt.
+  assert.equal(await say(A), 0);
+  set({ mode: "trial" });
+  assert.equal(await say(A), 10);
+  // Trong thời gian chờ thì không cộng; hết chờ mới cộng tiếp.
+  assert.equal(await say(A), 0);
+  clock += 60_000;
+  assert.equal(await say(A), 10);
+  assert.deepEqual(store.get(GUILD, A), {
+    total: 20,
+    earned: 20,
+    imported: 0,
+    rank: 1,
+  });
+
+  // Bot, webhook, lệnh, người bị mute không được tính.
+  assert.equal(await say(B, { author: { id: B, bot: true } }), 0);
+  assert.equal(await say(B, { webhookId: "1" }), 0);
+  assert.equal(await say(B, { content: "!xu" }), 0);
+  assert.equal(await say(B, { content: "t!top" }), 0);
+  muted = B;
+  assert.equal(await say(B), 0);
+  muted = null;
+  clock += 60_000;
+  assert.equal(await say(B, { content: "!!! hay quá" }), 10);
+
+  // Loại trừ category: mọi kênh con và thread bên trong; kênh ngoài vẫn tính.
+  const thread = {
+    channelId: "300000000000000009",
+    channel: {
+      isThread: () => true,
+      parentId: GAME,
+      parent: channels.get(GAME),
+    },
+  };
+  set({ mode: "trial", noChannels: [CAT] });
+  assert.equal(await say(C, { channelId: GAME }), 0);
+  assert.equal(await say(C, thread), 0);
+  assert.equal(await say(C), 10);
+  // Chỉ loại trừ một kênh trong category.
+  clock += 60_000;
+  set({ mode: "trial", noChannels: [GAME] });
+  assert.equal(await say(C, { channelId: GAME }), 0);
+  assert.equal(await say(C, thread), 0);
+  // Role không được tính.
+  set({ mode: "trial", noRoles: [R.skip] });
+  members.get(C).roles.cache.set(R.skip, {});
+  assert.equal(await say(C, { channelId: GAME }), 0);
+  members.get(C).roles.cache.delete(R.skip);
+  assert.equal(await say(C, { channelId: GAME }), 10);
+
+  assert.equal(set({ emoji: ":tim:" }).emoji, "<:tim:500000000000000001>");
+
+  // Cấu hình sai bị từ chối.
+  const bronze = { roleId: R.bronze, points: 30 };
+  const gold = { roleId: R.gold, points: 40 };
+  for (const [patch, pattern] of [
+    [{ min: 20, max: 10 }, /nhỏ hơn/],
+    [{ cooldownSeconds: -1 }, /Thời gian chờ/],
+    [{ name: " " }, /Tên điểm/],
+    [{ emoji: "abc" }, /emoji/],
+    [{ rewards: [{ roleId: null, points: 5 }] }, /chưa chọn role/],
+    [{ rewards: [bronze, { ...gold, points: 30 }] }, /trùng/],
+    [{ rewards: [{ roleId: R.mod, points: 5 }] }, /quyền quản trị/],
+    [{ mode: "khac" }, /không hợp lệ/],
+  ])
+    assert.throws(() => set(patch), pattern);
+
+  // Chạy thử không phát role; mở thì phát khi đủ mốc.
+  const roles = (id) => [...members.get(id).roles.cache.keys()].sort();
+  set({ mode: "trial", rewards: [gold, bronze] });
+  assert.deepEqual(store.config(GUILD).rewards, [bronze, gold]);
+  clock += 60_000;
+  await say(A); // 30
+  assert.deepEqual(roles(A), []);
+  set({ mode: "live", rewards: [bronze, gold] });
+  clock += 60_000;
+  await say(A); // 40: đủ cả hai mốc
+  assert.deepEqual(roles(A), [R.bronze, R.gold]);
+  // Chỉ giữ role cao nhất.
+  set({ mode: "live", stack: false, rewards: [bronze, gold] });
+  clock += 60_000;
+  await say(A);
+  assert.deepEqual(roles(A), [R.gold]);
+  // Gắn role lỗi: vẫn cộng điểm, không thử lại liên tục.
+  members.get(B).fail = true;
+  await service.adjust(guild, B, 30);
+  const { calls } = members.get(B).roles;
+  assert.equal(calls, 1);
+  clock += 60_000;
+  assert.equal(await say(B), 10);
+  clock += 60_000;
+  await say(B);
+  assert.equal(members.get(B).roles.calls, calls);
+  clock += 11 * 60_000;
+  members.get(B).fail = false;
+  await say(B);
+  assert.deepEqual(roles(B), [R.gold]);
+
+  // Cộng/trừ tay không xuống dưới 0.
+  assert.equal(
+    (await backend.adjustChatPoints(GUILD, { userId: C, delta: -999 })).total,
+    0,
+  );
+  assert.equal(store.get(GUILD, C).rank, null);
+  await assert.rejects(
+    backend.adjustChatPoints(GUILD, { userId: C, delta: 1.5 }),
+    /số nguyên/,
+  );
+  await assert.rejects(
+    backend.adjustChatPoints(GUILD, { userId: "9".repeat(18), delta: 5 }),
+    /Không tìm thấy/,
+  );
+
+  // Nhập từ Tatsu thay toàn bộ điểm.
+  await assert.rejects(service.importTatsu(guild), /TATSU_API_KEY/);
+  key = "khoa";
+  await assert.rejects(service.importTatsu(guild), /trống/);
+  assert.ok(store.get(GUILD, A).total > 0, "nhập lỗi thì giữ điểm cũ");
+  await assert.rejects(service.compareTatsu(guild), /nhập điểm/i);
+  tatsu = Array.from({ length: 25 }, (_, i) => ({
+    userId: uid(i + 1),
+    score: i < 2 ? 5000 : 5000 - i * 10,
+  }));
+  assert.equal(await backend.importChatPoints(GUILD), 25);
+  assert.deepEqual(store.get(GUILD, A), {
+    total: 5000,
+    earned: 0,
+    imported: 5000,
+    rank: 1,
+  });
+  assert.equal(store.get(GUILD, B).rank, 1, "bằng điểm thì cùng hạng");
+  assert.equal(store.get(GUILD, C).rank, 3);
+  clock += 60_000;
+  await say(A);
+  tatsu[0] = { userId: A, score: 5030 };
+  assert.deepEqual(
+    (({ tatsu: t, bot, people }) => ({ t, bot, people }))(
+      await backend.compareChatPoints(GUILD),
+    ),
+    { t: 30, bot: 10, people: 1 },
+  );
+
+  // Dữ liệu trang admin.
+  const view = await backend.getChatPoints(GUILD, 2);
+  assert.deepEqual(
+    [view.board.page, view.board.pages, view.board.rows.length],
+    [2, 2, 5],
+  );
+  assert.equal(view.board.rows[0].rank, 21);
+  assert.equal(view.board.rows[0].person, null);
+  assert.deepEqual(
+    view.channelGroups.map((group) => [
+      group.id,
+      group.channels.map((c) => c.id),
+    ]),
+    [
+      [null, [CHAT]],
+      [CAT, [GAME]],
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(view), /khoa/);
+
+  // Lệnh.
+  const interaction = (sub, options = {}) => {
+    const out = {};
+    return Object.assign(out, {
+      guild,
+      user: { id: A, username: "a" },
+      member: members.get(A),
+      options: {
+        getSubcommand: () => sub,
+        getInteger: () => options.page ?? null,
+        getUser: () => null,
+        getMember: () => null,
+      },
+      reply: async (payload) => (out.payload = payload),
+      deferReply: async () => {},
+      deferUpdate: async () => {},
+      editReply: async (payload) => (out.payload = payload),
+      customId: options.customId,
+    });
+  };
+  const run = async (call, method = "execute") => {
+    await command[method](call);
+    return call.payload;
+  };
+  const top = await run(interaction("top"));
+  const text = top.embeds[0].data.description;
+  assert.match(text, /hạng \*\*#1\*\* với \*\*5\.010\*\*/);
+  assert.match(text, /➤ `#1` Người\\_11 · \*\*5\.010\*\*/);
+  assert.match(text, /Đã rời server/);
+  assert.equal(top.embeds[0].data.footer.text, "Trang 1/3 · 25 người");
+  const ids = top.components[0].components.map((item) => item.data.custom_id);
+  assert.equal(new Set(ids).size, 3);
+  const next = await run(interaction("", { customId: ids[1] }), "handleButton");
+  assert.match(next.embeds[0].data.footer.text, /^Trang 2/);
+  assert.equal(
+    new Set(next.components[0].components.map((i) => i.data.custom_id)).size,
+    3,
+  );
+  const other = await run(
+    interaction("", { customId: `diemchat:${B}:next:2` }),
+    "handleButton",
+  );
+  assert.match(other.content, /Chỉ người mở/);
+  assert.match(
+    (await run(interaction("xem"))).embeds[0].data.description,
+    /5\.010.*#1[\s\S]*Mốc đã đạt: <@&400000000000000002>/,
+  );
+  set({ mode: "trial" });
+  assert.match((await run(interaction("top"))).content, /chưa mở/);
+  console.log("chat points tests passed");
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
