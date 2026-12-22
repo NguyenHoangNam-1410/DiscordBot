@@ -369,6 +369,11 @@ function createAdminConsole({
       json(res, 200, {
         scope: full ? "full" : "giveaway",
         userId: current.userId,
+        // Chỉ để hiện tên và avatar: không lấy được thì vẫn vào trang bình thường.
+        user:
+          (await backend
+            .resolveUser?.(current.guildId, current.userId)
+            .catch(() => null)) || null,
         guild: backend.guildInfo?.(current.guildId),
         expiresAt: current.expires,
       });
