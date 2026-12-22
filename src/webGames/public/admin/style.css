@@ -2050,6 +2050,13 @@ select.st-select {
 .st-swatch.bo-estimated {
   opacity: 0.45;
 }
+.st-svg .bo-estimated-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0.6;
+}
 .st-svg .bo-tier-label,
 .st-svg .bo-tier-line {
   pointer-events: none;

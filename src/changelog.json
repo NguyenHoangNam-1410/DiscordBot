@@ -1,5 +1,16 @@
 [
   {
+    "id": "8b72418a-2f60-4308-8638-21101c3277f6",
+    "updatedAt": "2026-12-22T06:42:21.169Z",
+    "auditedAt": "2026-12-22T06:42:21.169Z",
+    "title": "Biểu đồ boost dạng đường",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Số boost theo thời gian ở trang Booster trên admin web nay là biểu đồ đường, dễ nhìn xu hướng tăng giảm hơn; phần ước tính là đường xám."
+    ]
+  },
+  {
     "id": "c890de43-b678-43eb-9f42-54b66d2e6cd1",
     "updatedAt": "2026-12-22T04:30:44.998Z",
     "auditedAt": "2026-12-22T04:30:44.998Z",
