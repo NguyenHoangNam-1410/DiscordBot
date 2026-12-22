@@ -1,5 +1,17 @@
 [
   {
+    "id": "809d5d85-04aa-4622-b2b9-114589f3a62a",
+    "updatedAt": "2026-12-22T01:58:42.306Z",
+    "auditedAt": "2026-12-22T01:58:42.306Z",
+    "title": "Cấu hình Chatbot và tách quyền admin web",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Tab Cấu hình lệnh có thêm cấu hình Chatbot: nhà cung cấp, model, lượt chat mỗi ngày, token tối đa, độ trễ thử lại, Google Search và kênh chatbot (khóa API vẫn chỉ đặt ở .env).",
+      "Quyền vào /admin web được tách khỏi nhóm admin bot: cấp role \"Admin web\" ở tab Phân quyền. Chủ bot và người có quyền Administrator luôn vào được."
+    ]
+  },
+  {
     "id": "577658f4-1400-4d26-9f89-e712fd9cb8be",
     "updatedAt": "2026-12-22T01:49:47.337Z",
     "auditedAt": "2026-12-22T01:49:47.337Z",

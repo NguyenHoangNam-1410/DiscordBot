@@ -41,8 +41,8 @@ function createAdminBackend(
     const member = await guild.members.fetch(String(userId)).catch(() => null);
     return Boolean(
       member &&
-      permissions.isAdminGroup(
-        { ...permissions.fromMember(member), guildId: guild.id },
+      permissions.canAdminWeb(
+        { ...permissions.fromMember(member), guildId: guild.id, guild },
         db,
       ),
     );

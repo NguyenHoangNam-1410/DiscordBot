@@ -24,7 +24,11 @@ window.AdminGameConfig = (kit) => {
     if (item.type === "integer" && !Number.isSafeInteger(value)) return null;
     return value < item.min || value > item.max ? null : value;
   };
-  const valid = (item, text) => parse(item, text) !== null;
+  const valid = (item, text) => {
+    if (item.type !== "string") return parse(item, text) !== null;
+    if (item.choices) return item.choices.includes(text);
+    return !item.pattern || new RegExp(item.pattern).test(text);
+  };
 
   function setValue(item, text) {
     if (text === stored(item)) draft.delete(item.key);
@@ -45,6 +49,7 @@ window.AdminGameConfig = (kit) => {
       for (const row of data.limits.wins) list.push(row.item);
       list.push(data.limits.ante);
       for (const section of data.rewards) list.push(...section.items);
+      list.push(...data.chatbot.items);
     }
     return list;
   };
@@ -294,6 +299,141 @@ window.AdminGameConfig = (kit) => {
     return box;
   }
 
+  // ---- Chatbot ---------------------------------------------------------------------
+  const PROVIDER_NAMES = {
+    openai: "OpenAI",
+    gemini: "Google Gemini",
+    openrouter: "OpenRouter",
+  };
+  function itemRow(item, control, hint) {
+    const row = el("div", "gc-row");
+    row.dataset.key = item.key;
+    const label = el("div", "gc-label");
+    label.append(el("span", "gc-name", item.label));
+    if (item.note) label.append(el("span", "gc-note", item.note));
+    const wrap = el("div", "gc-control");
+    wrap.append(
+      control,
+      resetButton(item, () => reset(item)),
+    );
+    row.append(label, wrap);
+    if (hint) row.append(el("span", "gc-hint", hint));
+    if (draft.get(item.key)?.reset)
+      row.append(
+        el("span", "gc-hint gc-pending", "Sẽ khôi phục mặc định khi lưu"),
+      );
+    return row;
+  }
+  function chatbotCard() {
+    const box = el("section", "st-card gc-card");
+    const head = el("div", "st-card-head");
+    head.append(
+      el("h3", "", "Chatbot"),
+      el(
+        "p",
+        "muted",
+        "Cấu hình riêng cho server này. Khóa API đặt ở .env (OPENAI_API_KEY), không hiện và không sửa được ở đây.",
+      ),
+    );
+    box.append(head);
+    const { status: info, items } = data.chatbot;
+    const by = Object.fromEntries(items.map((item) => [item.key, item]));
+    const state = el("ul", "gc-status");
+    const line = (text, ok) =>
+      state.append(el("li", ok === false ? "gc-bad" : "", text));
+    line(
+      info.keyConfigured
+        ? "Khóa API: đã cấu hình"
+        : "Khóa API: chưa có (đặt OPENAI_API_KEY trong .env)",
+      info.keyConfigured,
+    );
+    line(
+      info.ready
+        ? `Sẵn sàng · model: ${info.models.join(" → ")}`
+        : "Chưa sẵn sàng: cần khóa API và một model",
+      info.ready,
+    );
+    if (info.baseUrlOverride)
+      line("Đang dùng OPENAI_BASE_URL tùy chỉnh trong .env.");
+    box.append(state);
+
+    const provider = by.CHATBOT_PROVIDER;
+    const providerSelect = el("select", "st-select gc-select");
+    providerSelect.setAttribute("aria-label", provider.label);
+    for (const value of provider.choices) {
+      const option = el("option", "", PROVIDER_NAMES[value] || value);
+      option.value = value;
+      option.selected = value === effective(provider);
+      providerSelect.append(option);
+    }
+    providerSelect.addEventListener("change", () => {
+      setValue(provider, providerSelect.value);
+      render();
+    });
+    box.append(itemRow(provider, providerSelect));
+
+    const modelItem = by.OPENAI_MODEL;
+    const model = el("input", "st-select gc-input gc-wide");
+    model.type = "text";
+    model.value = effective(modelItem);
+    model.maxLength = 300;
+    model.placeholder = "Để trống = model mặc định";
+    model.setAttribute("aria-label", modelItem.label);
+    model.addEventListener("input", () =>
+      setValue(modelItem, model.value.trim()),
+    );
+    box.append(itemRow(modelItem, model));
+
+    for (const key of [
+      "CHATBOT_DAILY_LIMIT",
+      "CHATBOT_MAX_TOKENS",
+      "CHATBOT_RETRY_DELAY_MS",
+    ])
+      box.append(numberField(by[key]));
+
+    const search = by.CHATBOT_GOOGLE_SEARCH;
+    const searchLabel = el("label", "bo-toggle");
+    const searchInput = el("input");
+    searchInput.type = "checkbox";
+    searchInput.checked = effective(search) === "1";
+    searchInput.addEventListener("change", () =>
+      setValue(search, searchInput.checked ? "1" : "0"),
+    );
+    searchLabel.append(searchInput, el("span", "", "Bật"));
+    box.append(
+      itemRow(
+        search,
+        searchLabel,
+        info.googleSearchActive
+          ? "Đang hoạt động với cấu hình đã lưu."
+          : "Chỉ hoạt động khi nhà cung cấp là Gemini và không đặt OPENAI_BASE_URL.",
+      ),
+    );
+
+    const channel = by.CHATBOT_CHANNEL;
+    const select = el("select", "st-select gc-select");
+    select.setAttribute("aria-label", channel.label);
+    const none = el("option", "", "Mọi kênh");
+    none.value = "";
+    select.append(none);
+    const current = effective(channel);
+    for (const entry of data.channels) {
+      const option = el("option", "", "# " + entry.name);
+      option.value = entry.id;
+      option.selected = entry.id === current;
+      select.append(option);
+    }
+    if (current && !data.channels.some((entry) => entry.id === current)) {
+      const gone = el("option", "", "Kênh đã xóa");
+      gone.value = current;
+      gone.selected = true;
+      select.append(gone);
+    }
+    select.addEventListener("change", () => setValue(channel, select.value));
+    box.append(itemRow(channel, select));
+    return box;
+  }
+
   // ---- Lưu ------------------------------------------------------------------------
   async function save() {
     if (busy || !draft.size) return;
@@ -335,7 +475,13 @@ window.AdminGameConfig = (kit) => {
         "Dùng chung với lệnh /game của admin: chỉnh ở đâu cũng được và luôn khớp nhau.",
       ),
     );
-    body.append(head, maintenanceCard(), limitsCard(), rewardsCard());
+    body.append(
+      head,
+      maintenanceCard(),
+      limitsCard(),
+      rewardsCard(),
+      chatbotCard(),
+    );
     const bar = el("div", "gc-bar");
     counter = el("span", "muted");
     const undoButton = el("button", "ghost", "Hoàn tác");
