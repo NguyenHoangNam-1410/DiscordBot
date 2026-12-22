@@ -57,6 +57,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/members.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "members.js")),
+      },
+    ],
+    [
       "/admin/style.css",
       {
         type: "text/css; charset=utf-8",
@@ -335,6 +342,18 @@ function createAdminConsole({
         json(res, 200, result);
         return true;
       }
+    }
+    if (route === "/stats/members" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      json(
+        res,
+        200,
+        backend.getMemberStats(
+          current.guildId,
+          (url.searchParams.get("range") || "").slice(0, 10) || undefined,
+        ),
+      );
+      return true;
     }
     if (route === "/stats/emoji" && req.method === "GET") {
       const current = await session(req, cookieValue);

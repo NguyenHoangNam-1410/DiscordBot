@@ -7,7 +7,13 @@ const permissions = require("../services/permissionService");
 
 function createAdminBackend(
   client,
-  { db, giveaways = null, emojiStats = null, booster = null } = {},
+  {
+    db,
+    giveaways = null,
+    emojiStats = null,
+    booster = null,
+    memberStats = null,
+  } = {},
 ) {
   const boosterService = () =>
     booster || require("../booster/service").boosters();
@@ -15,6 +21,8 @@ function createAdminBackend(
     giveaways || require("../giveaway/service").giveaways();
   const statsService = () =>
     emojiStats || require("../emojiStats/service").emojiStats();
+  const membersService = () =>
+    memberStats || require("../memberStats/service").memberStats();
   function guildOf(guildId) {
     const guild = client.guilds.cache.get(String(guildId));
     if (!guild)
@@ -629,6 +637,16 @@ function createAdminBackend(
   async function resolveUser(guildId, userId) {
     return lookupUser(guildOf(guildId), userId);
   }
+  // Thống kê thành viên cho tab Thành viên.
+  function getMemberStats(guildId, range) {
+    const guild = guildOf(guildId);
+    try {
+      return membersService().report(guild, { range: range || "30d" });
+    } catch (error) {
+      if (error.code === "INVALID") error.httpStatus = 400;
+      throw error;
+    }
+  }
   // Thống kê emoji/sticker cho tab Thống kê; query là tham số URL đã lọc ở adminConsole.
   async function getEmojiStats(guildId, query = {}) {
     const guild = guildOf(guildId);
@@ -750,6 +768,7 @@ function createAdminBackend(
     boosterIcon,
     boosterAction,
     getEmojiStats,
+    getMemberStats,
     canGiveaway,
     listGiveaways,
     getGiveaway,

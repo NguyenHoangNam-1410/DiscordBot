@@ -255,8 +255,8 @@ const PAGES = Object.freeze({
         "`/booster thongtin` — số boost, level, còn dư bao nhiêu boost. Người đang boost: `/booster role ten|mau|icon|xem|xoa` tạo role riêng (màu đơn, gradient, holographic; icon ảnh hoặc emoji). Admin cấu hình thư cảm ơn, báo mất boost, role mốc ở `/admin web` → Booster.",
       ],
       [
-        "📊 Thống kê emoji/sticker",
-        "`/thongke emoji` · `/thongke sticker` — dùng nhiều/ít nhất theo khoảng thời gian, lọc Unicode/tĩnh/động, trong tin hay reaction, theo người dùng hoặc chi tiết một emoji. Biểu đồ ở `/admin web` → Thống kê. Ai được dùng lệnh: chỉnh ở Lệnh tự chọn.",
+        "📊 Thống kê emoji, sticker, thành viên",
+        "`/thongke emoji` · `/thongke sticker` — dùng nhiều/ít nhất theo khoảng thời gian, lọc Unicode/tĩnh/động, trong tin hay reaction, theo người dùng hoặc chi tiết một emoji. `/thongke thanhvien` — tổng thành viên, vào/rời mỗi ngày. Biểu đồ ở `/admin web` → Thống kê (emoji) và Thành viên. Ai được dùng lệnh: chỉnh ở Lệnh tự chọn.",
       ],
       [
         "🎁 Drop sau ván",
