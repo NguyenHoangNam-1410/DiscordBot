@@ -4,6 +4,10 @@
 const {
   SlashCommandBuilder,
   EmbedBuilder,
+  AttachmentBuilder,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -12,9 +16,11 @@ const {
   escapeMarkdown,
 } = require("discord.js");
 const { chatPoints } = require("../chatPoints/service");
+const { renderBoard, progressOf } = require("../chatPoints/boardImage");
 
 const COLOR = 0x7c4dff;
 const PAGE_SIZE = 10;
+const IMAGE = "xep-hang.png";
 const number = (value) => Number(value).toLocaleString("vi-VN");
 const label = (config) => `${config.emoji} ${config.name}`.trim();
 const closed = {
@@ -22,64 +28,124 @@ const closed = {
   flags: MessageFlags.Ephemeral,
 };
 
+// Hạng và khoảng cách tới người trên, tới mốc role kế tiếp của người mở bảng.
+function standing(guild, viewerId) {
+  const { store } = chatPoints();
+  const { rewards } = store.config(guild.id);
+  const mine = store.get(guild.id, viewerId);
+  if (!mine.rank) return "Bạn chưa có điểm. Chat trong server để được cộng.";
+  const lines = [
+    `Bạn hạng **#${number(mine.rank)}** · **${number(mine.total)}** điểm`,
+  ];
+  const above = store.nextAbove(guild.id, mine.total);
+  if (above)
+    lines.push(`Kém người ngay trên **${number(above - mine.total)}** điểm`);
+  const next = progressOf(mine.total, rewards)?.next;
+  if (next)
+    lines.push(
+      `Còn **${number(next.points - mine.total)}** điểm tới <@&${next.roleId}>`,
+    );
+  return lines.join("\n");
+}
+
 async function board(guild, viewerId, wanted) {
   const { store } = chatPoints();
   const config = store.config(guild.id);
   const { people } = store.summary(guild.id);
   const pages = Math.max(1, Math.ceil(people / PAGE_SIZE));
-  const index = Math.min(pages, Math.max(1, wanted)) - 1;
-  const rows = store.page(guild.id, index, PAGE_SIZE);
+  const page = Math.min(pages, Math.max(1, wanted));
+  const rows = store.page(guild.id, page - 1, PAGE_SIZE);
   // Một lần gọi cho cả trang; người đã rời server không có trong kết quả.
   const members = rows.length
     ? await guild.members
         .fetch({ user: rows.map((row) => row.userId) })
         .catch(() => null)
     : null;
-  const lines = rows.map((row) => {
+  const entries = rows.map((row) => {
     const member = members?.get(row.userId);
-    const name = member
-      ? escapeMarkdown(member.displayName)
-      : members
-        ? "*Đã rời server*"
-        : `<@${row.userId}>`;
-    const text = `\`#${row.rank}\` ${name} · **${number(row.total)}**`;
-    return row.userId === viewerId ? `➤ ${text}` : text;
+    const progress = progressOf(row.total, config.rewards);
+    const color = progress && guild.roles.cache.get(progress.roleId)?.color;
+    return {
+      ...row,
+      name: member?.displayName || row.userId,
+      username: member?.user.username,
+      avatarUrl: member?.displayAvatarURL?.({ extension: "png", size: 64 }),
+      gone: Boolean(members) && !member,
+      mine: row.userId === viewerId,
+      progress,
+      color: color ? "#" + color.toString(16).padStart(6, "0") : null,
+    };
   });
-  const mine = store.get(guild.id, viewerId);
   const embed = new EmbedBuilder()
     .setColor(COLOR)
-    .setTitle(`${label(config)} · ${guild.name}`.slice(0, 256))
-    .setDescription(
-      [
-        mine.rank
-          ? `Bạn hạng **#${number(mine.rank)}** với **${number(mine.total)}** điểm.`
-          : "Bạn chưa có điểm.",
-        lines.join("\n") || "Chưa có ai có điểm.",
-      ].join("\n\n"),
-    )
+    .setAuthor({
+      name: guild.name,
+      iconURL: guild.iconURL?.({ size: 64 }) || undefined,
+    })
+    .setTitle(`${label(config)} · Bảng xếp hạng`.slice(0, 256))
     .setFooter({
-      text: `Trang ${index + 1}/${pages} · ${number(people)} người`,
+      text: [
+        `${number(people)} người`,
+        ...(config.rewards.length
+          ? ["Phần nền tô màu: tiến độ tới mốc role kế tiếp"]
+          : []),
+      ].join(" · "),
     });
-  const icon = guild.iconURL?.({ size: 128 });
-  if (icon) embed.setThumbnail(icon);
-  const button = (id, text, target, disabled) =>
+  const files = [];
+  const list = entries.map((row) => {
+    const name = row.gone ? "Đã rời server" : row.name;
+    return `#${row.rank} ${name}: ${number(row.total)}`;
+  });
+  let body = rows.length ? "" : "Chưa có ai có điểm.";
+  if (rows.length)
+    try {
+      files.push(
+        new AttachmentBuilder(await renderBoard(entries), {
+          name: IMAGE,
+          // Cho trình đọc màn hình.
+          description: list.join("; ").slice(0, 1024),
+        }),
+      );
+      embed.setImage(`attachment://${IMAGE}`);
+    } catch {
+      // Không vẽ được ảnh thì hiện danh sách chữ.
+      body = list.map((line) => escapeMarkdown(line)).join("\n");
+    }
+  embed.setDescription(
+    [standing(guild, viewerId), body].filter(Boolean).join("\n\n"),
+  );
+  const button = (id, text, target, disabled, style = ButtonStyle.Secondary) =>
     new ButtonBuilder()
       .setCustomId(`diemchat:${viewerId}:${id}:${target}`)
       .setLabel(text)
-      .setStyle(ButtonStyle.Secondary)
+      .setStyle(style)
       .setDisabled(disabled);
-  const myPage = mine.rank ? Math.ceil(mine.rank / PAGE_SIZE) : 1;
+  const place = store.position(guild.id, viewerId);
+  const myPage = place == null ? null : Math.floor(place / PAGE_SIZE) + 1;
   return {
     embeds: [embed],
+    files,
+    attachments: [], // bỏ ảnh của trang trước khi chuyển trang
     components: [
       new ActionRowBuilder().addComponents(
-        button("prev", "← Trước", index, index === 0),
-        button("next", "Sau →", index + 2, index + 1 >= pages),
+        button("first", "« Đầu", 1, page === 1),
+        button("prev", "‹ Trước", page - 1, page === 1),
+        button(
+          "jump",
+          `Trang ${page}/${pages}`,
+          pages,
+          pages === 1,
+          ButtonStyle.Primary,
+        ),
+        button("next", "Sau ›", page + 1, page === pages),
+        button("last", "Cuối »", pages, page === pages),
+      ),
+      new ActionRowBuilder().addComponents(
         button(
           "mine",
-          "Hạng của tôi",
-          myPage,
-          !mine.rank || myPage === index + 1,
+          myPage ? `Hạng của tôi (trang ${myPage})` : "Hạng của tôi",
+          myPage || 1,
+          !myPage || myPage === page,
         ),
       ),
     ],
@@ -163,7 +229,7 @@ module.exports = {
     return interaction.reply(profile(guild, user, member));
   },
   async handleButton(interaction) {
-    const [, ownerId, , page] = interaction.customId.split(":");
+    const [, ownerId, action, target] = interaction.customId.split(":");
     if (interaction.user.id !== ownerId)
       return interaction.reply({
         content:
@@ -173,9 +239,33 @@ module.exports = {
     const { guild } = interaction;
     if (!guild || chatPoints().store.config(guild.id).mode !== "live")
       return interaction.reply(closed);
+    // Nút "Trang x/y": hỏi số trang rồi mới chuyển.
+    if (action === "jump")
+      return interaction.showModal(
+        new ModalBuilder()
+          .setCustomId(`diemchat:${ownerId}:page:${target}`)
+          .setTitle("Chuyển trang")
+          .addComponents(
+            new ActionRowBuilder().addComponents(
+              new TextInputBuilder()
+                .setCustomId("page")
+                .setLabel(`Số trang (1 tới ${target})`)
+                .setStyle(TextInputStyle.Short)
+                .setMaxLength(6)
+                .setRequired(true),
+            ),
+          ),
+      );
+    let page = Number(target) || 1;
+    if (action === "page") {
+      page = Number(interaction.fields.getTextInputValue("page").trim());
+      if (!Number.isInteger(page) || page < 1)
+        return interaction.reply({
+          content: `Nhập số trang từ 1 tới ${target}.`,
+          flags: MessageFlags.Ephemeral,
+        });
+    }
     await interaction.deferUpdate();
-    return interaction.editReply(
-      await board(guild, ownerId, Number(page) || 1),
-    );
+    return interaction.editReply(await board(guild, ownerId, page));
   },
 };

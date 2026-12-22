@@ -362,4 +362,13 @@ async function renderProfileCard({
   return canvas.encode("png");
 }
 
-module.exports = { WIDTH, HEIGHT, AVATAR_FETCH_TIMEOUT_MS, renderProfileCard };
+module.exports = {
+  WIDTH,
+  HEIGHT,
+  AVATAR_FETCH_TIMEOUT_MS,
+  renderProfileCard,
+  fetchAvatar,
+  roundedRect,
+  strongAccent,
+  mix,
+};

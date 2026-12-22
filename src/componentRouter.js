@@ -264,6 +264,11 @@ const ROUTES = Object.freeze([
     handle: (interaction) => gameCommand.handleConfigSelect(interaction),
   },
   {
+    kind: "modal",
+    prefix: "diemchat:",
+    handle: (interaction) => chatPointsCommand.handleButton(interaction),
+  },
+  {
     kind: "button",
     prefix: "diemchat:",
     handle: (interaction) => chatPointsCommand.handleButton(interaction),

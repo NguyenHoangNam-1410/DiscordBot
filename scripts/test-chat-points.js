@@ -7,6 +7,7 @@ const { ChannelType, PermissionFlagsBits } = require("discord.js");
 const { db } = require("../src/db");
 const { chatPoints } = require("../src/chatPoints/service");
 const command = require("../src/commands/diemchat");
+const { progressOf, drawable } = require("../src/chatPoints/boardImage");
 const { createAdminBackend } = require("../src/webGames/adminBackend");
 
 const GUILD = "100000000000000001";
@@ -387,18 +388,64 @@ for (const channel of channels.values())
   };
   const top = await run(interaction("top"));
   const text = top.embeds[0].data.description;
-  assert.match(text, /hạng \*\*#1\*\* với \*\*5\.010\*\*/);
-  assert.match(text, /➤ `#1` Người\\_11 · \*\*5\.010\*\*/);
-  assert.match(text, /Đã rời server/);
-  assert.equal(top.embeds[0].data.footer.text, "Trang 1/3 · 25 người");
-  const ids = top.components[0].components.map((item) => item.data.custom_id);
-  assert.equal(new Set(ids).size, 3);
-  const next = await run(interaction("", { customId: ids[1] }), "handleButton");
-  assert.match(next.embeds[0].data.footer.text, /^Trang 2/);
-  assert.equal(
-    new Set(next.components[0].components.map((i) => i.data.custom_id)).size,
-    3,
+  assert.match(text, /hạng \*\*#1\*\* · \*\*5\.010\*\* điểm/);
+  assert.doesNotMatch(text, /Kém người ngay trên/, "đang đứng đầu");
+  // Ảnh PNG kèm mô tả chữ cho trình đọc màn hình.
+  const [file] = top.files;
+  assert.equal(file.attachment.subarray(1, 4).toString(), "PNG");
+  assert.equal(top.embeds[0].data.image.url, "attachment://" + file.name);
+  assert.match(file.description, /^#1 Người_11: 5\.010; #2 /);
+  assert.match(file.description, /Đã rời server/);
+  const buttons = (payload) =>
+    payload.components
+      .flatMap((line) => line.components)
+      .map((item) => item.data);
+  const all = buttons(top);
+  assert.equal(new Set(all.map((item) => item.custom_id)).size, 6);
+  assert.deepEqual(
+    all.map((item) => [item.label, Boolean(item.disabled)]),
+    [
+      ["« Đầu", true],
+      ["‹ Trước", true],
+      ["Trang 1/3", false],
+      ["Sau ›", false],
+      ["Cuối »", false],
+      ["Hạng của tôi (trang 1)", true],
+    ],
   );
+  const press = (index) =>
+    run(interaction("", { customId: all[index].custom_id }), "handleButton");
+  assert.equal(buttons(await press(3))[2].label, "Trang 2/3");
+  const lastPage = await press(4);
+  assert.equal(buttons(lastPage)[2].label, "Trang 3/3");
+  assert.deepEqual(lastPage.attachments, [], "bỏ ảnh trang trước");
+  // Nhập số trang.
+  const ask = interaction("", { customId: all[2].custom_id });
+  let modal = null;
+  ask.showModal = async (value) => (modal = value.toJSON());
+  await command.handleButton(ask);
+  const jump = async (value) => {
+    const call = interaction("", { customId: modal.custom_id });
+    call.fields = { getTextInputValue: () => value };
+    return run(call, "handleButton");
+  };
+  assert.equal(buttons(await jump(" 2 "))[2].label, "Trang 2/3");
+  assert.equal(buttons(await jump("99"))[2].label, "Trang 3/3");
+  assert.match((await jump("abc")).content, /từ 1 tới 3/);
+  // Bằng điểm ở ranh giới trang: nút "Hạng của tôi" vẫn tới đúng trang.
+  assert.deepEqual(
+    [store.position(GUILD, A), store.position(GUILD, C)],
+    [0, 2],
+  );
+  // Tiến độ tính từ mốc trước tới mốc sau; hết mốc thì không còn mốc kế.
+  const at = (total) => progressOf(total, [bronze, gold]);
+  assert.equal(at(15).ratio, 0.5);
+  assert.equal(at(35).ratio, 0.5);
+  assert.equal(at(40).next, null);
+  assert.equal(progressOf(5, []), null);
+  assert.equal(drawable("\u{10fffd}", "user"), "user");
+  assert.equal(drawable("𝓛𝓪̃𝓸 𝓣𝓾̛̉", "user"), "Lão Tử");
+  assert.equal(drawable("Lão Tử \u{10fffd}", "user"), "Lão Tử");
   const other = await run(
     interaction("", { customId: `diemchat:${B}:next:2` }),
     "handleButton",
