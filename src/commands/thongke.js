@@ -20,6 +20,11 @@ const {
   RANGES: MEMBER_RANGES,
 } = require("../memberStats/service");
 
+const {
+  activityStats,
+  RANGES: ACTIVITY_RANGES,
+} = require("../activityStats/service");
+
 const LIST_SIZE = 15;
 const COLOR = 0x5865f2;
 const number = (value) => Number(value || 0).toLocaleString("vi-VN");
@@ -226,10 +231,87 @@ function memberEmbed(report) {
   return embed;
 }
 
+function activityEmbed(report) {
+  const hoursText = (minutes) =>
+    (minutes / 60).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+  const scope = report.channel
+    ? report.channel.name
+      ? ` · #${report.channel.name}`
+      : " · kênh đã xóa"
+    : "";
+  const embed = new EmbedBuilder()
+    .setColor(COLOR)
+    .setTitle(`⚡ Hoạt động · ${report.range.label}${scope}`);
+  const t = report.totals;
+  embed.setDescription(
+    [
+      `Hôm nay **${number(report.today)}** người · trung bình **${number(report.avgDaily)}**/ngày · 7 ngày **${number(report.wau)}** · 30 ngày **${number(report.mau)}**`,
+      `**${number(t.messages)}** tin · **${number(t.reactions)}** reaction · **${hoursText(t.voiceMinutes)}** giờ voice`,
+    ].join("\n"),
+  );
+  const list = (rows, text) =>
+    rows
+      .slice(0, 5)
+      .map((row, index) => `${index + 1}. <@${row.userId}> — **${text(row)}**`)
+      .join("\n") || "_Chưa có dữ liệu_";
+  embed.addFields(
+    {
+      name: "💬 Chat nhiều nhất",
+      value: list(report.top.chat, (row) => `${number(row.messages)} tin`),
+      inline: true,
+    },
+    {
+      name: "👆 Reaction nhiều nhất",
+      value: list(report.top.react, (row) => number(row.reactions)),
+      inline: true,
+    },
+    {
+      name: "🔊 Voice nhiều nhất",
+      value: list(
+        report.top.voice,
+        (row) => `${hoursText(row.voiceMinutes)} giờ`,
+      ),
+      inline: true,
+    },
+  );
+  const rooms = report.channels
+    .slice(0, 5)
+    .map(
+      (room, index) =>
+        `${index + 1}. ${room.name ? (room.voice ? `🔊 ${room.name}` : `<#${room.id}>`) : "_kênh đã xóa_"} — **${number(room.total)}**`,
+    );
+  if (rooms.length)
+    embed.addFields({
+      name: `Kênh sôi động nhất (${report.metricLabel.toLowerCase()})`,
+      value: rooms.join("\n"),
+    });
+  if (report.peak) {
+    const days = [
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy",
+      "Chủ nhật",
+    ];
+    embed.addFields({
+      name: "Giờ cao điểm",
+      value: `${days[report.peak.weekday]} lúc ${String(report.peak.hour).padStart(2, "0")}:00 (giờ Việt Nam)`,
+    });
+  }
+  embed.setFooter({
+    text: `${report.since ? `Ghi nhận từ ${formatDay(report.since)}` : "Chưa có dữ liệu"} · Không tính bot · Bản đồ nhiệt: /admin web → Hoạt động`,
+  });
+  return embed;
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("thongke")
-    .setDescription("Thống kê emoji, sticker và thành viên của server")
+    .setDescription(
+      "Thống kê emoji, sticker, thành viên và hoạt động của server",
+    )
     .setContexts(InteractionContextType.Guild)
     .addSubcommand((command) =>
       command
@@ -278,6 +360,25 @@ module.exports = {
     )
     .addSubcommand((command) =>
       command
+        .setName("hoatdong")
+        .setDescription("Ai chat, react, ngồi voice; kênh và giờ sôi động")
+        .addStringOption((option) =>
+          option
+            .setName("khoang")
+            .setDescription("Khoảng thời gian (mặc định 30 ngày)")
+            .addChoices(
+              ...Object.entries(ACTIVITY_RANGES).map(([value, { label }]) => ({
+                name: label,
+                value,
+              })),
+            ),
+        )
+        .addChannelOption((option) =>
+          option.setName("kenh").setDescription("Chỉ xem một kênh"),
+        ),
+    )
+    .addSubcommand((command) =>
+      command
         .setName("sticker")
         .setDescription("Sticker dùng nhiều/ít nhất, ai dùng, theo thời gian")
         .addStringOption(rangeOption)
@@ -298,12 +399,28 @@ module.exports = {
     ),
   async execute(
     interaction,
-    { service = emojiStats(), members = memberStats() } = {},
+    {
+      service = emojiStats(),
+      members = memberStats(),
+      activity = activityStats(),
+    } = {},
   ) {
     if (!interaction.guild)
       return interaction.reply({
         content: "Lệnh này chỉ dùng trong server.",
         flags: MessageFlags.Ephemeral,
+      });
+    if (interaction.options.getSubcommand() === "hoatdong")
+      return interaction.reply({
+        embeds: [
+          activityEmbed(
+            activity.report(interaction.guild, {
+              range: interaction.options.getString("khoang") || "30d",
+              channelId: interaction.options.getChannel("kenh")?.id || null,
+            }),
+          ),
+        ],
+        allowedMentions: { parse: [] },
       });
     if (interaction.options.getSubcommand() === "thanhvien")
       return interaction.reply({

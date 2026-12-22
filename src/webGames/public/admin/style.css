@@ -2266,3 +2266,65 @@ select.st-select {
     order: 3;
   }
 }
+
+/* Hoạt động */
+.ac-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ac-tools .st-select {
+  max-width: 100%;
+}
+.ac-heat-wrap {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.ac-heat {
+  --k: var(--k-unicode);
+  display: grid;
+  gap: 3px;
+  min-width: 640px;
+}
+.ac-heat-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) repeat(24, minmax(14px, 1fr)) 56px;
+  align-items: center;
+  gap: 3px;
+}
+.ac-heat-label {
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-heat-hour,
+.ac-heat-total {
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ac-heat-total {
+  text-align: right;
+}
+.ac-cell {
+  height: 20px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+}
+.ac-people {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+@media (min-width: 900px) {
+  .ac-people {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.ac-user {
+  cursor: default;
+}

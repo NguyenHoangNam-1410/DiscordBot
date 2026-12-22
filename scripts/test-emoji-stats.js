@@ -437,7 +437,7 @@ async function testCommand({ service, guild }) {
   assert.equal(json.name, "thongke");
   assert.deepEqual(
     json.options.map((o) => o.name),
-    ["emoji", "thanhvien", "sticker"],
+    ["emoji", "thanhvien", "hoatdong", "sticker"],
   );
 }
 

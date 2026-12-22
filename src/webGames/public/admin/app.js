@@ -226,6 +226,7 @@
                 : tab === "giveaway" ||
                     tab === "stats" ||
                     tab === "members" ||
+                    tab === "activity" ||
                     tab === "booster"
                   ? 0
                   : changedCount();
@@ -1267,12 +1268,14 @@
     $("giveaway-panel").hidden = name !== "giveaway";
     $("stats-panel").hidden = name !== "stats";
     $("members-panel").hidden = name !== "members";
+    $("activity-panel").hidden = name !== "activity";
     $("booster-panel").hidden = name !== "booster";
     if (name !== "giveaway" && location.pathname !== "/admin/")
       history.replaceState(null, "", "/admin/");
     if (name === "giveaway") await giveaway?.show(options.ref);
     if (name === "stats") await stats?.show();
     if (name === "members") await members?.show();
+    if (name === "activity") await activity?.show();
     if (name === "booster") await booster?.show();
     if (name === "commands" && !cmds) {
       try {
@@ -1495,6 +1498,8 @@
     $("stats-panel").hidden = true;
     $("members-panel").hidden = true;
     members?.reset();
+    $("activity-panel").hidden = true;
+    activity?.reset();
     $("booster-panel").hidden = true;
     booster?.reset();
     giveaway?.reset();
@@ -1545,6 +1550,15 @@
     },
   });
   const members = window.AdminMembers?.({
+    $,
+    el,
+    api,
+    status,
+    setGuild(guild) {
+      $("guild-name").textContent = guild.name;
+    },
+  });
+  const activity = window.AdminActivity?.({
     $,
     el,
     api,
