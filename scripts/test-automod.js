@@ -159,6 +159,7 @@ function testConfig() {
       list: ["x"],
       action: "ban",
       duration: "10m",
+      warning: "",
     },
   ]);
   const saved = store.setConfig(
@@ -238,6 +239,58 @@ function fakeWorld() {
   };
 }
 
+// Nội dung cảnh cáo riêng của từng luật.
+async function testWarning() {
+  const rule = {
+    enabled: true,
+    list: ["t!rank"],
+    warning: " {user} dùng /diemchat xem nhé, {user} ",
+  };
+  const store = {
+    config: () =>
+      normalizeConfig(
+        {
+          wordRules: [rule],
+          honeypot: {
+            enabled: true,
+            channelId: C.trap,
+            action: "warn",
+            warning: "Đừng chat ở đây @everyone",
+          },
+        },
+        { strict: true },
+      ),
+  };
+  const world = fakeWorld();
+  const automod = createAutomod({
+    client: world.client,
+    moderation: world.moderation,
+    store,
+    now,
+  });
+  assert.equal(automod.inspect(world.message(C.general, "T!rank")), true);
+  automod.inspect(world.message(C.trap, "hi"));
+  await flush();
+  await flush();
+  assert.deepEqual(
+    world.sent.map((item) => item.content),
+    [
+      `<@${USER}> dùng /diemchat xem nhé, <@${USER}>`,
+      "Đừng chat ở đây @everyone",
+    ],
+  );
+  assert.deepEqual(world.sent[1].allowedMentions, { users: [USER] });
+  assert.throws(
+    () =>
+      normalizeConfig(
+        { wordRules: [{ ...rule, warning: "a".repeat(501) }] },
+        { strict: true },
+      ),
+    /cảnh cáo .* tối đa 500/,
+  );
+  automod.stop();
+}
+
 async function testRuntime() {
   const store = createAutomodConfig(db, { now });
   store.setConfig(
@@ -291,6 +344,10 @@ async function testRuntime() {
   assert.deepEqual(world.deleted, [bad.id]);
   assert.match(world.sent[0].content, /từ cấm/);
   assert.deepEqual(world.sent[0].allowedMentions, { users: [USER] });
+  assert.equal(
+    world.sent[0].content,
+    `⚠️ <@${USER}>, tin nhắn bị xóa: tin nhắn chứa từ cấm.`,
+  );
   assert.equal(world.runs.length, 0);
   assert.equal(reports[0].rule, "words");
   assert.equal(reports[0].matched, "dit");
@@ -464,6 +521,7 @@ function testBackend() {
   testWords();
   testSpamTracker();
   testConfig();
+  await testWarning();
   await testRuntime();
   testBackend();
   console.log("automod tests passed");

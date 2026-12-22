@@ -411,7 +411,7 @@ function createAdminBackend(
   ];
   function getAutomod(guildId) {
     const guild = guildOf(guildId);
-    const { automodConfig } = require("../automod/config");
+    const { automodConfig, MAX_WARNING } = require("../automod/config");
     const view = blocks.listGuildChannels(guild, db);
     const known = new Set(view.channels.map((channel) => channel.id));
     const roles = assignableRoles(guild);
@@ -437,6 +437,9 @@ function createAdminBackend(
       })),
       roles,
       config,
+      emojis: serverEmojis(guild),
+      warnings: require("../automod").WARN_TEXT,
+      maxWarning: MAX_WARNING,
       muteRole: Boolean(muteRoleId && guild.roles.cache.get(muteRoleId)),
       missing: AUTOMOD_PERMS.filter(
         ([flag]) =>

@@ -1,5 +1,16 @@
 [
   {
+    "id": "0f5211ed-9d12-4319-810e-a60b7950ef66",
+    "updatedAt": "2026-12-22T13:42:24.338Z",
+    "auditedAt": "2026-12-22T13:42:24.338Z",
+    "title": "Nội dung cảnh cáo automod tùy chỉnh",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Admin đặt được nội dung cảnh cáo riêng cho từng luật automod, ví dụ chỉ cách dùng lệnh thay thế."
+    ]
+  },
+  {
     "id": "f169bf0b-45dd-4ba2-8654-3a44b6c1b838",
     "updatedAt": "2026-12-22T13:30:10.414Z",
     "auditedAt": "2026-12-22T13:30:10.414Z",
