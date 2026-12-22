@@ -1,5 +1,18 @@
 [
   {
+    "id": "c16ce680-84a3-4bec-b054-a25854b8bdba",
+    "updatedAt": "2026-12-22T13:54:14.281Z",
+    "auditedAt": "2026-12-22T13:54:14.281Z",
+    "title": "Trang Cấu hình lệnh mới",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Admin web chia cấu hình thành năm tab: Tiện ích, Trò chơi, Kinh tế, Gacha, Chatbot AI; có ô tìm và xem thay đổi trước khi lưu.",
+      "Mọi cài đặt của một game nằm chung một chỗ; bật hoặc tắt bảo trì cho nhiều game cùng lúc.",
+      "Gacha hiện xác suất thật của từng bậc và mức bảo hiểm; chatbot có nút kiểm tra kết nối AI."
+    ]
+  },
+  {
     "id": "0f5211ed-9d12-4319-810e-a60b7950ef66",
     "updatedAt": "2026-12-22T13:42:24.338Z",
     "auditedAt": "2026-12-22T13:42:24.338Z",

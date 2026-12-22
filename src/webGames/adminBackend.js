@@ -510,6 +510,8 @@ function createAdminBackend(
       ...gameConfig.read(guild.id),
     };
   }
+  const testChatbot = async (guildId) =>
+    require("./gameConfigAdmin").testChatbot(guildOf(guildId).id);
   function setGameConfigs(guildId, input, userId) {
     const guild = guildOf(guildId);
     require("./gameConfigAdmin").write(guild, input?.changes, userId, db);
@@ -1153,6 +1155,7 @@ function createAdminBackend(
     getCommands,
     setCommands,
     getGameConfigs,
+    testChatbot,
     setGameConfigs,
     getAutomod,
     setAutomod,

@@ -17,7 +17,7 @@ const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
 // Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
 const PAGE_PATH =
-  /^\/admin(?:\/(?:channels|permissions|commands|moderation|automod|logs|announce|reaction-roles|chat-points|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|announce|reaction-roles|chat-points|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
   "app",
   "home",
@@ -732,6 +732,12 @@ function createAdminConsole({
         );
       }
       json(res, 200, await backend.getGameConfigs(current.guildId));
+      return true;
+    }
+    if (route === "/game-config/test-ai" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      await body(req, MAX_BODY);
+      json(res, 200, await backend.testChatbot(current.guildId));
       return true;
     }
     if (route === "/commands" && ["GET", "POST"].includes(req.method)) {

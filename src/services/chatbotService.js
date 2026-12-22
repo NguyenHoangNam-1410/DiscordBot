@@ -432,6 +432,52 @@ async function askInternal({ guildId, userId, channelId, text, now = Date.now(),
   }
 }
 
+// Gửi một câu rất ngắn tới từng model đã cấu hình để kiểm tra. Không trừ lượt của ai và không ghi thống kê.
+// Chỉ trả về mã lỗi, không trả nội dung lỗi của nhà cung cấp vì có thể chứa một phần khóa API.
+const TEST_TIMEOUT_MS = 15_000;
+const TEST_MAX_TOKENS = 64;
+const TEST_MAX_MODELS = 5;
+async function testModel(guildId, name) {
+  const key = process.env.OPENAI_API_KEY;
+  const prompt = "Trả lời đúng một từ: OK";
+  const signal = AbortSignal.timeout(TEST_TIMEOUT_MS);
+  const started = Date.now();
+  try {
+    if (useGoogleSearch(guildId))
+      await post(
+        `${GEMINI_API_URL}/models/${encodeURIComponent(name)}:generateContent`,
+        { "x-goog-api-key": key },
+        {
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { maxOutputTokens: TEST_MAX_TOKENS },
+        },
+        signal,
+      );
+    else
+      await post(
+        baseUrl(guildId) + "/chat/completions",
+        { authorization: "Bearer " + key },
+        { model: name, max_tokens: TEST_MAX_TOKENS, messages: [{ role: "user", content: prompt }] },
+        signal,
+      );
+    return { model: name, ok: true, ms: Date.now() - started };
+  } catch (error) {
+    const { status = null } = error;
+    const reason = !status
+      ? signal.aborted ? "timeout" : "network"
+      : status === 401 || status === 403 || /api[ _-]?key/i.test(error.body || "")
+        ? "key"
+        : status === 404 ? "model"
+        : status === 402 ? "credit"
+        : status === 429 ? "limit"
+        : status >= 500 ? "server" : "rejected";
+    return { model: name, ok: false, ms: Date.now() - started, status, reason };
+  }
+}
+const testConnection = guildId =>
+  Promise.all(models(guildId).slice(0, TEST_MAX_MODELS).map((name) => testModel(guildId, name)));
+
 function ask(args) {
   return accounting.withContext(args, () => askInternal(args));
 }
@@ -454,6 +500,8 @@ module.exports = {
   refundTurn,
   isConfigured,
   useGoogleSearch,
+  testConnection,
+  PROVIDERS,
   ask,
   listFacts,
   addFact,

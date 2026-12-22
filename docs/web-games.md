@@ -164,11 +164,14 @@ Danh sách lưu trong `game_settings` (`blocked_channels`) theo server, áp dụ
 
 ## Cấu hình lệnh
 
-Tab **Cấu hình lệnh** gom các tính năng bot tự chạy trong chat. Backend: `getCommands`/`setCommands` trong `src/webGames/adminBackend.js`, route `/api/admin/commands`.
+Mục **Cấu hình lệnh** có năm tab con, mỗi tab một URL (`/admin/commands/<utilities|games|economy|gacha|chatbot>`), chung một bản nháp, ô tìm (phím `/`) và thanh lưu. Giao diện: `public/admin/gameconfig.js`. Dữ liệu: `/api/admin/game-config` (`gameConfigAdmin.js`, chung dịch vụ với `/game`) và `/api/admin/commands` (tự đổi link).
 
+- **Trạng thái mỗi mục:** mặc định, đã tùy chỉnh, chưa lưu, không hợp lệ. **Xem thay đổi** so giá trị cũ và mới, lưu được từng tab.
+- **Gacha:** hiện xác suất thật = trọng số / tổng trọng số. Mức bảo hiểm (`PITY` trong `gachaService.js`) chỉ hiển thị.
+- **Kiểm tra kết nối AI:** `POST /api/admin/game-config/test-ai` gửi một câu ngắn tới từng model đã lưu (tối đa 5), cách nhau 10 giây mỗi server; không trừ lượt, không ghi thống kê, không trả nội dung lỗi của nhà cung cấp.
 - **Tự đổi link (embed):** bật/tắt (dùng chung `embed_auto` với `/embed tudong`), bật/tắt từng nền tảng (Facebook, Instagram, TikTok, Douyin), phạm vi kênh: `all` = mọi kênh trừ danh sách, `only` = chỉ kênh trong danh sách. Chọn danh mục là áp dụng cho kênh bên trong và luồng. Lưu ở `game_settings` (`embed_options`). `/embed chuyendoi` không bị ảnh hưởng; giới hạn lệnh đó qua Phân quyền.
 
-Thêm mục mới: thêm khóa vào `getCommands`/`setCommands` và một thẻ trong `renderCommands()` của `public/admin/app.js`.
+Thêm mục mới: khai báo trong `gameConfigService.js`, đưa vào `gameConfigAdmin.js`, rồi thêm vào tab tương ứng trong `gameconfig.js`.
 
 ## Phân quyền lệnh theo role
 
