@@ -1,5 +1,17 @@
 [
   {
+    "id": "14bd5cf0-e199-4f1a-b8a0-81f67a859c14",
+    "updatedAt": "2026-12-22T17:10:08.176Z",
+    "auditedAt": "2026-12-22T17:10:08.176Z",
+    "title": "Thêm trang Lịch sử chỉnh sửa trên admin web",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Xem ai đã đổi cấu hình nào, lúc nào, kèm giá trị trước và sau; lưu 180 ngày.",
+      "Ghi cả thay đổi trên admin web lẫn bằng lệnh cấu hình trong Discord, lọc theo người sửa, mục và khoảng thời gian."
+    ]
+  },
+  {
     "id": "9ea7f9dc-b5e8-4cbc-a9d2-1315a7a0e8bb",
     "updatedAt": "2026-12-22T16:52:20.960Z",
     "auditedAt": "2026-12-22T16:52:20.960Z",

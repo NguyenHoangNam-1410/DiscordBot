@@ -141,6 +141,12 @@ module.exports = {
     if (!(await permissions.requirePermission(interaction, "giveaway"))) return;
     const service = giveaways();
     const sub = interaction.options.getSubcommand();
+    const audit = (action, item) =>
+      require("../adminAudit/discord").recordDiscord(interaction, {
+        section: "giveaway",
+        action,
+        target: `#${item.seq} ${item.prize || item.title}`.trim(),
+      });
     try {
       if (sub === "tao") {
         // Chỉ kênh chữ/thông báo; gõ lệnh trong luồng thì để trống, chọn kênh trên web.
@@ -168,6 +174,7 @@ module.exports = {
           interaction.user.id,
           input,
         );
+        audit("tạo nháp", giveaway);
         let url;
         try {
           url = require("../webGames").issueAdminTicket(
@@ -201,6 +208,7 @@ module.exports = {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       if (sub === "ketthuc") {
         const ended = await service.finish(interaction.guildId, ref);
+        audit("kết thúc sớm", ended);
         return ephemeral(
           `✅ Đã kết thúc giveaway **#${ended.seq}**: ${ended.winnerIds.length} người thắng. Kết quả đã đăng ở <#${ended.channelId}>.`,
         );
@@ -210,6 +218,7 @@ module.exports = {
         ref,
         interaction.options.getInteger("soluong"),
       );
+      audit("reroll", giveaway);
       return ephemeral(
         winners.length
           ? `🔁 Đã reroll giveaway **#${giveaway.seq}**: ${winners.length} người thắng mới, kết quả ở <#${giveaway.channelId}>.`

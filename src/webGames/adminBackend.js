@@ -23,6 +23,7 @@ function createAdminBackend(
     reactionRole = null,
     chatPoints = null,
     health = null,
+    audit = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -48,6 +49,10 @@ function createAdminBackend(
         dailyLimit: (id) =>
           require("../services/chatbotService").dailyLimit(id),
       }));
+  const auditStore = () => {
+    const module = require("../adminAudit");
+    return (audit ||= db ? module.createAdminAudit(db) : module.adminAudit());
+  };
   function guildOf(guildId) {
     const guild = client.guilds.cache.get(String(guildId));
     if (!guild)
@@ -1342,7 +1347,7 @@ function createAdminBackend(
     const guild = guildOf(guildId);
     return { name: guild.name, icon: guildIcon(guild) };
   }
-  return {
+  const backend = {
     getOverview,
     getHealth,
     guildInfo,
@@ -1403,6 +1408,16 @@ function createAdminBackend(
     listPermissions,
     setPermissions,
   };
+  return require("../adminAudit/backend").withAudit(backend, {
+    guildOf,
+    audit: auditStore,
+    db,
+    lookupUser,
+    booster: boosterService,
+    giveaways: giveawayService,
+    chatPoints: chatPointsService,
+    reactionRole: reactionRoleService,
+  });
 }
 
 module.exports = { createAdminBackend };

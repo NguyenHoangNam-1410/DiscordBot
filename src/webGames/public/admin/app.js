@@ -1233,6 +1233,11 @@
     mod: { path: "moderation", label: "Kiểm duyệt", panel: "mod-panel" },
     automod: { path: "automod", label: "Automod", panel: "automod-panel" },
     logs: { path: "logs", label: "Nhật ký", panel: "log-panel" },
+    audit: {
+      path: "history",
+      label: "Lịch sử chỉnh sửa",
+      panel: "audit-panel",
+    },
     announce: { path: "announce", label: "Thông báo", panel: "announce-panel" },
     rr: { path: "reaction-roles", label: "Reaction role", panel: "rr-panel" },
     giveaway: { path: "giveaway", label: "Giveaway", panel: "giveaway-panel" },
@@ -1339,6 +1344,7 @@
   const MODULES = {
     login: [["login"], () => window.AdminLogin(kit)],
     home: [["home"], () => window.AdminHome({ ...kit, pageLink })],
+    audit: [["stats-ui", "audit"], () => window.AdminAudit(withUi())],
     health: [["stats-ui", "health"], () => window.AdminHealth(withUi())],
     commands: [
       ["gameconfig"],
