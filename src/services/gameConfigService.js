@@ -572,6 +572,7 @@ module.exports = {
   GAME_CONFIG_SPECS,
   getGameConfig,
   getGameConfigDetail,
+  getGameConfigDefault: defaultValue,
   listGameConfigs,
   setGameConfig,
   resetGameConfig,

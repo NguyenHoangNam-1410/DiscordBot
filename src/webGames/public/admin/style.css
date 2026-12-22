@@ -2328,3 +2328,163 @@ select.st-select {
 .ac-user {
   cursor: default;
 }
+
+/* Cấu hình game */
+#gameconfig-body {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+.gc-intro {
+  margin-bottom: 0;
+}
+.gc-card {
+  display: grid;
+  gap: 4px;
+}
+.gc-sub {
+  margin: 14px 0 2px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.gc-game {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) auto 1fr;
+  align-items: start;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.gc-game-name {
+  font-weight: 600;
+}
+.gc-picker,
+.gc-channels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.gc-add {
+  max-width: 100%;
+  width: auto;
+  min-width: 190px;
+}
+.gc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 0.85rem;
+}
+.gc-chip-x {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+.gc-chip-x:hover {
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  color: var(--text);
+}
+.gc-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(190px, 260px);
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.gc-label {
+  display: grid;
+  gap: 2px;
+}
+.gc-name {
+  font-weight: 600;
+}
+.gc-note,
+.gc-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.gc-hint {
+  grid-column: 2;
+}
+.gc-pending {
+  color: var(--accent);
+}
+.gc-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gc-input {
+  width: 120px;
+  font-variant-numeric: tabular-nums;
+}
+.gc-suffix {
+  color: var(--muted);
+  font-size: 0.85rem;
+  min-width: 52px;
+}
+.gc-reset {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.gc-reset:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.gc-reset[hidden] {
+  display: none;
+}
+.gc-changed {
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-left: 10px;
+}
+.gc-input.gc-invalid {
+  border-color: var(--danger, #d63b3b);
+}
+.gc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow, 0 4px 16px rgb(0 0 0 / 12%));
+}
+.gc-bar .muted {
+  margin-right: auto;
+}
+@media (max-width: 720px) {
+  .gc-game {
+    grid-template-columns: 1fr;
+  }
+  .gc-row {
+    grid-template-columns: 1fr;
+  }
+  .gc-hint {
+    grid-column: 1;
+  }
+}

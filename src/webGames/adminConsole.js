@@ -71,6 +71,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/gameconfig.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "gameconfig.js")),
+      },
+    ],
+    [
       "/admin/style.css",
       {
         type: "text/css; charset=utf-8",
@@ -434,6 +441,23 @@ function createAdminConsole({
         200,
         await backend.getModeration(current.guildId, current.userId),
       );
+      return true;
+    }
+    if (route === "/game-config" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      if (req.method === "POST") {
+        const input = await body(req, 32 * 1024);
+        await backend.setGameConfigs(current.guildId, input, current.userId);
+        logger?.info(
+          {
+            guildId: current.guildId,
+            userId: current.userId,
+            changes: Array.isArray(input?.changes) ? input.changes.length : 0,
+          },
+          "admin updated game config",
+        );
+      }
+      json(res, 200, await backend.getGameConfigs(current.guildId));
       return true;
     }
     if (route === "/commands" && ["GET", "POST"].includes(req.method)) {

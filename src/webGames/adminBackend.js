@@ -464,6 +464,25 @@ function createAdminBackend(
       embed,
     };
   }
+  // Cấu hình game (bảo trì, kênh, giới hạn cược, hệ số thắng, thưởng/EXP/drop/Gacha).
+  function getGameConfigs(guildId) {
+    const guild = guildOf(guildId);
+    const gameConfig = require("./gameConfigAdmin");
+    return {
+      guild: { id: guild.id, name: guild.name },
+      channels: blocks
+        .listGuildChannels(guild, db)
+        .channels.filter((channel) => channel.kind === "text")
+        .sort((a, b) => a.position - b.position)
+        .map(({ id, name }) => ({ id, name })),
+      ...gameConfig.read(guild.id),
+    };
+  }
+  function setGameConfigs(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    require("./gameConfigAdmin").write(guild, input?.changes, userId, db);
+    return getGameConfigs(guild.id);
+  }
   function setCommands(guildId, input, userId) {
     const guild = guildOf(guildId);
     const embedService = require("../services/embedLinkService");
@@ -809,6 +828,8 @@ function createAdminBackend(
     resolveUser,
     getCommands,
     setCommands,
+    getGameConfigs,
+    setGameConfigs,
     getAutomod,
     setAutomod,
     getLogs,
