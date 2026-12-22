@@ -130,6 +130,12 @@ function chatbotView(guildId) {
       models: chatbot.models(guildId),
       ready: chatbot.isConfigured(guildId),
       googleSearchActive: chatbot.useGoogleSearch(guildId),
+      defaultModels: Object.fromEntries(
+        Object.entries(chatbot.PROVIDERS).map(([name, item]) => [
+          name,
+          item.model,
+        ]),
+      ),
     },
     items: CHATBOT_KEYS.map((key) => view(guildId, key)),
   };
@@ -137,6 +143,7 @@ function chatbotView(guildId) {
 
 function read(guildId) {
   return {
+    pity: require("../services/gachaService").PITY,
     chatbot: chatbotView(guildId),
     maintenance: GAMES.map((game) => {
       const channels = view(guildId, `CHANNELS_${game}`);
@@ -166,6 +173,19 @@ function read(guildId) {
       items: section.keys.map((key) => view(guildId, key)),
     })),
   };
+}
+
+// Kiểm tra cấu hình chatbot đã lưu; mỗi server cách nhau ít nhất 10 giây.
+const TEST_COOLDOWN_MS = 10_000;
+const lastTests = new Map();
+async function testChatbot(guildId, now = Date.now()) {
+  const chatbot = require("../services/chatbotService");
+  if (!chatbot.isConfigured(guildId))
+    throw fail("Chưa kiểm tra được: cần khóa API trong .env và một model.");
+  if (now - (lastTests.get(guildId) ?? -Infinity) < TEST_COOLDOWN_MS)
+    throw fail("Vừa kiểm tra xong, hãy đợi 10 giây rồi thử lại.", 429);
+  lastTests.set(guildId, now);
+  return { results: await chatbot.testConnection(guildId) };
 }
 
 function applyOne(guildId, change, userId) {
@@ -268,4 +288,4 @@ function write(guild, changes, userId, db) {
   run();
 }
 
-module.exports = { read, write, ALLOWED };
+module.exports = { read, write, testChatbot, ALLOWED };

@@ -79,138 +79,6 @@
     }
     return count;
   }
-  let cmds = null,
-    cmdSaved = "",
-    cmdDraft = null;
-  const cmdChangedCount = () =>
-    cmds && JSON.stringify(cmdDraft) !== cmdSaved ? 1 : 0;
-  const PLATFORM_LABELS = {
-    facebook: "Facebook",
-    instagram: "Instagram",
-    tiktok: "TikTok",
-    douyin: "Douyin",
-  };
-  function cmdToggle(label, checked, onChange, disabled = false) {
-    const toggle = el("label", "switch toggle");
-    const input = el("input");
-    input.type = "checkbox";
-    input.checked = checked;
-    input.disabled = disabled;
-    input.setAttribute("aria-label", label);
-    input.addEventListener("change", () => onChange(input.checked));
-    toggle.append(input, el("span"));
-    return toggle;
-  }
-  function renderCommands() {
-    if (!cmds) return;
-    const body = $("commands-body");
-    body.replaceChildren();
-    const embed = cmdDraft.embed;
-    const card = el("section", "perm");
-    const head = el("div", "perm-head");
-    head.append(el("div", "perm-title", "Tự đổi link (embed)"));
-    head.append(
-      cmdToggle("Bật tự đổi link", embed.auto, (on) => {
-        embed.auto = on;
-        renderCommands();
-      }),
-    );
-    card.append(head);
-    card.append(
-      el(
-        "p",
-        "muted",
-        "Bot trả lời tin có link Facebook, Instagram, TikTok, Douyin bằng bản xem trước. Tắt ở đây không ảnh hưởng /embed chuyendoi; muốn giới hạn lệnh đó dùng tab Phân quyền.",
-      ),
-    );
-    const platforms = el("div", "cmd-platforms");
-    for (const kind of cmds.platforms) {
-      const row = el("label", "perm-above");
-      row.append(
-        cmdToggle(
-          `Tự đổi link ${PLATFORM_LABELS[kind] || kind}`,
-          embed.platforms[kind] !== false,
-          (on) => {
-            embed.platforms[kind] = on;
-            renderCommands();
-          },
-          !embed.auto,
-        ),
-        el("span", "", PLATFORM_LABELS[kind] || kind),
-      );
-      platforms.append(row);
-    }
-    card.append(platforms);
-    const scope = el("div", "log-row");
-    scope.append(el("span", "", "Phạm vi"));
-    const select = el("select", "log-select");
-    select.setAttribute("aria-label", "Phạm vi tự đổi link");
-    for (const [value, text] of [
-      ["all", "Mọi kênh, trừ các kênh chọn dưới đây"],
-      ["only", "Chỉ các kênh chọn dưới đây"],
-    ]) {
-      const option = el("option", "", text);
-      option.value = value;
-      select.append(option);
-    }
-    select.value = embed.scope;
-    select.disabled = !embed.auto;
-    select.addEventListener("change", () => {
-      embed.scope = select.value;
-      renderCommands();
-    });
-    scope.append(select);
-    card.append(scope);
-    const channels = [
-      ...cmds.categories.map((category) => ({
-        id: category.id,
-        name: "📁 " + category.name,
-        color: null,
-      })),
-      ...cmds.channels
-        .filter(
-          (channel) => channel.kind !== "voice" && channel.kind !== "stage",
-        )
-        .map((channel) => ({
-          id: channel.id,
-          name: "#" + channel.name,
-          color: null,
-        })),
-    ];
-    card.append(
-      amPickList(
-        embed.scope === "only"
-          ? "Kênh được tự đổi link"
-          : "Kênh không tự đổi link",
-        channels,
-        embed.channels,
-        (list) => (embed.channels = list),
-        "＋ Tìm kênh hoặc danh mục…",
-        embed.scope === "only"
-          ? "Chưa chọn kênh nào — bot sẽ không tự đổi link ở đâu cả."
-          : "Chưa chọn kênh nào — áp dụng mọi kênh.",
-        renderCommands,
-      ),
-    );
-    card.append(
-      el(
-        "p",
-        "log-note",
-        "Chọn danh mục là áp dụng cho mọi kênh bên trong, kể cả luồng.",
-      ),
-    );
-    if (JSON.stringify(embed) !== JSON.stringify(JSON.parse(cmdSaved).embed))
-      card.classList.add("changed");
-    body.append(card);
-    pickerFocus = null;
-    updateBars();
-  }
-  function loadCommands(view) {
-    cmds = view;
-    cmdSaved = JSON.stringify({ embed: view.embed });
-    cmdDraft = JSON.parse(cmdSaved);
-    renderCommands();
-  }
   function updateBars() {
     const count =
       tab === "perms"
@@ -221,11 +89,9 @@
             ? logChangedCount()
             : tab === "automod"
               ? amChangedCount()
-              : tab === "commands"
-                ? cmdChangedCount()
-                : tab === "channels"
-                  ? changedCount()
-                  : 0;
+              : tab === "channels"
+                ? changedCount()
+                : 0;
     $("savebar").hidden = count === 0;
     $("dirty-text").textContent = `${count} thay đổi chưa lưu`;
     const total = data ? data.channels.length : 0;
@@ -1399,7 +1265,17 @@
     login: [["login"], () => window.AdminLogin(kit)],
     home: [["home"], () => window.AdminHome({ ...kit, pageLink })],
     health: [["stats-ui", "health"], () => window.AdminHealth(withUi())],
-    commands: [["gameconfig"], () => window.AdminGameConfig(kit)],
+    commands: [
+      ["gameconfig"],
+      () =>
+        window.AdminGameConfig({
+          ...kit,
+          fold,
+          setPath(view, replace) {
+            if (tab === "commands") setPath(pathOf("commands", view), replace);
+          },
+        }),
+    ],
     announce: [
       ["compose", "announce"],
       () => window.AdminAnnounce(withCompose()),
@@ -1439,7 +1315,6 @@
   const VIEWS = {
     channels: [() => data, "/channels", (view) => load(view)],
     perms: [() => perms, "/permissions", (view) => loadPerms(view)],
-    commands: [() => cmds, "/commands", (view) => loadCommands(view)],
     mod: [() => mod, "/moderation", (view) => loadMod(view)],
     automod: [
       () => am,
@@ -1456,7 +1331,11 @@
   async function showTab(name, { sub = null, replace = false } = {}) {
     if (limited) name = "giveaway";
     if (name === "stats") sub = STATS_VIEWS.includes(sub) ? sub : statsView;
-    else if (name !== "giveaway" || !/^\d+$/.test(sub || "")) sub = null;
+    else if (
+      name !== "commands" &&
+      (name !== "giveaway" || !/^\d+$/.test(sub || ""))
+    )
+      sub = null;
     tab = name;
     if (name === "stats") statsView = sub;
     setPath(pathOf(name, sub), replace);
@@ -1526,16 +1405,6 @@
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     try {
-      if (tab === "commands") {
-        loadCommands(
-          await api("/commands", {
-            method: "POST",
-            body: JSON.stringify(cmdDraft),
-          }),
-        );
-        status("✅ Đã lưu cấu hình lệnh. Áp dụng ngay.", "ok");
-        return;
-      }
       if (tab === "automod") {
         const before = JSON.parse(amSaved).honeypot;
         const trap = amDraft.honeypot;
@@ -1666,11 +1535,6 @@
       render();
     });
   $("reset").addEventListener("click", () => {
-    if (tab === "commands") {
-      cmdDraft = JSON.parse(cmdSaved);
-      renderCommands();
-      return;
-    }
     if (tab === "automod") {
       amDraft = JSON.parse(amSaved);
       renderAutomod();
@@ -1729,7 +1593,6 @@
     for (const page of Object.values(PAGES)) $(page.panel).hidden = true;
     for (const module of Object.values(modules)) module.reset?.();
     statsUi?.resetRange();
-    cmds = null;
     mod = null;
     logs = null;
     am = null;
@@ -1751,7 +1614,6 @@
       modChangedCount() ||
       logChangedCount() ||
       amChangedCount() ||
-      cmdChangedCount() ||
       Object.values(modules).some((module) => module.dirty?.())
     )
       event.preventDefault();

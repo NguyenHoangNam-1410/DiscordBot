@@ -168,6 +168,8 @@ function testWrite() {
 function testChatbot() {
   const view = gameConfig.read(GUILD).chatbot;
   assert.equal(view.items.length, 7);
+  assert.equal(view.status.defaultModels.openai, "gpt-4o-mini");
+  assert.deepEqual(gameConfig.read(GUILD).pity, { SR: 10, SSR: 25, UR: 50 });
   assert.ok(
     !JSON.stringify(view).includes(String(process.env.OPENAI_API_KEY || "sk-")),
     "không lộ khóa API",
@@ -217,6 +219,65 @@ function testChatbot() {
     db,
   );
   assert.equal(chatbot.getChannelId(GUILD), null);
+}
+
+// Nút "Kiểm tra kết nối AI": thử từng model đã lưu, không lộ nội dung lỗi, không trừ lượt.
+async function testConnection() {
+  const saved = { fetch: global.fetch, key: process.env.OPENAI_API_KEY };
+  const calls = [];
+  const SECRET = "sk-bi-mat";
+  global.fetch = async (url, options) => {
+    const { model } = JSON.parse(options.body);
+    calls.push({
+      url: String(url),
+      model,
+      auth: options.headers.authorization,
+    });
+    if (model === "good")
+      return { ok: true, status: 200, json: async () => ({}) };
+    const [status, body] = {
+      missing: [404, "no such model"],
+      badkey: [400, `API key not valid: ${SECRET}`],
+    }[model];
+    return { ok: false, status, text: async () => body };
+  };
+  try {
+    delete process.env.OPENAI_API_KEY;
+    await assert.rejects(() => gameConfig.testChatbot(GUILD, 0), /khóa API/);
+    process.env.OPENAI_API_KEY = SECRET;
+    gameConfig.write(
+      guild,
+      [{ key: "OPENAI_MODEL", value: "good,missing,badkey" }],
+      ADMIN,
+      db,
+    );
+    const rows = db
+      .prepare("SELECT COUNT(*) AS n FROM chatbot_requests")
+      .get().n;
+    const { results } = await gameConfig.testChatbot(GUILD, 0);
+    assert.deepEqual(
+      results.map((row) => [row.model, row.ok, row.reason]),
+      [
+        ["good", true, undefined],
+        ["missing", false, "model"],
+        ["badkey", false, "key"],
+      ],
+    );
+    assert.equal(calls.length, 3);
+    assert.ok(calls.every((call) => call.auth === "Bearer " + SECRET));
+    assert.ok(!JSON.stringify(results).includes(SECRET), "không lộ khóa");
+    assert.equal(
+      db.prepare("SELECT COUNT(*) AS n FROM chatbot_requests").get().n,
+      rows,
+      "không ghi vào thống kê",
+    );
+    await assert.rejects(() => gameConfig.testChatbot(GUILD, 5_000), /10 giây/);
+    await gameConfig.testChatbot(GUILD, 10_000);
+  } finally {
+    global.fetch = saved.fetch;
+    if (saved.key === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = saved.key;
+  }
 }
 
 function testRejects() {
@@ -277,6 +338,22 @@ async function testWeb() {
   try {
     assert.equal((await fetch(origin + "/admin/gameconfig.js")).status, 200);
     assert.match(await (await fetch(origin + "/admin/")).text(), /app\.js/);
+    assert.equal(
+      (await fetch(origin + "/admin/commands/gacha")).status,
+      200,
+      "tab con có URL riêng",
+    );
+    assert.equal((await fetch(origin + "/admin/commands/khac")).status, 404);
+    assert.equal(
+      (
+        await fetch(origin + "/api/admin/game-config/test-ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: origin },
+          body: "{}",
+        })
+      ).status,
+      401,
+    );
     assert.equal((await fetch(origin + "/api/admin/game-config")).status, 401);
     const ticket = web.issueAdminTicket(GUILD, ADMIN).split("#ticket=")[1];
     let response = await fetch(origin + "/api/admin/login", {
@@ -323,6 +400,7 @@ async function testWeb() {
   testRead();
   testWrite();
   testChatbot();
+  await testConnection();
   testRejects();
   await testWeb();
   console.log("game config admin tests passed");

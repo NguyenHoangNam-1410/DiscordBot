@@ -6,6 +6,8 @@ const { gachaLuckMultiplier } = require("./gameBuffService");
 
 const COSTS = Object.freeze({ 1: 100, 10: 900 });
 const TICKETS = Object.freeze({ 1: "gacha_ticket_1", 10: "gacha_ticket_10" });
+// Bảo hiểm: chắc chắn ra bậc này trở lên chậm nhất ở lượt thứ n.
+const PITY = Object.freeze({ SR: 10, SSR: 25, UR: 50 });
 const TIER_ORDER = Object.freeze({ XU: 0, R: 1, SR: 2, SSR: 3, UR: 4 });
 function itemResult(tier, itemId, label = null) {
   const item = getCatalogItem(itemId);
@@ -175,9 +177,9 @@ function pullGacha({
       for (let index = 0; index < count; index += 1) {
         const normal = rollGacha(rolls?.[index], guildId, now, tierBoost);
         let minimum = null;
-        if (pity.since_ur >= 49) minimum = "UR";
-        else if (pity.since_ssr >= 24) minimum = "SSR";
-        else if (pity.since_sr >= 9) minimum = "SR";
+        if (pity.since_ur >= PITY.UR - 1) minimum = "UR";
+        else if (pity.since_ssr >= PITY.SSR - 1) minimum = "SSR";
+        else if (pity.since_sr >= PITY.SR - 1) minimum = "SR";
         if (
           index === count - 1 &&
           paymentType === TICKETS[10] &&
@@ -280,6 +282,7 @@ function cleanupGachaHistory(
 }
 
 module.exports = {
+  PITY,
   COSTS,
   TICKETS,
   rollGacha,
