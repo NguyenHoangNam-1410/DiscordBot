@@ -126,6 +126,10 @@ function createRuntime({ games, legacyGame = null, webhooks = [] }) {
           config,
           logger,
           backend: createAdminBackend(client),
+          oauth: {
+            clientId: process.env.DISCORD_CLIENT_ID || process.env.CLIENT_ID,
+            clientSecret: process.env.DISCORD_CLIENT_SECRET,
+          },
         }),
       });
       try {

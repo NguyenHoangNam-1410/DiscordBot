@@ -47,6 +47,27 @@ function createAdminBackend(
       ),
     );
   }
+  // Các server mà người này (đã xác thực qua Discord OAuth) được vào trang quản trị:
+  // chỉ xét server có cả bot và người dùng, rồi kiểm tra đúng quyền như lúc dùng link /admin web.
+  async function discordAccess(userId, guildIds) {
+    const list = [];
+    for (const guild of client.guilds.cache.values()) {
+      if (!guildIds.has(guild.id)) continue;
+      let scope = null;
+      try {
+        if (await isAdmin(guild.id, userId)) scope = "full";
+        else if (await canGiveaway(guild.id, userId)) scope = "giveaway";
+      } catch {}
+      if (scope)
+        list.push({
+          guildId: guild.id,
+          name: guild.name,
+          icon: guild.iconURL?.({ extension: "png", size: 64 }) || null,
+          scope,
+        });
+    }
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  }
   // Quản lý giveaway: nhóm admin hoặc role được cấp quyền "giveaway".
   async function canGiveaway(guildId, userId) {
     const guild = client.guilds.cache.get(String(guildId));
@@ -837,6 +858,7 @@ function createAdminBackend(
     getModeration,
     setModeration,
     isAdmin,
+    discordAccess,
     listChannels,
     setBlocked,
     canManagePermissions,

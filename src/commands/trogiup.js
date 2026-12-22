@@ -244,7 +244,7 @@ const PAGES = Object.freeze({
       ],
       [
         "🌐 Trang quản trị web",
-        '`/admin web` — dành cho người có quyền Administrator hoặc role được cấp "Admin web" (tách khỏi nhóm admin bot, chỉnh ở tab Phân quyền). Mở link 1 lần (5 phút): kênh bot không được chat, phân quyền lệnh theo role, role mute, automod và nhật ký server. Áp dụng ngay, cần bật web của bot.',
+        '`/admin web` (hoặc nút Đăng nhập bằng Discord ở trang /admin nếu bot đã bật) — dành cho người có quyền Administrator hoặc role được cấp "Admin web" (tách khỏi nhóm admin bot, chỉnh ở tab Phân quyền). Mở link 1 lần (5 phút): kênh bot không được chat, phân quyền lệnh theo role, role mute, automod và nhật ký server. Áp dụng ngay, cần bật web của bot.',
       ],
       [
         "🎉 Giveaway (theo phân quyền)",

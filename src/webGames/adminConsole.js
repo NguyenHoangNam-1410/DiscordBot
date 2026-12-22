@@ -5,11 +5,15 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { randomBytes } = require("node:crypto");
+const oauthApi = require("./discordOAuth");
 
 const TICKET_MS = 5 * 60_000;
 const SESSION_MS = 30 * 60_000;
 const MAX_BODY = 16 * 1024;
 const COOKIE = "web_admin_session";
+const OAUTH_COOKIE = "web_admin_oauth";
+const PICK_COOKIE = "web_admin_pick";
+const OAUTH_MS = 10 * 60_000;
 const token = () => randomBytes(32).toString("base64url");
 
 function createAdminConsole({
@@ -17,9 +21,15 @@ function createAdminConsole({
   backend,
   logger = null,
   now = Date.now,
+  // { clientId, clientSecret, fetchImpl }: thiếu một trong hai thì tắt đăng nhập bằng Discord.
+  oauth = {},
 }) {
   const tickets = new Map(),
-    sessions = new Map();
+    sessions = new Map(),
+    oauthStates = new Map(),
+    picks = new Map();
+  const oauthEnabled = Boolean(oauth.clientId && oauth.clientSecret);
+  const redirectUri = () => `${config.origin}/api/admin/oauth/callback`;
   const dir = path.join(__dirname, "public/admin");
   const page = {
     type: "text/html; charset=utf-8",
@@ -78,6 +88,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/login.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "login.js")),
+      },
+    ],
+    [
       "/admin/style.css",
       {
         type: "text/css; charset=utf-8",
@@ -86,7 +103,7 @@ function createAdminConsole({
     ],
   ]);
   function prune() {
-    for (const map of [tickets, sessions])
+    for (const map of [tickets, sessions, oauthStates, picks])
       for (const [key, value] of map)
         if (value.expires <= now()) map.delete(key);
   }
@@ -141,6 +158,169 @@ function createAdminConsole({
         "Bạn không còn quyền quản lý giveaway trong server này hoặc bot đã rời server.",
       );
   }
+  const cookieAttrs = (
+    maxAge,
+    sameSite = "Strict",
+    cookiePath = "/api/admin",
+  ) =>
+    `HttpOnly; SameSite=${sameSite}; Path=${cookiePath}; Max-Age=${maxAge}${config.secure ? "; Secure" : ""}`;
+  function setCookies(res, cookies) {
+    res.setHeader("Set-Cookie", cookies);
+  }
+  // Tạo phiên đăng nhập; dùng chung cho link /admin web và đăng nhập Discord.
+  function startSession(res, guildId, userId, extraCookies = []) {
+    prune();
+    if (sessions.size >= 1000) throw fail(503, "Máy chủ đang bận.");
+    const sid = token();
+    sessions.set(sid, {
+      guildId: String(guildId),
+      userId: String(userId),
+      expires: now() + SESSION_MS,
+    });
+    setCookies(res, [
+      `${COOKIE}=${sid}; ${cookieAttrs(SESSION_MS / 1000)}`,
+      ...extraCookies,
+    ]);
+  }
+  const redirect = (res, location, cookies = []) => {
+    if (cookies.length) setCookies(res, cookies);
+    res.writeHead(302, { Location: location, "Cache-Control": "no-store" });
+    res.end();
+    return true;
+  };
+  // Đăng nhập bằng Discord: start → Discord → callback → (chọn server) → phiên.
+  async function handleOauth(
+    req,
+    res,
+    url,
+    route,
+    { json, body, cookieValue },
+  ) {
+    const clearOauth = `${OAUTH_COOKIE}=; ${cookieAttrs(0, "Lax", "/api/admin/oauth")}`;
+    if (req.method === "GET" && route === "/oauth/config") {
+      json(res, 200, { enabled: oauthEnabled });
+      return true;
+    }
+    if (req.method === "GET" && route === "/oauth/start") {
+      if (!oauthEnabled) return redirect(res, "/admin/#error=oauth-off");
+      prune();
+      if (oauthStates.size >= 500) return redirect(res, "/admin/#error=busy");
+      const state = token();
+      const verifier = oauthApi.newVerifier();
+      oauthStates.set(state, { verifier, expires: now() + OAUTH_MS });
+      return redirect(
+        res,
+        oauthApi.authorizeUrl({
+          clientId: oauth.clientId,
+          redirectUri: redirectUri(),
+          state,
+          verifier,
+        }),
+        // Lax: callback là điều hướng từ discord.com nên cookie Strict sẽ không được gửi kèm.
+        [
+          `${OAUTH_COOKIE}=${state}; ${cookieAttrs(OAUTH_MS / 1000, "Lax", "/api/admin/oauth")}`,
+        ],
+      );
+    }
+    if (req.method === "GET" && route === "/oauth/callback") {
+      const state = url.searchParams.get("state") || "";
+      const code = url.searchParams.get("code") || "";
+      const pending = oauthStates.get(state);
+      oauthStates.delete(state);
+      // state phải khớp cả cookie của đúng trình duyệt đã bấm đăng nhập lẫn bản ghi trên máy chủ.
+      if (
+        !state ||
+        cookieValue(req, OAUTH_COOKIE) !== state ||
+        !pending ||
+        pending.expires <= now()
+      )
+        return redirect(res, "/admin/#error=oauth-state", [clearOauth]);
+      if (url.searchParams.get("error") || !code)
+        return redirect(res, "/admin/#error=oauth-denied", [clearOauth]);
+      let identity;
+      try {
+        identity = await oauthApi.identify({
+          clientId: oauth.clientId,
+          clientSecret: oauth.clientSecret,
+          redirectUri: redirectUri(),
+          code,
+          verifier: pending.verifier,
+          fetchImpl: oauth.fetchImpl,
+        });
+      } catch (error) {
+        logger?.warn(
+          { status: error.discordStatus },
+          "admin discord login failed",
+        );
+        return redirect(res, "/admin/#error=oauth-failed", [clearOauth]);
+      }
+      let guilds = [];
+      try {
+        guilds = await backend.discordAccess(identity.id, identity.guildIds);
+      } catch {}
+      if (!guilds.length)
+        return redirect(res, "/admin/#error=noaccess", [clearOauth]);
+      logger?.info(
+        { userId: identity.id, guilds: guilds.length },
+        "admin discord login",
+      );
+      if (guilds.length === 1) {
+        startSession(res, guilds[0].guildId, identity.id, [clearOauth]);
+        return redirect(res, "/admin/");
+      }
+      const pick = token();
+      picks.set(pick, {
+        userId: identity.id,
+        name: identity.name,
+        guilds,
+        expires: now() + OAUTH_MS,
+      });
+      return redirect(res, "/admin/#pick", [
+        clearOauth,
+        `${PICK_COOKIE}=${pick}; ${cookieAttrs(OAUTH_MS / 1000)}`,
+      ]);
+    }
+    const pickValue = () => {
+      const id = cookieValue(req, PICK_COOKIE);
+      const value = id && picks.get(id);
+      if (!value || value.expires <= now())
+        throw fail(
+          401,
+          "Phiên chọn server đã hết hạn. Hãy đăng nhập bằng Discord lại.",
+        );
+      return { id, value };
+    };
+    if (req.method === "GET" && route === "/oauth/guilds") {
+      const { value } = pickValue();
+      json(res, 200, {
+        name: value.name,
+        guilds: value.guilds.map(({ guildId, name, icon, scope }) => ({
+          guildId,
+          name,
+          icon,
+          scope,
+        })),
+      });
+      return true;
+    }
+    if (req.method === "POST" && route === "/oauth/select") {
+      const { id, value } = pickValue();
+      const input = await body(req, MAX_BODY);
+      const chosen = value.guilds.find(
+        (guild) => guild.guildId === String(input?.guildId || ""),
+      );
+      if (!chosen) throw fail(400, "Server không hợp lệ.");
+      // Kiểm tra lại quyền tại thời điểm chọn, phòng khi vừa bị gỡ role.
+      await requireAccess(chosen.guildId, value.userId, "giveaway");
+      picks.delete(id);
+      startSession(res, chosen.guildId, value.userId, [
+        `${PICK_COOKIE}=; ${cookieAttrs(0)}`,
+      ]);
+      json(res, 200, { ok: true, expiresInMs: SESSION_MS });
+      return true;
+    }
+    return false;
+  }
   async function session(req, cookieValue, scope = "full") {
     const sid = cookieValue(req, COOKIE);
     const value = sid && sessions.get(sid);
@@ -148,7 +328,7 @@ function createAdminConsole({
       if (sid) sessions.delete(sid);
       throw fail(
         401,
-        "Phiên quản trị đã hết hạn. Dùng lệnh /admin web trong Discord để lấy link mới.",
+        "Phiên quản trị đã hết hạn. Đăng nhập bằng Discord hoặc dùng lệnh /admin web để lấy link mới.",
       );
     }
     await requireAccess(value.guildId, value.userId, scope);
@@ -180,21 +360,12 @@ function createAdminConsole({
         );
       tickets.delete(ticket);
       await requireAccess(access.guildId, access.userId, "giveaway");
-      prune();
-      if (sessions.size >= 1000) throw fail(503, "Máy chủ đang bận.");
-      const sid = token();
-      sessions.set(sid, {
-        guildId: access.guildId,
-        userId: access.userId,
-        expires: now() + SESSION_MS,
-      });
-      res.setHeader(
-        "Set-Cookie",
-        `${COOKIE}=${sid}; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=${SESSION_MS / 1000}${config.secure ? "; Secure" : ""}`,
-      );
+      startSession(res, access.guildId, access.userId);
       json(res, 200, { ok: true, expiresInMs: SESSION_MS });
       return true;
     }
+    if (route.startsWith("/oauth/") || route === "/oauth")
+      return handleOauth(req, res, url, route, { json, body, cookieValue });
     if (req.method === "POST" && route === "/logout") {
       const sid = cookieValue(req, COOKIE);
       if (sid) sessions.delete(sid);

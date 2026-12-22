@@ -1,5 +1,16 @@
 [
   {
+    "id": "01128f86-a32e-4a9f-ba57-daa67ec78e0e",
+    "updatedAt": "2026-12-22T02:29:48.065Z",
+    "auditedAt": "2026-12-22T02:29:48.065Z",
+    "title": "Đăng nhập trang quản trị bằng Discord",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang quản trị có thêm nút Đăng nhập bằng Discord: chọn server mình có quyền rồi vào luôn, không cần lấy link từ lệnh nữa. Link từ /admin web vẫn dùng được."
+    ]
+  },
+  {
     "id": "06815d70-b305-4962-9ad4-676bc357bdb7",
     "updatedAt": "2026-12-22T02:09:51.722Z",
     "auditedAt": "2026-12-22T02:09:51.722Z",
