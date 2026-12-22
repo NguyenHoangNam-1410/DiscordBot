@@ -1,5 +1,17 @@
 [
   {
+    "id": "c890de43-b678-43eb-9f42-54b66d2e6cd1",
+    "updatedAt": "2026-12-22T04:30:44.998Z",
+    "auditedAt": "2026-12-22T04:30:44.998Z",
+    "title": "Trang thống kê chatbot trên admin web",
+    "type": "feature",
+    "scope": "chatbot",
+    "changes": [
+      "Mục Thống kê trên admin web có thêm tab Chatbot: câu hỏi và token mỗi ngày, chi phí, tỷ lệ lỗi, thời gian trả lời, giờ hay hỏi trong tuần.",
+      "Xem riêng theo model hoặc theo người hỏi; không lưu nội dung câu hỏi và câu trả lời."
+    ]
+  },
+  {
     "id": "8bc2e7fd-5f50-4c66-b8b0-c501ff33d18d",
     "updatedAt": "2026-12-22T02:37:00.685Z",
     "auditedAt": "2026-12-22T02:37:00.685Z",

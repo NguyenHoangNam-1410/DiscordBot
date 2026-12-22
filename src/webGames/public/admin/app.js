@@ -1310,7 +1310,7 @@
     }
     updateBars();
   }
-  // Mục Thống kê gồm ba trang con; nhớ trang đang xem trong phiên.
+  // Mục Thống kê gồm bốn trang con; nhớ trang đang xem trong phiên.
   async function showStats(view = statsView) {
     statsView = view;
     statsUi?.hideTip();
@@ -1321,7 +1321,7 @@
       button.tabIndex = active ? 0 : -1;
       $(`${button.dataset.statsView}-body`).hidden = !active;
     }
-    await { activity, members, emoji: stats }[view]?.show();
+    await { activity, members, emoji: stats, chatbot }[view]?.show();
   }
   function tickSession() {
     if (!expiresAt) return;
@@ -1533,6 +1533,7 @@
     $("stats-panel").hidden = true;
     members?.reset();
     activity?.reset();
+    chatbot?.reset();
     statsUi?.resetRange();
     $("booster-panel").hidden = true;
     booster?.reset();
@@ -1592,6 +1593,16 @@
     },
   });
   const members = window.AdminMembers?.({
+    $,
+    el,
+    api,
+    status,
+    ui: statsUi,
+    setGuild(guild) {
+      $("guild-name").textContent = guild.name;
+    },
+  });
+  const chatbot = window.AdminChatbot?.({
     $,
     el,
     api,

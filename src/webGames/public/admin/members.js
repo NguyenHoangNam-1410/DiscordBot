@@ -3,7 +3,17 @@
 // Thống kê → Thành viên. app.js gọi window.AdminMembers(kit); phần dùng chung nằm ở stats-ui.js.
 window.AdminMembers = (kit) => {
   const { $, el, api, status, ui } = kit;
-  const { number, shortDay, fullDay, svg, showTip, hideTip, card } = ui;
+  const {
+    number,
+    shortDay,
+    fullDay,
+    svg,
+    showTip,
+    hideTip,
+    card,
+    percent,
+    barsCard,
+  } = ui;
   const RANGES = [
     ["7d", "7 ngày"],
     ["30d", "30 ngày"],
@@ -17,10 +27,6 @@ window.AdminMembers = (kit) => {
 
   const signed = (n) =>
     n == null ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + number(Math.abs(n));
-  const percent = (n) =>
-    n == null
-      ? "—"
-      : (n * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
   // ---- Khung biểu đồ dùng chung ----------------------------------------------------
   const nice = (value) => {
     if (value <= 0) return 1;
@@ -239,37 +245,6 @@ window.AdminMembers = (kit) => {
       hit.addEventListener("mouseleave", hideTip);
       f.root.append(hit);
     });
-  }
-
-  // ---- Thanh ngang (phân bố) --------------------------------------------------------
-  function barsCard(title, note, items, cls) {
-    const box = card(title, note);
-    const total = items.reduce((sum, item) => sum + item.count, 0);
-    if (!total) {
-      box.append(ui.empty());
-      return box;
-    }
-    const max = Math.max(...items.map((item) => item.count));
-    const list = el("div", "mb-bars");
-    for (const item of items) {
-      const row = el("div", "mb-bar-row");
-      const track = el("div", "mb-bar-track");
-      const fill = el("div", "mb-bar-fill " + cls);
-      fill.style.width = (item.count / max) * 100 + "%";
-      track.append(fill);
-      row.append(
-        el("span", "mb-bar-label", item.label),
-        track,
-        el(
-          "span",
-          "mb-bar-value",
-          `${number(item.count)} · ${percent(item.count / total)}`,
-        ),
-      );
-      list.append(row);
-    }
-    box.append(list);
-    return box;
   }
 
   // ---- Ô tổng quan ------------------------------------------------------------------

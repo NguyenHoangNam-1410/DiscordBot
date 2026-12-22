@@ -88,6 +88,13 @@ function createAdminConsole({
       },
     ],
     [
+      "/admin/chatbot.js",
+      {
+        type: "text/javascript; charset=utf-8",
+        data: fs.readFileSync(path.join(dir, "chatbot.js")),
+      },
+    ],
+    [
       "/admin/gameconfig.js",
       {
         type: "text/javascript; charset=utf-8",
@@ -543,6 +550,16 @@ function createAdminConsole({
         if (value) query[name] = value.slice(0, 30);
       }
       json(res, 200, await backend.getActivityStats(current.guildId, query));
+      return true;
+    }
+    if (route === "/stats/chatbot" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      const query = {};
+      for (const name of ["range", "model", "user"]) {
+        const value = url.searchParams.get(name);
+        if (value) query[name] = value.slice(0, 200);
+      }
+      json(res, 200, await backend.getChatbotStats(current.guildId, query));
       return true;
     }
     if (route === "/stats/members" && req.method === "GET") {

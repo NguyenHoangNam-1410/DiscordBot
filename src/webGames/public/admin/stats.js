@@ -3,7 +3,7 @@
 // Thống kê → Emoji & sticker. app.js gọi window.AdminStats(kit); phần dùng chung nằm ở stats-ui.js.
 window.AdminStats = (kit) => {
   const { $, el, api, status, ui } = kit;
-  const { number, svg, showTip, hideTip, card, selectField } = ui;
+  const { number, showTip, hideTip, card, selectField, columnChart } = ui;
   const day = ui.fullDay;
   const KINDS = [
     ["unicode", "Unicode"],
@@ -89,121 +89,6 @@ window.AdminStats = (kit) => {
   }
   function itemLabel(item) {
     return item.key.startsWith("u:") ? item.name : `:${item.name}:`;
-  }
-
-  // ---- Biểu đồ cột chồng theo thời gian ------------------------------------
-  function pointLabel(point, bucket, short) {
-    const [y, m, d] = point.from.split("-");
-    if (bucket === "month")
-      return short ? `${m}/${y.slice(2)}` : `Tháng ${m}/${y}`;
-    if (bucket === "week")
-      return short ? `${d}/${m}` : `Tuần từ ${d}/${m}/${y}`;
-    return short ? `${d}/${m}` : `${d}/${m}/${y}`;
-  }
-  function niceMax(value) {
-    if (value <= 4) return 4;
-    const step = Math.pow(10, Math.floor(Math.log10(value)));
-    for (const f of [1, 2, 2.5, 5, 10]) if (f * step >= value) return f * step;
-    return 10 * step;
-  }
-  function columnChart(host, seriesData, kinds) {
-    host.replaceChildren();
-    const points = seriesData.points;
-    const width = Math.max(280, host.clientWidth || 600);
-    const height = 220;
-    const left = 40,
-      right = 8,
-      top = 10,
-      bottom = 24;
-    const plotW = width - left - right;
-    const plotH = height - top - bottom;
-    const max = niceMax(Math.max(1, ...points.map((p) => p.total)));
-    const chart = svg("svg", {
-      viewBox: `0 0 ${width} ${height}`,
-      width,
-      height,
-      class: "st-svg",
-      role: "img",
-      "aria-label": "Số lượt dùng theo thời gian",
-    });
-    for (const fraction of [0, 0.5, 1]) {
-      const y = top + plotH - plotH * fraction;
-      chart.append(
-        svg("line", {
-          x1: left,
-          x2: width - right,
-          y1: y,
-          y2: y,
-          class: fraction ? "st-gridline" : "st-axis",
-        }),
-      );
-      const label = svg("text", {
-        x: left - 6,
-        y: y + 4,
-        "text-anchor": "end",
-        class: "st-tick",
-      });
-      label.textContent = number(Math.round(max * fraction));
-      chart.append(label);
-    }
-    const band = plotW / Math.max(1, points.length);
-    const barW = Math.max(2, Math.min(28, band * 0.7));
-    const labelEvery = Math.max(
-      1,
-      Math.ceil(points.length / Math.floor(plotW / 56)),
-    );
-    points.forEach((point, index) => {
-      const cx = left + band * index + band / 2;
-      let base = top + plotH;
-      let first = true;
-      for (const [kind] of kinds) {
-        const value = point[kind];
-        if (!value) continue;
-        const h = (value / max) * plotH;
-        const gap = first ? 0 : 2;
-        if (h - gap > 0.5)
-          chart.append(
-            svg("rect", {
-              x: cx - barW / 2,
-              y: base - h,
-              width: barW,
-              height: h - gap,
-              rx: Math.min(2, barW / 3),
-              class: "st-bar k-" + kind,
-            }),
-          );
-        base -= h;
-        first = false;
-      }
-      if (index % labelEvery === 0) {
-        const label = svg("text", {
-          x: cx,
-          y: height - 6,
-          "text-anchor": "middle",
-          class: "st-tick",
-        });
-        label.textContent = pointLabel(point, seriesData.bucket, true);
-        chart.append(label);
-      }
-      const hit = svg("rect", {
-        x: left + band * index,
-        y: top,
-        width: band,
-        height: plotH,
-        class: "st-hit",
-      });
-      const lines = () => [
-        [pointLabel(point, seriesData.bucket, false), null, true],
-        ...kinds
-          .filter(([kind]) => point[kind])
-          .map(([kind, label]) => [`${label}: ${number(point[kind])}`, kind]),
-        [`Tổng: ${number(point.total)}`, null, true],
-      ];
-      hit.addEventListener("mousemove", (event) => showTip(event, lines()));
-      hit.addEventListener("mouseleave", hideTip);
-      chart.append(hit);
-    });
-    host.append(chart);
   }
 
   // ---- Thanh tỷ lệ (100%) --------------------------------------------------
@@ -361,14 +246,16 @@ window.AdminStats = (kit) => {
     if (q.user) {
       const person = data?.people?.[q.user];
       active.push(
-        removable(`Người dùng: ${person?.name || q.user}`, person?.avatar, () =>
-          set({ user: "" }),
+        ui.removable(
+          `Người dùng: ${person?.name || q.user}`,
+          person?.avatar,
+          () => set({ user: "" }),
         ),
       );
     }
     if (q.key)
       active.push(
-        removable(
+        ui.removable(
           data?.detail
             ? `Đang xem: ${itemLabel(data.detail)}`
             : "Đang xem 1 mục",
@@ -382,22 +269,6 @@ window.AdminStats = (kit) => {
       range: data?.range,
       onReset: isDefault() ? null : () => set(fresh()),
     });
-  }
-  function removable(text, avatar, onRemove) {
-    const chip = el("span", "st-pill");
-    if (avatar) {
-      const img = el("img", "st-avatar-sm");
-      img.src = avatar;
-      img.alt = "";
-      chip.append(img);
-    }
-    chip.append(el("span", "", text));
-    const close = el("button", "st-pill-x", "×");
-    close.type = "button";
-    close.setAttribute("aria-label", "Bỏ lọc");
-    close.addEventListener("click", onRemove);
-    chip.append(close);
-    return chip;
   }
   function kindsForChart() {
     if (q.key && data.detail)

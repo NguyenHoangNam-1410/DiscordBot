@@ -1,7 +1,7 @@
 "use strict";
 
-// Thành phần dùng chung cho mục Thống kê (Hoạt động, Thành viên, Emoji & sticker):
-// thanh lọc, ô số, thẻ, tooltip, định dạng. app.js tạo một lần rồi truyền vào từng trang con qua kit.ui.
+// Thành phần dùng chung cho mục Thống kê (Hoạt động, Thành viên, Emoji & sticker, Chatbot):
+// thanh lọc, ô số, thẻ, biểu đồ, tooltip, định dạng. app.js tạo một lần rồi truyền vào từng trang con qua kit.ui.
 window.AdminStatsUi = ({ $, el }) => {
   const SVG = "http://www.w3.org/2000/svg";
   // Khoảng thời gian chọn ở một trang con được giữ khi sang trang khác (nếu trang đó có khoảng này).
@@ -19,6 +19,20 @@ window.AdminStatsUi = ({ $, el }) => {
       node.setAttribute(key, String(value));
     return node;
   }
+
+  const percent = (n) =>
+    n == null
+      ? "—"
+      : (n * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
+  const WEEKDAYS = [
+    "Thứ Hai",
+    "Thứ Ba",
+    "Thứ Tư",
+    "Thứ Năm",
+    "Thứ Sáu",
+    "Thứ Bảy",
+    "Chủ nhật",
+  ];
 
   // ---- Tooltip: mỗi dòng là [chữ], [chữ, true] (đậm) hoặc [chữ, "kiểu màu", đậm?] ----
   let tip = null;
@@ -97,6 +111,206 @@ window.AdminStatsUi = ({ $, el }) => {
   const empty = (text = "Chưa có dữ liệu trong khoảng này.") =>
     el("p", "st-empty", text);
 
+  // Số lớn trên trục: 12.000 → "12 N", 1.200.000 → "1,2 Tr".
+  const compact = (value) =>
+    value >= 10_000
+      ? value.toLocaleString("vi-VN", {
+          notation: "compact",
+          maximumFractionDigits: 1,
+        })
+      : number(value);
+  // ---- Biểu đồ cột chồng theo thời gian ------------------------------------
+  function pointLabel(point, bucket, short) {
+    const [y, m, d] = point.from.split("-");
+    if (bucket === "month")
+      return short ? `${m}/${y.slice(2)}` : `Tháng ${m}/${y}`;
+    if (bucket === "week")
+      return short ? `${d}/${m}` : `Tuần từ ${d}/${m}/${y}`;
+    return short ? `${d}/${m}` : `${d}/${m}/${y}`;
+  }
+  function niceMax(value) {
+    if (value <= 4) return 4;
+    const step = Math.pow(10, Math.floor(Math.log10(value)));
+    for (const f of [1, 2, 4, 6, 8, 10]) if (f * step >= value) return f * step;
+    return 10 * step;
+  }
+  function columnChart(
+    host,
+    seriesData,
+    kinds,
+    { label: title = "Số lượt dùng theo thời gian", lines: extra } = {},
+  ) {
+    host.replaceChildren();
+    const points = seriesData.points;
+    const width = Math.max(280, host.clientWidth || 600);
+    const height = 220;
+    const left = 40,
+      right = 8,
+      top = 10,
+      bottom = 24;
+    const plotW = width - left - right;
+    const plotH = height - top - bottom;
+    const max = niceMax(Math.max(1, ...points.map((p) => p.total)));
+    const chart = svg("svg", {
+      viewBox: `0 0 ${width} ${height}`,
+      width,
+      height,
+      class: "st-svg",
+      role: "img",
+      "aria-label": title,
+    });
+    for (const fraction of [0, 0.5, 1]) {
+      const y = top + plotH - plotH * fraction;
+      chart.append(
+        svg("line", {
+          x1: left,
+          x2: width - right,
+          y1: y,
+          y2: y,
+          class: fraction ? "st-gridline" : "st-axis",
+        }),
+      );
+      const label = svg("text", {
+        x: left - 6,
+        y: y + 4,
+        "text-anchor": "end",
+        class: "st-tick",
+      });
+      label.textContent = compact(Math.round(max * fraction));
+      chart.append(label);
+    }
+    const band = plotW / Math.max(1, points.length);
+    const barW = Math.max(2, Math.min(28, band * 0.7));
+    const labelEvery = Math.max(
+      1,
+      Math.ceil(points.length / Math.floor(plotW / 56)),
+    );
+    points.forEach((point, index) => {
+      const cx = left + band * index + band / 2;
+      let base = top + plotH;
+      let first = true;
+      for (const [kind] of kinds) {
+        const value = point[kind];
+        if (!value) continue;
+        const h = (value / max) * plotH;
+        const gap = first ? 0 : 2;
+        if (h - gap > 0.5)
+          chart.append(
+            svg("rect", {
+              x: cx - barW / 2,
+              y: base - h,
+              width: barW,
+              height: h - gap,
+              rx: Math.min(2, barW / 3),
+              class: "st-bar k-" + kind,
+            }),
+          );
+        base -= h;
+        first = false;
+      }
+      if (index % labelEvery === 0) {
+        const label = svg("text", {
+          x: cx,
+          y: height - 6,
+          "text-anchor": "middle",
+          class: "st-tick",
+        });
+        label.textContent = pointLabel(point, seriesData.bucket, true);
+        chart.append(label);
+      }
+      const hit = svg("rect", {
+        x: left + band * index,
+        y: top,
+        width: band,
+        height: plotH,
+        class: "st-hit",
+      });
+      const lines = () => [
+        [pointLabel(point, seriesData.bucket, false), null, true],
+        ...kinds
+          .filter(([kind]) => point[kind])
+          .map(([kind, label]) => [`${label}: ${number(point[kind])}`, kind]),
+        ...(kinds.length > 1
+          ? [[`Tổng: ${number(point.total)}`, null, true]]
+          : []),
+        ...(extra?.(point) || []),
+      ];
+      hit.addEventListener("mousemove", (event) => showTip(event, lines()));
+      hit.addEventListener("mouseleave", hideTip);
+      chart.append(hit);
+    });
+    host.append(chart);
+  }
+
+  // ---- Bản đồ nhiệt ------------------------------------------------------------------
+  // lines: [{label, title, values: number[24], total?}]
+  function heatmap(lines, unitText, cls) {
+    const peak = Math.max(1, ...lines.flatMap((line) => line.values));
+    const wrap = el("div", "ac-heat-wrap");
+    const grid = el("div", "ac-heat " + cls);
+    const head = el("div", "ac-heat-row ac-heat-head");
+    head.append(el("span", "ac-heat-label"));
+    for (let h = 0; h < 24; h++)
+      head.append(el("span", "ac-heat-hour", h % 3 === 0 ? String(h) : ""));
+    head.append(el("span", "ac-heat-total", "Tổng"));
+    grid.append(head);
+    for (const line of lines) {
+      const row = el("div", "ac-heat-row");
+      const label = el("span", "ac-heat-label", line.label);
+      label.title = line.label;
+      row.append(label);
+      line.values.forEach((value, hour) => {
+        const cell = el("span", "ac-cell");
+        if (value) {
+          const level = 0.14 + (value / peak) * 0.82;
+          cell.style.background = `color-mix(in srgb, var(--k) ${Math.round(level * 100)}%, transparent)`;
+        }
+        cell.title = `${line.title || line.label} · ${String(hour).padStart(2, "0")}:00–${String(hour).padStart(2, "0")}:59 · ${number(value)} ${unitText}`;
+        row.append(cell);
+      });
+      row.append(
+        el(
+          "span",
+          "ac-heat-total",
+          number(line.total ?? line.values.reduce((a, b) => a + b, 0)),
+        ),
+      );
+      grid.append(row);
+    }
+    wrap.append(grid);
+    return wrap;
+  }
+  // ---- Thanh ngang (phân bố) --------------------------------------------------------
+  function barsCard(title, note, items, cls) {
+    const box = card(title, note);
+    const total = items.reduce((sum, item) => sum + item.count, 0);
+    if (!total) {
+      box.append(empty());
+      return box;
+    }
+    const max = Math.max(...items.map((item) => item.count));
+    const list = el("div", "mb-bars");
+    for (const item of items) {
+      const row = el("div", "mb-bar-row");
+      const track = el("div", "mb-bar-track");
+      const fill = el("div", "mb-bar-fill " + cls);
+      fill.style.width = (item.count / max) * 100 + "%";
+      track.append(fill);
+      row.append(
+        el("span", "mb-bar-label", item.label),
+        track,
+        el(
+          "span",
+          "mb-bar-value",
+          `${number(item.count)} · ${percent(item.count / total)}`,
+        ),
+      );
+      list.append(row);
+    }
+    box.append(list);
+    return box;
+  }
+
   // ---- Thanh lọc ---------------------------------------------------------------
   // Dropdown có nhãn; giá trị khác mặc định được tô nổi để dễ thấy.
   function selectField(label, options, value, onPick, fallback = "") {
@@ -116,6 +330,23 @@ window.AdminStatsUi = ({ $, el }) => {
     select.addEventListener("change", () => onPick(select.value));
     wrap.append(select);
     return wrap;
+  }
+  // Nhãn của bộ lọc đang bật, bấm × để bỏ.
+  function removable(text, avatar, onRemove) {
+    const chip = el("span", "st-pill");
+    if (avatar) {
+      const img = el("img", "st-avatar-sm");
+      img.src = avatar;
+      img.alt = "";
+      chip.append(img);
+    }
+    chip.append(el("span", "", text));
+    const close = el("button", "st-pill-x", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", "Bỏ lọc");
+    close.addEventListener("click", onRemove);
+    chip.append(close);
+    return chip;
   }
   // fields: các ô lọc; onReset: có thì hiện "Đặt lại"; active: nhãn lọc đang bật; range: data.range.
   function toolbar({ fields, onReset, active = [], range }) {
@@ -195,10 +426,16 @@ window.AdminStatsUi = ({ $, el }) => {
     card,
     tiles,
     legend,
+    percent,
+    WEEKDAYS,
+    columnChart,
+    heatmap,
+    barsCard,
     avatar,
     empty,
     selectField,
     toolbar,
+    removable,
     mount,
     // Vẽ lại biểu đồ khi đổi kích thước cửa sổ, chỉ với trang con đang mở.
     onResize: (body, draw) => redraws.push([body, draw]),
