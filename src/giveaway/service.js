@@ -16,7 +16,6 @@ const {
   durationMs,
   MIN_MS,
 } = require("./store");
-const { runUnblocked } = require("../services/permissionService");
 
 const COLOR_RUNNING = 0xf5a623;
 const COLOR_DONE = 0x99aab5;
@@ -185,12 +184,14 @@ function createGiveawayService({
   async function refreshMessage(giveaway) {
     const message = await fetchMessage(giveaway);
     if (!message) return false;
-    await runUnblocked(() => message.edit(render(giveaway))).catch((error) =>
-      logger?.warn(
-        { err: error.message, giveaway: giveaway.id },
-        "could not update giveaway message",
-      ),
-    );
+    await message
+      .edit(render(giveaway))
+      .catch((error) =>
+        logger?.warn(
+          { err: error.message, giveaway: giveaway.id },
+          "could not update giveaway message",
+        ),
+      );
     return true;
   }
   // Gom cập nhật số người tham gia để không sửa tin mỗi lần bấm.
@@ -265,13 +266,11 @@ function createGiveawayService({
       .replaceAll("{title}", giveaway.title)
       .replaceAll("{prize}", giveaway.prize)
       .trim();
-    const message = await runUnblocked(() =>
-      channel.send({
-        ...(announce ? { content: announce } : {}),
-        ...render(running, 0),
-        allowedMentions: { parse: [], roles },
-      }),
-    );
+    const message = await channel.send({
+      ...(announce ? { content: announce } : {}),
+      ...render(running, 0),
+      allowedMentions: { parse: [], roles },
+    });
     return store.update(giveaway.id, {
       status: "running",
       endsAt,
@@ -340,8 +339,8 @@ function createGiveawayService({
             : `😢 Giveaway **${label(giveaway)}** kết thúc mà không có ai đủ điều kiện.`,
         ];
     if (reward) lines.push(reward);
-    await runUnblocked(() =>
-      channel.send({
+    await channel
+      .send({
         content: lines.join("\n"),
         allowedMentions: { parse: [], users: winners, roles: [] },
         ...(giveaway.messageId
@@ -352,13 +351,13 @@ function createGiveawayService({
               },
             }
           : {}),
-      }),
-    ).catch((error) =>
-      logger?.warn(
-        { err: error.message, giveaway: giveaway.id },
-        "could not announce giveaway result",
-      ),
-    );
+      })
+      .catch((error) =>
+        logger?.warn(
+          { err: error.message, giveaway: giveaway.id },
+          "could not announce giveaway result",
+        ),
+      );
   }
 
   async function finish(guildId, ref) {

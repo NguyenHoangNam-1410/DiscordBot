@@ -146,13 +146,11 @@ function createAutomod({
     const action = settings.action;
     if (action === "delete") return { ok: true };
     if (action === "warn") {
-      const warning = await permissions
-        .runUnblocked(() =>
-          message.channel.send({
-            content: `⚠️ <@${message.author.id}>, tin nhắn bị xóa: ${WARN_TEXT[rule]}.`,
-            allowedMentions: { users: [message.author.id] },
-          }),
-        )
+      const warning = await message.channel
+        .send({
+          content: `⚠️ <@${message.author.id}>, tin nhắn bị xóa: ${WARN_TEXT[rule]}.`,
+          allowedMentions: { users: [message.author.id] },
+        })
         .catch(() => null);
       if (warning)
         setTimeout(

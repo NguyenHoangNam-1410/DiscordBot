@@ -1,5 +1,17 @@
 [
   {
+    "id": "ca5a04c2-8ea2-4633-8642-01e6db4d08c4",
+    "updatedAt": "2026-12-22T13:07:50.314Z",
+    "auditedAt": "2026-12-22T13:07:50.314Z",
+    "title": "Kênh chặn bot không còn chặn tin bot tự gửi",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Ở kênh chặn bot, bot chỉ bỏ qua lệnh chữ và chat của thành viên; slash command vẫn dùng được.",
+      "Thông báo, giveaway, thư cảm ơn boost và tin chúc mừng lên mốc vẫn gửi vào kênh đó bình thường."
+    ]
+  },
+  {
     "id": "a27456aa-4d2f-4001-be22-4f05b53dbab4",
     "updatedAt": "2026-12-22T13:04:01.684Z",
     "auditedAt": "2026-12-22T13:04:01.684Z",

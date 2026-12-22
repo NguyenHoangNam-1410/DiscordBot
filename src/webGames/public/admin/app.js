@@ -230,7 +230,7 @@
     $("dirty-text").textContent = `${count} thay đổi chưa lưu`;
     const total = data ? data.channels.length : 0;
     $("counts").textContent =
-      `Đang chặn ${draft.size}/${total} kênh · bot được chat ở ${total - draft.size} kênh`;
+      `Đang chặn ${draft.size}/${total} kênh · bot trả lời ở ${total - draft.size} kênh`;
   }
   function matches(channel, query) {
     if (filter === "blocked" && !draft.has(channel.id)) return false;
@@ -261,12 +261,12 @@
       badges.append(el("span", "badge", "Bot không thấy kênh"));
     if (badges.childNodes.length) info.append(badges);
     item.append(info);
-    item.append(el("span", "state", blocked ? "Đã chặn" : "Bot được chat"));
+    item.append(el("span", "state", blocked ? "Đã chặn" : "Bot trả lời"));
     const toggle = el("span", "switch");
     const input = el("input");
     input.type = "checkbox";
     input.checked = blocked;
-    input.setAttribute("aria-label", `Chặn bot chat ở kênh ${channel.name}`);
+    input.setAttribute("aria-label", `Chặn bot trả lời ở kênh ${channel.name}`);
     input.addEventListener("change", () =>
       setBlocked([channel.id], input.checked),
     );

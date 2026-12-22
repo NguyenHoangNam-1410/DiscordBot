@@ -56,7 +56,7 @@ module.exports = {
             [
               "Bấm nút bên dưới để mở trang quản trị. Link chỉ dùng **1 lần** và hết hạn sau **5 phút**; phiên trên web kéo dài 30 phút.",
               "",
-              `Đang chặn bot chat ở **${count}** kênh.`,
+              `Đang chặn bot trả lời ở **${count}** kênh.`,
               "Tab **Phân quyền lệnh**: chọn role được dùng lệnh quản trị và kiểm duyệt (chỉ chủ bot hoặc người có quyền Administrator được sửa).",
               "Không chia sẻ link này: ai mở được link sẽ cấu hình bằng quyền của bạn.",
             ].join("\n"),

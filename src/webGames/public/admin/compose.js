@@ -41,11 +41,7 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
     id: channel.id,
     name: (channel.kind === "announcement" ? "📢 " : "#") + channel.name,
     color: null,
-    note: channel.blocked
-      ? "Đang chặn bot"
-      : channel.botCanSend === false
-        ? "Bot không gửi được"
-        : "",
+    note: channel.botCanSend === false ? "Bot không gửi được" : "",
   });
 
   // ---- Ô nhập ------------------------------------------------------------------

@@ -8,7 +8,6 @@
 // Mỗi quyền có cờ "above": người có role cao hơn (hoặc bằng) role thấp nhất được cấp cũng được dùng.
 // Lệnh tự chọn ("cmd:<tên slash command>"): chưa cấp role nào thì ai cũng dùng được;
 // đã cấp thì chỉ nhóm admin và role được cấp dùng được.
-const { AsyncLocalStorage } = require("node:async_hooks");
 const { PermissionFlagsBits } = require("discord.js");
 
 const SETTING_KEY = "command_permissions";
@@ -90,7 +89,6 @@ const isCommandKey = (key) => COMMAND_KEY.test(key);
 const validKey = (key) => KEYS.has(key) || isCommandKey(key);
 
 const cache = new Map();
-const context = new AsyncLocalStorage();
 const database = () => require("../db").db;
 
 function botOwnerIds() {
@@ -329,15 +327,6 @@ const canAdminWebInteraction = (interaction) =>
   canAdminWeb(fromInteraction(interaction));
 const isAdminMessage = (message) => isAdminGroup(fromMessage(message));
 
-// Việc bot làm trong ngữ cảnh này (phục vụ nhóm admin hoặc slash command) bỏ qua danh sách kênh chặn.
-function runUnblocked(fn) {
-  return context.run({ bypassChannelBlock: true }, fn);
-}
-const runAsAdmin = runUnblocked;
-function bypassesChannelBlock() {
-  return Boolean(context.getStore()?.bypassChannelBlock);
-}
-
 // Dùng ở đầu mỗi lệnh kiểm duyệt: trả về true nếu được phép, ngược lại trả lời ẩn và trả về false.
 async function requirePermission(interaction, key) {
   if (interaction.guildId && can(fromInteraction(interaction), key))
@@ -385,9 +374,6 @@ module.exports = {
   isAdminInteraction,
   canAdminWebInteraction,
   isAdminMessage,
-  runAsAdmin,
-  runUnblocked,
-  bypassesChannelBlock,
   requirePermission,
   clearCache,
 };

@@ -1,7 +1,7 @@
 "use strict";
 
-// Kênh admin chặn bot nói chuyện. Bot thường có quyền Administrator, mà quyền này bỏ qua mọi
-// permission overwrite theo kênh, nên việc chặn phải làm trong code của bot.
+// Kênh mà bot bỏ qua lệnh chữ và chat của thành viên (kiểm tra ở index.js khi nhận tin).
+// Tin bot chủ động gửi (thông báo, giveaway, chúc mừng, log…) không bị ảnh hưởng.
 const { ChannelType, PermissionFlagsBits } = require("discord.js");
 
 const SETTING_KEY = "blocked_channels";
@@ -92,46 +92,6 @@ function isChannelBlocked(channel, db) {
   );
 }
 
-function blockedError() {
-  // 50013 = Missing Permissions: code hiện có đã xử lý mã này như "bot không có quyền".
-  return Object.assign(
-    new Error("Admin đã chặn bot gửi tin nhắn trong kênh này."),
-    { code: 50013, status: 403, channelBlocked: true },
-  );
-}
-
-// Gửi tin, tạo thread/bài forum và tạo thread từ tin nhắn. Sửa/xóa tin cũ của bot vẫn được phép.
-const SEND_ROUTE =
-  /^\/channels\/(\d{17,20})\/(?:messages|threads|messages\/\d{17,20}\/threads)$/;
-
-// Một chốt chặn duy nhất: mọi channel.send / message.reply / tạo thread đều đi qua REST POST.
-// Trả lời slash command và follow-up đi qua /interactions và /webhooks nên không bị ảnh hưởng.
-function installSendGuard(client, { logger = null, db } = {}) {
-  const rest = client.rest;
-  if (rest.__channelBlockGuard) return;
-  const post = rest.post.bind(rest);
-  rest.post = (route, options) => {
-    const match = SEND_ROUTE.exec(String(route));
-    const channelId = match?.[1];
-    if (channelId) {
-      const channel = client.channels.cache.get(channelId);
-      // Đang phục vụ người trong nhóm admin: bỏ qua danh sách kênh chặn.
-      if (
-        !require("./permissionService").bypassesChannelBlock() &&
-        isChannelBlocked(channel, db)
-      ) {
-        logger?.info(
-          { channelId, guildId: channel.guildId },
-          "blocked bot message in admin-blocked channel",
-        );
-        return Promise.reject(blockedError());
-      }
-    }
-    return post(route, options);
-  };
-  rest.__channelBlockGuard = true;
-}
-
 function channelKind(channel) {
   return CHAT_TYPES.get(channel.type) || null;
 }
@@ -199,7 +159,6 @@ module.exports = {
   setBlockedChannels,
   blockInfo,
   isChannelBlocked,
-  installSendGuard,
   listGuildChannels,
   clearCache,
 };

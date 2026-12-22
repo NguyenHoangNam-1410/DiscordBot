@@ -148,8 +148,6 @@ async function testService() {
   denied.add(PermissionFlagsBits.SendMessages);
   await rejects({}, /không có quyền gửi/);
   denied.clear();
-  blocks.setBlockedChannels(GUILD, [CH.blocked], ADMIN, db);
-  await rejects({ channelId: CH.blocked }, /chặn bot/);
   assert.equal(sent.length, count, "lỗi thì không gửi gì");
   assert.equal(events.length, count);
 
@@ -162,6 +160,11 @@ async function testService() {
   await assert.rejects(go({}), /Missing Access/);
   sent.error = null;
   await service.send(guild, base, ADMIN);
+
+  // Kênh chặn bot chỉ chặn lệnh chữ của thành viên; admin vẫn đăng được vào đó.
+  blocks.setBlockedChannels(GUILD, [CH.blocked], ADMIN, db);
+  await go({ channelId: CH.blocked, content: "Vào kênh chặn" });
+  assert.equal(sent.at(-1).payload.content, "Vào kênh chặn");
 }
 
 async function testWebAndLog() {

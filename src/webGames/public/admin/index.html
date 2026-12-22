@@ -142,10 +142,11 @@
         </section>
         <section id="panel" hidden>
           <div class="intro">
-            <h2>Kênh bot không được chat</h2>
+            <h2>Kênh bot không trả lời</h2>
             <p class="muted">
-              Bot không trả lời chat thường ở kênh bị chặn (gồm cả luồng); slash
-              command và nhóm admin vẫn dùng bình thường.
+              Bot bỏ qua lệnh chữ và chat của thành viên ở kênh bị chặn (gồm cả
+              luồng). Slash command, nhóm admin và tin bot tự gửi (thông báo,
+              giveaway, chúc mừng lên mốc…) vẫn hoạt động.
             </p>
           </div>
 
@@ -165,7 +166,7 @@
                 Đang chặn
               </button>
               <button type="button" class="chip" data-filter="allowed">
-                Bot được chat
+                Bot trả lời
               </button>
             </div>
             <p class="counts" id="counts"></p>
@@ -331,8 +332,7 @@
           <div class="intro">
             <h2>Nhật ký server</h2>
             <p class="muted">
-              Bot gửi log vào kênh đã chọn, gom 2–3 giây một lần; kênh log luôn
-              được gửi kể cả khi đang chặn bot.
+              Bot gửi log vào kênh đã chọn, gom 2–3 giây một lần.
             </p>
           </div>
           <div id="log-body"></div>

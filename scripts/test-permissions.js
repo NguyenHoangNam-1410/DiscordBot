@@ -146,34 +146,6 @@ async function testRequirePermission() {
   assert.equal(replies.length, 0);
 }
 
-async function testChannelBypass() {
-  blocks.setBlockedChannels(GUILD, [CHANNEL], OWNER);
-  const sent = [];
-  const client = {
-    rest: { post: async (route) => sent.push(route) },
-    channels: {
-      cache: new Map([
-        [CHANNEL, { id: CHANNEL, guildId: GUILD, parentId: null }],
-      ]),
-    },
-  };
-  blocks.installSendGuard(client);
-  const route = `/channels/${CHANNEL}/messages`;
-  await assert.rejects(client.rest.post(route, {}), { code: 50013 });
-  // Phục vụ nhóm admin: gửi được, kể cả qua await/setTimeout bên trong.
-  await perms.runAsAdmin(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    await client.rest.post(route, {});
-  });
-  assert.equal(sent.length, 1);
-  // Slash command / nút bấm của người thường cũng gửi được vào kênh chặn.
-  await perms.runUnblocked(() => client.rest.post(route, {}));
-  assert.equal(sent.length, 2);
-  // Ngữ cảnh không rò ra ngoài.
-  assert.equal(perms.bypassesChannelBlock(), false);
-  await assert.rejects(client.rest.post(route, {}), { code: 50013 });
-}
-
 function fakeGuild() {
   const role = (id, name, position, extra = {}) => ({
     id,
@@ -558,7 +530,6 @@ async function testCommandRules() {
 async function main() {
   testResolution();
   await testRequirePermission();
-  await testChannelBypass();
   await testWeb();
   await testCommandRules();
   console.log("permission tests passed");

@@ -107,43 +107,6 @@ function testService() {
   assert.equal(blocks.blockedChannels(GUILD).size, 0);
 }
 
-async function testSendGuard() {
-  blocks.setBlockedChannels(GUILD, [GENERAL], ADMIN);
-  const sent = [];
-  const guild = fakeGuild();
-  const client = {
-    rest: { post: async (route) => (sent.push(route), { ok: true }) },
-    channels: { cache: guild.channels.cache },
-  };
-  blocks.installSendGuard(client);
-  blocks.installSendGuard(client); // không bọc hai lần
-  for (const route of [
-    `/channels/${GENERAL}/messages`,
-    `/channels/${THREAD}/messages`,
-    `/channels/${GENERAL}/threads`,
-    `/channels/${GENERAL}/messages/${id(50)}/threads`,
-  ])
-    await assert.rejects(client.rest.post(route, {}), (error) => {
-      assert.equal(error.code, 50013);
-      assert.equal(error.channelBlocked, true);
-      return true;
-    });
-  assert.equal(sent.length, 0);
-  // Kênh khác, typing, xóa hàng loạt và trả lời interaction vẫn đi qua.
-  for (const route of [
-    `/channels/${GAMES}/messages`,
-    `/channels/${GENERAL}/typing`,
-    `/channels/${GENERAL}/messages/bulk-delete`,
-    `/interactions/${id(60)}/token/callback`,
-    `/webhooks/${id(61)}/token`,
-  ])
-    await client.rest.post(route, {});
-  assert.equal(sent.length, 5);
-  blocks.setBlockedChannels(GUILD, [], ADMIN);
-  await client.rest.post(`/channels/${GENERAL}/messages`, {});
-  assert.equal(sent.length, 6);
-}
-
 function testBackend(backend) {
   const view = backend.listChannels(GUILD);
   assert.equal(view.guild.name, "Server thử");
@@ -366,7 +329,6 @@ async function testWeb(backend) {
 
 async function main() {
   testService();
-  await testSendGuard();
   const guild = fakeGuild();
   require("../src/services/gameChannelService").addGameChannel(
     GUILD,

@@ -44,12 +44,9 @@ const { startDatabaseBackups } = require("./services/databaseBackupService");
 const { createRateLimiter } = require("./services/rateLimitService");
 const { routeComponentInteraction } = require("./componentRouter");
 const { loadApplicationEmojis } = require("./utils/appEmoji");
-const {
-  installSendGuard,
-  isChannelBlocked,
-} = require("./services/channelBlockService");
+const { isChannelBlocked } = require("./services/channelBlockService");
 const permissions = require("./services/permissionService");
-const { isAdminMessage, runAsAdmin, runUnblocked } = permissions;
+const { isAdminMessage } = permissions;
 
 if (!process.env.DISCORD_TOKEN)
   throw new Error("Missing DISCORD_TOKEN in .env");
@@ -141,7 +138,6 @@ const automod = createAutomod({
   report: serverLog.onAutomod,
   logger,
 });
-installSendGuard(client, { logger });
 client.rest.on(RESTEvents.RateLimited, (limit) => {
   // Never log the request URL: interaction webhook URLs contain private tokens.
   logger.warn(
@@ -336,6 +332,7 @@ client.on(Events.MessageCreate, (message) => {
       logger.warn({ err: error.message }, "chat points failed"),
     );
   // Kênh admin đã chặn: bot không đọc lệnh chữ, không trả lời, không tự đổi link.
+  // Tin bot chủ động gửi vào kênh đó không bị chặn.
   // Nhóm admin bỏ qua danh sách chặn; chủ bot (ADMIN_USER_ID) thuộc nhóm admin ở mọi server.
   const admin = Boolean(message.guildId) && isAdminMessage(message);
   if (!admin && isChannelBlocked(message.channel)) return;
@@ -345,8 +342,7 @@ client.on(Events.MessageCreate, (message) => {
     5_000,
   );
   if (!rate.allowed) return;
-  const run = admin ? runAsAdmin : (fn) => fn();
-  const task = run(async () => {
+  const task = (async () => {
     // Lệnh kiểm duyệt luôn bật, không phụ thuộc ENABLE_MESSAGE_COMMANDS; quyền do phân quyền quyết định.
     if (await moderation.handleMessage(message)) return;
     if (messageCommandsEnabled) {
@@ -356,7 +352,7 @@ client.on(Events.MessageCreate, (message) => {
       if (await handleEmbedMessage(message)) return;
     }
     await handleGameMessage(message, logger);
-  }).catch((error) => {
+  })().catch((error) => {
     logger.error({ err: error }, "message command failed");
     monitoring.recordRuntimeError(error, { source: "message" });
   });
@@ -381,7 +377,7 @@ if (memberEventsEnabled())
 client.on(Events.InteractionCreate, (interaction) => {
   if (shuttingDown) return;
   // Kênh chặn chỉ áp dụng cho chat thường: slash command và nút bấm vẫn chạy như cũ.
-  return runUnblocked(() => handleInteraction(interaction));
+  return handleInteraction(interaction);
 });
 async function handleInteraction(interaction) {
   activeInteractions++;
