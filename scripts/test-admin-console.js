@@ -178,11 +178,17 @@ async function testWeb(backend) {
       (match) => match[1],
     );
     assert.equal(links.length, 14);
-    for (const path of [...links, "/admin/stats/members", "/admin/giveaway/12"])
+    for (const path of [
+      ...links,
+      "/admin/stats/members",
+      "/admin/giveaway/12",
+      "/admin/chat-points/members",
+    ])
       assert.equal(await (await fetch(origin + path)).text(), html, path);
     for (const path of [
       "/admin/khong-co",
       "/admin/stats/khac",
+      "/admin/chat-points/khac",
       "/admin/logs/1",
       "/admin/index.html",
       "/administrator",
@@ -194,9 +200,10 @@ async function testWeb(backend) {
     const names = new Set(
       [...(await appJs.text()).matchAll(/^    \w+: \[\s*\[([^\]]+)\],/gm)]
         .flatMap((match) => match[1].split(","))
-        .map((name) => name.trim().replaceAll('"', "")),
+        .map((name) => name.trim().replaceAll('"', ""))
+        .filter(Boolean),
     );
-    assert.equal(names.size, 15);
+    assert.equal(names.size, 17);
     for (const name of names)
       assert.equal((await fetch(`${origin}/admin/${name}.js`)).status, 200);
     const etag = appJs.headers.get("etag");

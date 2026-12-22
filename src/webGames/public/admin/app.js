@@ -1301,8 +1301,22 @@
       () => window.AdminReactionRole(withCompose()),
     ],
     points: [
-      ["stats-ui", "compose", "chatpoints"],
-      () => window.AdminChatPoints({ ...withCompose(), ...withUi() }),
+      [
+        "stats-ui",
+        "compose",
+        "chatpoints",
+        "chatpoints-members",
+        "chatpoints-tatsu",
+      ],
+      () =>
+        window.AdminChatPoints({
+          ...withCompose(),
+          ...withUi(),
+          fold,
+          setPath(view, replace) {
+            if (tab === "points") setPath(pathOf("points", view), replace);
+          },
+        }),
     ],
     booster: [["compose", "booster"], () => window.AdminBooster(withCompose())],
     giveaway: [
@@ -1348,7 +1362,7 @@
     if (limited) name = "giveaway";
     if (name === "stats") sub = STATS_VIEWS.includes(sub) ? sub : statsView;
     else if (
-      name !== "commands" &&
+      !["commands", "points"].includes(name) &&
       (name !== "giveaway" || !/^\d+$/.test(sub || ""))
     )
       sub = null;

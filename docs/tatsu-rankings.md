@@ -9,4 +9,4 @@
 
 Kết quả lưu ở `data/tatsu-<GUILD_ID>.json` (gồm ID người dùng và điểm, đã có trong `.gitignore`). Tatsu cho 60 lần gọi mỗi phút, script tự chờ. Dùng xong có thể thu hồi khóa bằng `t!apikey revoke`.
 
-Nhập điểm vào bot: dùng nút **Nhập điểm** ở `/admin web` → Điểm chat, xem [chat-points.md](chat-points.md). Không cần chạy script này.
+Nhập điểm vào bot: dùng tab **Nhập từ Tatsu** ở `/admin web` → Điểm chat, xem [chat-points.md](chat-points.md). Không cần chạy script này.

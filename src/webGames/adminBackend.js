@@ -887,26 +887,47 @@ function createAdminBackend(
   }
   // ---- Điểm chat ------------------------------------------------------------------
   const BOARD_SIZE = 20;
-  async function getChatPoints(guildId, page = 1) {
-    const guild = guildOf(guildId);
-    const service = chatPointsService();
-    const { store } = service;
-    const summary = store.summary(guild.id);
-    const pages = Math.max(1, Math.ceil(summary.people / BOARD_SIZE));
-    const index =
-      Math.min(pages, Math.max(1, Math.trunc(Number(page)) || 1)) - 1;
-    const rows = store.page(guild.id, index, BOARD_SIZE);
-    const members = rows.length
-      ? await guild.members
-          .fetch({ user: rows.map((row) => row.userId) })
-          .catch(() => null)
+  // Bỏ dấu và chữ hoa để tìm tên.
+  const foldText = (text) =>
+    String(text)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/đ/g, "d");
+  const SEARCH_LIMIT = 50;
+  const pointsFail = (httpStatus, message) =>
+    Object.assign(new Error(message), { httpStatus });
+  // id → người để hiển thị; người đã rời server thì không có trong kết quả.
+  async function peopleOf(guild, ids) {
+    const wanted = [...new Set(ids)].filter(Boolean);
+    const members = wanted.length
+      ? await guild.members.fetch({ user: wanted }).catch(() => null)
       : null;
+    return new Map(
+      wanted
+        .filter((id) => members?.get(id))
+        .map((id) => [id, userView(members.get(id).user, members.get(id))]),
+    );
+  }
+  function getChatPoints(guildId) {
+    const guild = guildOf(guildId);
+    const { store, tatsu } = chatPointsService();
+    const config = store.config(guild.id);
+    const reached = config.rewards.map((row) =>
+      store.countAtLeast(guild.id, row.points),
+    );
     const view = blocks.listGuildChannels(guild, db);
     return {
       guild: { id: guild.id, name: guild.name },
       limits: require("../chatPoints/service").LIMITS,
-      config: store.config(guild.id),
-      hasKey: service.hasKey(),
+      config,
+      // Số người đang dừng ở từng mốc và số người chưa tới mốc nào.
+      milestones: config.rewards.map((row, i) => ({
+        ...row,
+        reached: reached[i],
+        here: reached[i] - (reached[i + 1] || 0),
+      })),
+      tatsu: tatsu.status(guild.id).lastImport,
       canManageRoles: Boolean(
         guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles),
       ),
@@ -928,19 +949,153 @@ function createAdminBackend(
         color,
         problem: selfAssignProblem(guild, guild.roles.cache.get(id), db),
       })),
-      summary,
-      board: {
-        page: index + 1,
-        pages,
-        rows: rows.map((row) => {
-          const member = members?.get?.(row.userId);
-          return {
-            ...row,
-            person: member ? userView(member.user, member) : null,
-          };
-        }),
-      },
+      summary: store.summary(guild.id),
     };
+  }
+  async function listPointMembers(guildId, { page, query } = {}) {
+    const guild = guildOf(guildId);
+    const { store } = chatPointsService();
+    const text = String(query || "")
+      .trim()
+      .slice(0, 100);
+    if (text) return searchPointMembers(guild, store, text);
+    const { people } = store.summary(guild.id);
+    const pages = Math.max(1, Math.ceil(people / BOARD_SIZE));
+    const index =
+      Math.min(pages, Math.max(1, Math.trunc(Number(page)) || 1)) - 1;
+    const rows = store.page(guild.id, index, BOARD_SIZE);
+    const persons = await peopleOf(
+      guild,
+      rows.map((row) => row.userId),
+    );
+    return {
+      query: "",
+      people,
+      page: index + 1,
+      pages,
+      rows: rows.map((row) => ({
+        ...row,
+        person: persons.get(row.userId) || null,
+      })),
+    };
+  }
+  // Tìm theo ID, mention hoặc tên; thấy cả người chưa có điểm để còn cộng điểm cho họ.
+  async function searchPointMembers(guild, store, text) {
+    const found = new Map();
+    const id = text.match(/^(?:<@!?)?(\d{17,20})>?$/)?.[1];
+    if (id) {
+      const member = await guild.members.fetch(id).catch(() => null);
+      if (member) found.set(id, userView(member.user, member));
+      else if (store.get(guild.id, id).total || (await lookupUser(guild, id)))
+        found.set(id, null);
+    } else {
+      const plain = foldText(text.replace(/^@/, ""));
+      const add = (member) => {
+        if (member?.user && !member.user.bot)
+          found.set(member.user.id, userView(member.user, member));
+      };
+      // Discord chỉ khớp phần đầu tên; người bot đã biết thì khớp ở bất kỳ đâu, không cần dấu.
+      const members = await guild.members
+        .search({ query: text.replace(/^@/, ""), limit: SEARCH_LIMIT })
+        .catch(() => null);
+      for (const member of members?.values() || []) add(member);
+      for (const member of guild.members.cache?.values() || [])
+        if (
+          [
+            member.displayName,
+            member.user?.globalName,
+            member.user?.username,
+          ].some((name) => name && foldText(name).includes(plain))
+        )
+          add(member);
+    }
+    const rows = [...found]
+      .map(([userId, person]) => {
+        const { total, voice, rank } = store.get(guild.id, userId);
+        return { userId, total, voice, rank, person };
+      })
+      .sort((a, b) => b.total - a.total);
+    return {
+      query: text,
+      people: rows.length,
+      page: 1,
+      pages: 1,
+      rows: rows.slice(0, SEARCH_LIMIT),
+    };
+  }
+  async function getPointMember(guildId, userId) {
+    const guild = guildOf(guildId);
+    const { store, rolePlan } = chatPointsService();
+    const member = await guild.members.fetch(String(userId)).catch(() => null);
+    const row = store.get(guild.id, userId);
+    const person = member
+      ? userView(member.user, member)
+      : await lookupUser(guild, userId);
+    if (!person && !row.total)
+      throw pointsFail(404, "Không tìm thấy người dùng này.");
+    const plan = member?.roles?.cache
+      ? rolePlan(guild.id, member, row.total)
+      : { add: [], remove: [] };
+    return {
+      userId: String(userId),
+      person,
+      inServer: Boolean(member),
+      joinedAt: member?.joinedTimestamp || null,
+      ...row,
+      adjusted: store.extraOf(row) - row.voice,
+      milestones: store.config(guild.id).rewards.map((item) => ({
+        ...item,
+        reached: item.points <= row.total,
+        has: Boolean(member?.roles?.cache?.has(item.roleId)),
+      })),
+      plan,
+      history: await pointHistory(guild, { userId: String(userId), limit: 10 }),
+    };
+  }
+  async function pointHistory(guild, options) {
+    const rows = chatPointsService().store.history(guild.id, options);
+    const persons = await peopleOf(
+      guild,
+      rows.flatMap((row) => [row.userId, row.adminId]),
+    );
+    return rows.map((row) => ({
+      ...row,
+      person: persons.get(row.userId) || null,
+      admin: persons.get(row.adminId)?.name || null,
+    }));
+  }
+  const HISTORY_SIZE = 20;
+  async function getPointHistory(guildId, before) {
+    const rows = await pointHistory(guildOf(guildId), {
+      before: Math.trunc(Number(before)) || null,
+      limit: HISTORY_SIZE + 1,
+    });
+    return {
+      rows: rows.slice(0, HISTORY_SIZE),
+      more: rows.length > HISTORY_SIZE,
+    };
+  }
+  function getPointStats(guildId, days) {
+    const range = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    return {
+      days: range,
+      ...chatPointsService().store.daily(guildOf(guildId).id, range),
+    };
+  }
+  // Tiến độ các việc chạy nền: đọc Tatsu và đồng bộ role.
+  async function getPointJobs(guildId) {
+    const guild = guildOf(guildId);
+    const { tatsu, roleSync } = chatPointsService();
+    const state = tatsu.status(guild.id);
+    if (state.snapshot) {
+      const { rows } = state.snapshot.preview;
+      const persons = await peopleOf(
+        guild,
+        rows.map((row) => row.userId),
+      );
+      for (const row of rows) row.person = persons.get(row.userId) || null;
+    }
+    return { tatsu: state, sync: roleSync.status(guild.id) };
   }
   function setChatPoints(guildId, input, userId) {
     const guild = guildOf(guildId);
@@ -975,27 +1130,56 @@ function createAdminBackend(
       postChannel(guild, levelUp.channelId, { db });
     return store.setConfig(guild.id, { ...input, emoji, levelUp }, userId);
   }
-  async function adjustChatPoints(guildId, input) {
+  async function adjustChatPoints(guildId, input, adminId) {
     const guild = guildOf(guildId);
+    const { store, adjust } = chatPointsService();
     const person = await lookupUser(guild, input?.userId);
-    if (!person)
-      throw Object.assign(new Error("Không tìm thấy người dùng này."), {
-        httpStatus: 404,
-      });
-    const total = await chatPointsService().adjust(
-      guild,
-      person.id,
-      input.delta,
-    );
-    return { name: person.name, total };
+    // Người đã rời hoặc xóa tài khoản vẫn sửa được nếu đang có điểm.
+    if (!person && !store.get(guild.id, input?.userId).total)
+      throw pointsFail(404, "Không tìm thấy người dùng này.");
+    const result = await adjust(guild, input.userId, input, adminId);
+    return { name: person?.name || String(input.userId), ...result };
   }
-  function clearVoicePoints(guildId) {
-    return chatPointsService().store.clearVoice(guildOf(guildId).id);
+  const clearVoicePoints = (guildId, adminId) =>
+    chatPointsService().store.clearVoice(guildOf(guildId).id, adminId);
+  // Các việc chạy nền trả về ngay; lỗi ghi vào tiến độ nên không cần chờ promise.
+  function readTatsuPoints(guildId) {
+    chatPointsService().tatsu.read(guildOf(guildId));
   }
-  const importChatPoints = (guildId) =>
-    chatPointsService().importTatsu(guildOf(guildId));
-  const compareChatPoints = (guildId) =>
-    chatPointsService().compareTatsu(guildOf(guildId));
+  const importTatsuPoints = (guildId, input, adminId) =>
+    chatPointsService().tatsu.importNow(guildOf(guildId), input || {}, adminId);
+  const undoTatsuImport = (guildId, adminId) =>
+    chatPointsService().tatsu.undo(guildOf(guildId), adminId);
+  async function scanPointRoles(guildId) {
+    const guild = guildOf(guildId);
+    try {
+      return await chatPointsService().roleSync.scan(guild);
+    } catch (error) {
+      if (error.httpStatus) throw error;
+      throw pointsFail(
+        502,
+        "Không lấy được danh sách thành viên từ Discord. Thử lại sau ít phút.",
+      );
+    }
+  }
+  function startPointRoles(guildId, adminId) {
+    chatPointsService().roleSync.start(guildOf(guildId), adminId);
+  }
+  const stopPointRoles = (guildId) =>
+    chatPointsService().roleSync.stop(guildOf(guildId).id);
+  async function syncPointMember(guildId, userId) {
+    const guild = guildOf(guildId);
+    const { store, syncRoles } = chatPointsService();
+    if (store.config(guild.id).mode !== "live")
+      throw pointsFail(400, "Chỉ phát role khi trạng thái là Mở.");
+    const { total } = store.get(guild.id, userId);
+    const failed = await syncRoles(guild, userId, total);
+    if (failed.size)
+      throw pointsFail(
+        400,
+        "Bot chưa gắn được role. Kiểm tra quyền Quản lý role và vị trí role của bot.",
+      );
+  }
   // ---- Booster ----------------------------------------------------------------
   async function getBooster(guildId, days) {
     const guild = guildOf(guildId);
@@ -1129,9 +1313,19 @@ function createAdminBackend(
     getChatPoints,
     setChatPoints,
     adjustChatPoints,
-    importChatPoints,
+    readTatsuPoints,
+    importTatsuPoints,
+    undoTatsuImport,
+    scanPointRoles,
+    startPointRoles,
+    stopPointRoles,
+    syncPointMember,
+    listPointMembers,
+    getPointMember,
+    getPointHistory,
+    getPointStats,
+    getPointJobs,
     clearVoicePoints,
-    compareChatPoints,
     getReactionRoles,
     saveReactionRole,
     removeReactionRole,

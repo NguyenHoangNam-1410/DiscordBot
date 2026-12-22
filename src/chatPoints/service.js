@@ -4,6 +4,8 @@
 // Bot chỉ đếm, không lưu nội dung tin.
 const { randomInt } = require("node:crypto");
 const { createChatPointsStore, LIMITS, fail } = require("./store");
+const { createTatsuFlow } = require("./tatsuFlow");
+const { createRoleSync } = require("./roleSync");
 const { selfAssignProblem } = require("../services/roleSafety");
 
 const REASON = "Mốc điểm chat";
@@ -20,6 +22,7 @@ function createChatPoints({
   apiKey = () => (process.env.TATSU_API_KEY || "").trim(),
   fetchRankings = (...args) => require("./tatsu").fetchRankings(...args),
   store = createChatPointsStore(db, { now }),
+  syncOptions = {},
   isMuted = (guildId, userId) =>
     Boolean(
       require("../moderation/store").moderationStore().getMute(guildId, userId),
@@ -27,7 +30,6 @@ function createChatPoints({
 } = {}) {
   const last = new Map(); // guild:user → lần cộng điểm gần nhất
   const roleRetry = new Map(); // guild:role → chờ tới lúc này mới thử gắn lại
-  const reading = new Set(); // server đang đọc bảng Tatsu
   let nextSweep = 0;
 
   function onCooldown(key, ms) {
@@ -193,18 +195,31 @@ function createChatPoints({
     return timer;
   }
 
-  // Gắn role của các mốc đã đạt. Chỉ gỡ role mốc thấp hơn khi admin chọn "chỉ giữ role cao nhất";
-  // không gỡ role mốc chưa đạt vì có thể admin tự trao. Trả về các role gắn không được.
+  // Role cần gắn/gỡ để khớp với điểm. Chỉ gỡ role mốc thấp hơn khi admin chọn "chỉ giữ role
+  // cao nhất"; không gỡ role mốc chưa đạt vì có thể admin tự trao.
+  function rolePlan(guildId, member, total) {
+    const { rewards, stack } = store.config(guildId);
+    const reached = rewards
+      .filter((row) => row.points <= total)
+      .map((row) => row.roleId);
+    const has = (roleId) => member.roles.cache.has(roleId);
+    return {
+      add: (stack ? reached : reached.slice(-1)).filter((id) => !has(id)),
+      remove: stack ? [] : reached.slice(0, -1).filter(has),
+    };
+  }
+  // Trả về các role gắn không được.
   async function syncRoles(guild, userId, total, known = null) {
-    const { rewards, stack } = store.config(guild.id);
-    const reached = rewards.filter((row) => row.points <= total);
     const failed = new Set();
+    const reached = store
+      .config(guild.id)
+      .rewards.filter((row) => row.points <= total);
     if (!reached.length) return failed;
     const member =
       known || (await guild.members.fetch(String(userId)).catch(() => null));
     if (!member?.roles?.cache || member.user?.bot)
       return new Set(reached.map((row) => row.roleId));
-    const keep = stack ? reached : reached.slice(-1);
+    const plan = rolePlan(guild.id, member, total);
     const change = async (action, roleId) => {
       const key = `${guild.id}:${roleId}`;
       if (roleRetry.get(key) > now()) return false;
@@ -227,73 +242,62 @@ function createChatPoints({
         return false;
       }
     };
-    for (const { roleId } of keep)
-      if (!member.roles.cache.has(roleId) && !(await change("add", roleId)))
-        failed.add(roleId);
-    if (stack || failed.size) return failed;
-    for (const { roleId } of reached.slice(0, -1))
-      if (member.roles.cache.has(roleId)) await change("remove", roleId);
+    for (const roleId of plan.add)
+      if (!(await change("add", roleId))) failed.add(roleId);
+    if (failed.size) return failed;
+    for (const roleId of plan.remove) await change("remove", roleId);
     return failed;
   }
 
-  async function adjust(guild, userId, delta) {
+  // op: add (cộng) · sub (trừ) · set (đặt thành).
+  async function adjust(guild, userId, { op, amount, note }, adminId) {
     if (!/^\d{17,20}$/.test(String(userId || "")))
       throw fail("ID người dùng không hợp lệ.");
-    const amount = Number(delta);
-    if (!Number.isInteger(amount) || !amount || Math.abs(amount) > LIMITS.total)
-      throw fail("Số điểm phải là số nguyên khác 0.");
-    const total = store.adjust(guild.id, userId, amount);
+    const value = Number(amount);
+    if (
+      amount === "" ||
+      amount == null ||
+      !Number.isInteger(value) ||
+      value < (op === "set" ? 0 : 1) ||
+      value > LIMITS.total
+    )
+      throw fail(
+        `Số điểm phải là số nguyên từ ${op === "set" ? 0 : 1} tới ${LIMITS.total.toLocaleString("vi-VN")}.`,
+      );
+    const next = {
+      add: (before) => before + value,
+      sub: (before) => before - value,
+      set: () => value,
+    }[op];
+    if (!next) throw fail("Kiểu điều chỉnh không hợp lệ.");
+    const reason = String(note ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (reason.length > LIMITS.note)
+      throw fail(`Lý do tối đa ${LIMITS.note} ký tự.`);
+    const result = store.adjust(guild.id, userId, next, adminId, reason);
+    if (result.total === result.before)
+      throw fail("Điểm không thay đổi so với hiện tại.");
     if (store.config(guild.id).mode === "live")
-      await syncRoles(guild, userId, total);
-    return total;
+      await syncRoles(guild, userId, result.total);
+    return result;
   }
 
-  // ---- Tatsu -------------------------------------------------------------------
-  async function readTatsu(guild) {
-    const key = apiKey();
-    if (!key)
-      throw fail(
-        "Chưa có TATSU_API_KEY trong .env của bot. Thêm khóa rồi khởi động lại bot.",
-      );
-    if (reading.has(guild.id))
-      throw fail("Đang đọc bảng điểm Tatsu, chờ xong rồi thử lại.");
-    reading.add(guild.id);
-    try {
-      const rows = await fetchRankings({ key, guildId: guild.id });
-      if (!rows.length) throw new Error("Tatsu trả về bảng điểm trống.");
-      return rows;
-    } catch (error) {
-      throw Object.assign(new Error(error.message), { httpStatus: 502 });
-    } finally {
-      reading.delete(guild.id);
-    }
-  }
-  async function importTatsu(guild) {
-    const rows = await readTatsu(guild);
-    store.replaceAll(guild.id, rows);
-    return rows.length;
-  }
-  // So điểm tăng thêm từ lần nhập gần nhất ở Tatsu và ở bot, để chỉnh mức điểm cho khớp.
-  async function compareTatsu(guild) {
-    const since = store.summary(guild.id).lastImport?.at;
-    if (!since) throw fail("Hãy nhập điểm từ Tatsu trước rồi mới so được.");
-    const rows = await readTatsu(guild);
-    const mine = new Map(
-      store.baseline(guild.id).map((row) => [row.userId, row]),
-    );
-    let tatsu = 0;
-    let bot = 0;
-    let people = 0;
-    for (const { userId, score } of rows) {
-      const row = mine.get(userId);
-      const gained = Math.max(0, score - (row?.imported || 0));
-      const earned = row?.earned || 0;
-      if (gained || earned) people++;
-      tatsu += gained;
-      bot += earned;
-    }
-    return { since, tatsu, bot, people };
-  }
+  const tatsu = createTatsuFlow({ store, apiKey, fetchRankings, now, logger });
+  const roleSync = createRoleSync({
+    db,
+    store,
+    rolePlan,
+    syncRoles,
+    logger,
+    now,
+    // Admin vừa bấm đồng bộ thì thử lại ngay các role từng gắn lỗi.
+    retryRoles(guildId) {
+      for (const key of roleRetry.keys())
+        if (key.startsWith(guildId + ":")) roleRetry.delete(key);
+    },
+    ...syncOptions,
+  });
 
   return {
     store,
@@ -301,10 +305,10 @@ function createChatPoints({
     voiceTick,
     startVoice,
     syncRoles,
+    rolePlan,
     adjust,
-    importTatsu,
-    compareTatsu,
-    hasKey: () => Boolean(apiKey()),
+    tatsu,
+    roleSync,
   };
 }
 
