@@ -365,7 +365,7 @@ function createAdminConsole({
       json(res, 200, {
         scope: full ? "full" : "giveaway",
         userId: current.userId,
-        guildName: backend.guildName?.(current.guildId),
+        guild: backend.guildInfo?.(current.guildId),
         expiresAt: current.expires,
       });
       return true;

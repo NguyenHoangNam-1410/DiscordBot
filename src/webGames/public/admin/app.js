@@ -1292,6 +1292,18 @@
     $("guild-name").textContent = guild.name;
     setTitle();
   }
+  // Avatar server; không có hoặc tải lỗi thì giữ biểu tượng mặc định.
+  function showIcon(url) {
+    if (!url) return;
+    const image = el("img");
+    image.alt = "";
+    image.addEventListener("load", () => {
+      const logo = document.querySelector(".logo");
+      logo.classList.add("has-icon");
+      logo.replaceChildren(image);
+    });
+    image.src = url;
+  }
   // Link tới một mục: bấm thường thì chuyển tại chỗ, Ctrl/chuột giữa vẫn mở tab mới.
   function onPageLink(link, go) {
     link.addEventListener("click", (event) => {
@@ -1574,7 +1586,10 @@
       // Chỉ có quyền giveaway: ẩn các mục quản trị khác.
       for (const link of document.querySelectorAll("[data-tab]"))
         link.hidden = limited && link.dataset.tab !== "giveaway";
-      if (session.guildName) setGuild({ name: session.guildName });
+      if (session.guild) {
+        setGuild(session.guild);
+        showIcon(session.guild.icon);
+      }
       $("tabs").hidden = false;
       $("logout").hidden = false;
       tickSession();

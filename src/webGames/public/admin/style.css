@@ -192,6 +192,15 @@ button:disabled {
   color: var(--on-brand);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 35%, transparent);
 }
+.logo.has-icon {
+  overflow: hidden;
+  background: none;
+}
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .logo svg {
   width: 22px;
   height: 22px;
