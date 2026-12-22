@@ -23,7 +23,15 @@ const PERMISSIONS = Object.freeze([
     key: "admin",
     group: "Quản trị",
     label: "Nhóm admin bot",
-    description: "Mọi lệnh quản trị và kiểm duyệt, bỏ qua kênh chặn.",
+    description:
+      "Mọi lệnh quản trị và kiểm duyệt của bot, bỏ qua kênh chặn. Không tự có quyền vào admin web (cấp ở mục bên dưới).",
+  },
+  {
+    key: "admin.web",
+    group: "Quản trị",
+    label: "Admin web",
+    description:
+      "Mở và dùng trang /admin web. Độc lập với nhóm admin bot; chủ bot và người có quyền Administrator luôn vào được.",
   },
   {
     key: "giveaway",
@@ -246,6 +254,16 @@ function isAdminGroup(actor, db) {
   return holdsGrant(actor, "admin", db);
 }
 
+// Quyền vào admin web tách khỏi nhóm admin bot: chỉ chủ bot, Administrator của Discord
+// hoặc role được cấp "admin.web". Role "admin" của bot không tự có quyền này.
+function canAdminWeb(actor, db) {
+  if (isBotOwner(actor?.userId)) return true;
+  if (hasAdministrator(actor?.permissions ?? actor?.member?.permissions))
+    return true;
+  if (!actor?.guildId) return false;
+  return holdsGrant(actor, "admin.web", db);
+}
+
 function can(actor, key, db) {
   if (!KEYS.has(key)) throw new Error(`Unknown permission: ${key}`);
   if (isAdminGroup(actor, db)) return true;
@@ -307,6 +325,8 @@ function fromMember(member) {
 
 const isAdminInteraction = (interaction) =>
   isAdminGroup(fromInteraction(interaction));
+const canAdminWebInteraction = (interaction) =>
+  canAdminWeb(fromInteraction(interaction));
 const isAdminMessage = (message) => isAdminGroup(fromMessage(message));
 
 // Việc bot làm trong ngữ cảnh này (phục vụ nhóm admin hoặc slash command) bỏ qua danh sách kênh chặn.
@@ -354,6 +374,7 @@ module.exports = {
   setGrants,
   memberRoleIds,
   isAdminGroup,
+  canAdminWeb,
   can,
   isCommandRestricted,
   canUseCommand,
@@ -362,6 +383,7 @@ module.exports = {
   fromMessage,
   fromMember,
   isAdminInteraction,
+  canAdminWebInteraction,
   isAdminMessage,
   runAsAdmin,
   runUnblocked,

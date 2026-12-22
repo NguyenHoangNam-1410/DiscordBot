@@ -497,7 +497,10 @@
   }
   function permCard(key, title, description, extra = {}) {
     const roles = new Map(perms.roles.map((role) => [role.id, role]));
-    const card = el("section", "perm" + (key === "admin" ? " admin" : ""));
+    const card = el(
+      "section",
+      "perm" + (key === "admin" || key === "admin.web" ? " admin" : ""),
+    );
     const head = el("div", "perm-head");
     head.append(el("div", "perm-title", title));
     head.append(el("code", "perm-key", extra.code || key));

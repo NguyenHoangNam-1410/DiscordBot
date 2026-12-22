@@ -2488,3 +2488,21 @@ select.st-select {
     grid-column: 1;
   }
 }
+.gc-wide {
+  width: min(320px, 100%);
+}
+.gc-select {
+  min-width: 190px;
+  max-width: 100%;
+}
+.gc-status {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0 0 0 18px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.gc-status .gc-bad {
+  color: var(--warn, #b45309);
+}

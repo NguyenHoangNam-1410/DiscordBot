@@ -49,6 +49,15 @@ const REWARD_SECTIONS = Object.freeze([
   },
 ]);
 
+const CHATBOT_KEYS = Object.freeze([
+  "CHATBOT_PROVIDER",
+  "OPENAI_MODEL",
+  "CHATBOT_DAILY_LIMIT",
+  "CHATBOT_MAX_TOKENS",
+  "CHATBOT_RETRY_DELAY_MS",
+  "CHATBOT_GOOGLE_SEARCH",
+  "CHATBOT_CHANNEL",
+]);
 const WIN_KEYS = WIN_MULTIPLIER_GAMES.map(
   (item) => `WIN_MULT_${item.game.toUpperCase()}`,
 );
@@ -57,6 +66,7 @@ const ALLOWED = new Set([
   ...BET_GAMES.map((game) => `MAX_BET_${game}`),
   ...WIN_KEYS,
   "POKER_ANTE",
+  ...CHATBOT_KEYS,
   ...REWARD_SECTIONS.flatMap((section) => section.keys),
 ]);
 
@@ -93,12 +103,14 @@ function view(guildId, key) {
     customized: detail.customized,
   };
 }
-const pick = ({ label, type, min, max, note }) => ({
+const pick = ({ label, type, min, max, note, choices, pattern }) => ({
   label,
   type,
   min,
   max,
   note,
+  ...(choices ? { choices } : {}),
+  ...(pattern ? { pattern: pattern.source } : {}),
 });
 
 function channelIds(item) {
@@ -108,8 +120,24 @@ function channelIds(item) {
     .filter(Boolean);
 }
 
+function chatbotView(guildId) {
+  const chatbot = require("../services/chatbotService");
+  return {
+    // Không bao giờ gửi khóa API; chỉ cho biết đã có hay chưa.
+    status: {
+      keyConfigured: Boolean(process.env.OPENAI_API_KEY),
+      baseUrlOverride: Boolean(process.env.OPENAI_BASE_URL),
+      models: chatbot.models(guildId),
+      ready: chatbot.isConfigured(guildId),
+      googleSearchActive: chatbot.useGoogleSearch(guildId),
+    },
+    items: CHATBOT_KEYS.map((key) => view(guildId, key)),
+  };
+}
+
 function read(guildId) {
   return {
+    chatbot: chatbotView(guildId),
     maintenance: GAMES.map((game) => {
       const channels = view(guildId, `CHANNELS_${game}`);
       return {
@@ -164,6 +192,8 @@ function applyOne(guildId, change, userId) {
 function write(guild, changes, userId, db) {
   if (!Array.isArray(changes) || !changes.length || changes.length > 80)
     throw fail("Danh sách thay đổi không hợp lệ.");
+  const spec = (key) =>
+    key === COVUA_KEY ? COVUA_SPEC : config.GAME_CONFIG_SPECS[key];
   const seen = new Set();
   const clean = [];
   for (const raw of changes) {
@@ -180,7 +210,7 @@ function write(guild, changes, userId, db) {
             // Số thập phân kiểu Việt Nam (2,5) cũng được nhận; kênh là chuỗi nên giữ dấu phẩy.
             value: (() => {
               const text = raw.value == null ? "" : String(raw.value).trim();
-              return key.startsWith("CHANNELS_")
+              return spec(key).type === "string"
                 ? text
                 : text.replace(",", ".");
             })(),
@@ -190,7 +220,9 @@ function write(guild, changes, userId, db) {
   for (const change of clean) {
     if (
       change.reset ||
-      !change.key.startsWith("CHANNELS_") ||
+      !(
+        change.key.startsWith("CHANNELS_") || change.key === "CHATBOT_CHANNEL"
+      ) ||
       !change.value.trim()
     )
       continue;
@@ -202,8 +234,6 @@ function write(guild, changes, userId, db) {
         );
     }
   }
-  const spec = (key) =>
-    key === COVUA_KEY ? COVUA_SPEC : config.GAME_CONFIG_SPECS[key];
   const run = db.transaction(() => {
     // Khoảng drop tối thiểu/tối đa phụ thuộc nhau: thử lại sau khi các mục khác đã ghi.
     let pending = clean;
@@ -222,9 +252,11 @@ function write(guild, changes, userId, db) {
           if (error.message === "INVALID_GAME_CONFIG_VALUE")
             throw fail(
               `${spec(change.key).label}: giá trị phải ${
-                spec(change.key).type === "string"
-                  ? "hợp lệ"
-                  : `trong khoảng ${rangeText(spec(change.key))}`
+                spec(change.key).choices
+                  ? `là một trong: ${spec(change.key).choices.join(", ")}`
+                  : spec(change.key).type === "string"
+                    ? "hợp lệ"
+                    : `trong khoảng ${rangeText(spec(change.key))}`
               }.`,
             );
           throw error;

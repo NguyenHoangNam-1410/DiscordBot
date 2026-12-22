@@ -244,9 +244,34 @@ async function testWeb() {
   assert.equal((await backend.listPermissions(GUILD, OWNER)).canEdit, true);
   assert.equal(
     await backend.isAdmin(GUILD, ROLE_ADMIN),
-    true,
-    "role admins open the console",
+    false,
+    "role admin của bot không tự vào admin web",
   );
+  assert.equal(await backend.isAdmin(GUILD, DISCORD_ADMIN), true);
+  assert.equal(await backend.isAdmin(GUILD, OWNER), true);
+  perms.setGrants(
+    GUILD,
+    { admin: [ADMIN_ROLE], "admin.web": [MOD_ROLE] },
+    OWNER,
+  );
+  assert.equal(
+    await backend.isAdmin(GUILD, MOD),
+    true,
+    "role admin.web vào được",
+  );
+  assert.ok(perms.canAdminWeb(perms.fromMember(guildMember(MOD))));
+  assert.ok(
+    !perms.isAdminGroup(perms.fromMember(guildMember(MOD))),
+    "admin web không kéo theo admin bot",
+  );
+  assert.ok(!perms.canAdminWebInteraction(interaction(PLAYER)));
+  assert.ok(perms.canAdminWebInteraction(interaction(DISCORD_ADMIN)));
+  perms.setGrants(
+    GUILD,
+    { admin: [ADMIN_ROLE], "admin.web": [ADMIN_ROLE] },
+    OWNER,
+  );
+  assert.equal(await backend.isAdmin(GUILD, ROLE_ADMIN), true);
   assert.equal(await backend.isAdmin(GUILD, MOD), false);
   await assert.rejects(
     backend.setPermissions(GUILD, { admin: [MOD_ROLE] }, ROLE_ADMIN),

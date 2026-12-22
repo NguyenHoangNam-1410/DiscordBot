@@ -8,7 +8,7 @@ const {
   EmbedBuilder,
   MessageFlags,
 } = require("discord.js");
-const { isAdminInteraction } = require("../utils/adminCheck");
+const { canAdminWebInteraction } = require("../services/permissionService");
 const { blockedChannels } = require("../services/channelBlockService");
 
 module.exports = {
@@ -28,9 +28,10 @@ module.exports = {
         content: "Lệnh này chỉ dùng được trong server.",
         flags: MessageFlags.Ephemeral,
       });
-    if (!isAdminInteraction(interaction))
+    if (!canAdminWebInteraction(interaction))
       return interaction.reply({
-        content: "Chỉ admin của server mới được mở trang quản trị.",
+        content:
+          "Bạn chưa có quyền admin web. Nhờ người có quyền Administrator cấp role ở tab Phân quyền, mục Admin web.",
         flags: MessageFlags.Ephemeral,
       });
     let url;

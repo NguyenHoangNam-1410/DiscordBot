@@ -165,13 +165,67 @@ function testWrite() {
   assert.deepEqual(channelsService.getGameChannels(GUILD, "baucua"), []);
 }
 
+function testChatbot() {
+  const view = gameConfig.read(GUILD).chatbot;
+  assert.equal(view.items.length, 7);
+  assert.ok(
+    !JSON.stringify(view).includes(String(process.env.OPENAI_API_KEY || "sk-")),
+    "không lộ khóa API",
+  );
+  gameConfig.write(
+    guild,
+    [
+      { key: "CHATBOT_PROVIDER", value: "gemini" },
+      { key: "OPENAI_MODEL", value: "gemini-a,gemini-b" },
+      { key: "CHATBOT_DAILY_LIMIT", value: "40" },
+      { key: "CHATBOT_CHANNEL", value: CH.a },
+    ],
+    ADMIN,
+    db,
+  );
+  const chatbot = require("../src/services/chatbotService");
+  assert.equal(chatbot.dailyLimit(GUILD), 40);
+  assert.deepEqual(chatbot.models(GUILD), ["gemini-a", "gemini-b"]);
+  assert.equal(chatbot.getChannelId(GUILD), CH.a);
+  assert.throws(
+    () =>
+      gameConfig.write(
+        guild,
+        [{ key: "CHATBOT_PROVIDER", value: "skynet" }],
+        ADMIN,
+        db,
+      ),
+    /một trong/,
+  );
+  assert.throws(
+    () =>
+      gameConfig.write(
+        guild,
+        [{ key: "CHATBOT_CHANNEL", value: CH.voice }],
+        ADMIN,
+        db,
+      ),
+    /kênh văn bản/,
+  );
+  gameConfig.write(
+    guild,
+    [
+      { key: "CHATBOT_CHANNEL", reset: true },
+      { key: "CHATBOT_PROVIDER", reset: true },
+    ],
+    ADMIN,
+    db,
+  );
+  assert.equal(chatbot.getChannelId(GUILD), null);
+}
+
 function testRejects() {
   const before = config.getGameConfig(GUILD, "POKER_ANTE");
   const bad = (changes, pattern) =>
     assert.throws(() => gameConfig.write(guild, changes, ADMIN, db), pattern);
   bad([], /không hợp lệ/);
-  bad([{ key: "CHATBOT_PROVIDER", value: "openai" }], /không được phép/);
-  bad([{ key: "OPENAI_MODEL", value: "x" }], /không được phép/);
+  bad([{ key: "HARDCORE_BOSS_ROSTER_VERSION", value: "1" }], /không được phép/);
+  bad([{ key: "DIAMOND_DROP_CHANCE", value: "1" }], /không được phép/);
   bad(
     [
       { key: "POKER_ANTE", value: "1" },
@@ -271,6 +325,7 @@ async function testWeb() {
 (async () => {
   testRead();
   testWrite();
+  testChatbot();
   testRejects();
   await testWeb();
   console.log("game config admin tests passed");
