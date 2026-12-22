@@ -223,7 +223,10 @@
               ? amChangedCount()
               : tab === "commands"
                 ? cmdChangedCount()
-                : tab === "giveaway" || tab === "stats" || tab === "booster"
+                : tab === "giveaway" ||
+                    tab === "stats" ||
+                    tab === "members" ||
+                    tab === "booster"
                   ? 0
                   : changedCount();
     $("savebar").hidden = count === 0;
@@ -1263,11 +1266,13 @@
     $("commands-panel").hidden = name !== "commands";
     $("giveaway-panel").hidden = name !== "giveaway";
     $("stats-panel").hidden = name !== "stats";
+    $("members-panel").hidden = name !== "members";
     $("booster-panel").hidden = name !== "booster";
     if (name !== "giveaway" && location.pathname !== "/admin/")
       history.replaceState(null, "", "/admin/");
     if (name === "giveaway") await giveaway?.show(options.ref);
     if (name === "stats") await stats?.show();
+    if (name === "members") await members?.show();
     if (name === "booster") await booster?.show();
     if (name === "commands" && !cmds) {
       try {
@@ -1486,6 +1491,8 @@
     $("commands-panel").hidden = true;
     $("giveaway-panel").hidden = true;
     $("stats-panel").hidden = true;
+    $("members-panel").hidden = true;
+    members?.reset();
     $("booster-panel").hidden = true;
     booster?.reset();
     giveaway?.reset();
@@ -1527,6 +1534,15 @@
     },
   });
   const stats = window.AdminStats?.({
+    $,
+    el,
+    api,
+    status,
+    setGuild(guild) {
+      $("guild-name").textContent = guild.name;
+    },
+  });
+  const members = window.AdminMembers?.({
     $,
     el,
     api,

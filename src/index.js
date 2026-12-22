@@ -116,6 +116,10 @@ serverLog.attach();
 moderation.service.onAction(serverLog.onModAction);
 const giveawayService = require("./giveaway/service").giveaways({ logger });
 const emojiStats = require("./emojiStats/service").emojiStats({ logger });
+const memberStatsService = require("./memberStats/service").memberStats({
+  logger,
+  memberEvents: memberEventsEnabled(),
+});
 const boosterService = require("./booster/service").boosters({
   logger,
   memberEvents: memberEventsEnabled(),
@@ -159,6 +163,7 @@ async function shutdown(signal, exitCode = 0) {
   giveawayService.stop();
   emojiStats.stop();
   boosterService.stop();
+  memberStatsService.stop();
   await serverLog.stop();
   rateLimiter.stop();
   await bankPayments.stop();
@@ -268,6 +273,7 @@ client.once(Events.ClientReady, async () => {
   giveawayService.attach(client);
   emojiStats.attach(client);
   boosterService.attach(client);
+  memberStatsService.attach(client);
   maintenanceTimers.push(startTimedChallengeMaintenance(client, logger));
   maintenanceTimers.push(startCommerceMaintenance(client, logger));
   maintenanceTimers.push(startBlackjackDuelMaintenance(client, logger));

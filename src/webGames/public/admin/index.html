@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/admin/style.css" />
     <script src="/admin/giveaway.js" defer></script>
     <script src="/admin/stats.js" defer></script>
+    <script src="/admin/members.js" defer></script>
     <script src="/admin/booster.js" defer></script>
     <script src="/admin/app.js" defer></script>
   </head>
@@ -94,6 +95,14 @@
           </svg>
           <span>Thống kê</span>
         </button>
+        <button type="button" class="nav-item" data-tab="members">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8"
+            />
+          </svg>
+          <span>Thành viên</span>
+        </button>
         <button type="button" class="nav-item" data-tab="booster">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 3h12l4 6-10 12L2 9zM2 9h20M12 21 8 9l4-6 4 6" />
@@ -174,6 +183,9 @@
         </section>
         <section id="stats-panel" hidden>
           <div id="stats-body"></div>
+        </section>
+        <section id="members-panel" hidden>
+          <div id="members-body"></div>
         </section>
         <section id="booster-panel" hidden>
           <div id="booster-body"></div>

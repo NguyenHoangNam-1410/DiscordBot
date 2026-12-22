@@ -15,6 +15,11 @@ const {
   SOURCE_LABELS,
 } = require("../emojiStats/service");
 
+const {
+  memberStats,
+  RANGES: MEMBER_RANGES,
+} = require("../memberStats/service");
+
 const LIST_SIZE = 15;
 const COLOR = 0x5865f2;
 const number = (value) => Number(value || 0).toLocaleString("vi-VN");
@@ -167,10 +172,64 @@ function detailEmbed(report, service, member) {
   return embed;
 }
 
+const signed = (n) =>
+  n == null ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + number(Math.abs(n));
+const percent = (n) =>
+  n == null
+    ? "—"
+    : (n * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
+
+// Cột nhỏ 1 dòng cho từng ngày gần nhất (vào +, rời −).
+function memberEmbed(report) {
+  const embed = new EmbedBuilder()
+    .setColor(COLOR)
+    .setTitle(`👥 Thành viên · ${report.range.label}`);
+  const lines = [
+    `Tổng **${number(report.total)}** thành viên${report.humans == null ? "" : ` (${number(report.humans)} người · ${number(report.bots)} bot)`}`,
+    `7 ngày qua **${signed(report.net7)}** · 30 ngày qua **${signed(report.net30)}**`,
+  ];
+  if (report.memberEvents)
+    lines.push(
+      `Trong khoảng này: **+${number(report.joins)}** vào · **−${number(report.leaves)}** rời` +
+        (report.humanJoins
+          ? ` · ${percent(report.quickLeaveRate)} người vào rời trong 24 giờ`
+          : ""),
+    );
+  else
+    lines.push(
+      "_Chưa bật Server Members Intent nên chưa có số vào/rời, chỉ có tổng thành viên._",
+    );
+  const recent = report.series.slice(-7);
+  const max = Math.max(1, ...recent.map((r) => Math.max(r.joins, r.leaves)));
+  embed.setDescription(lines.join("\n"));
+  if (report.memberEvents && recent.some((r) => r.joins || r.leaves))
+    embed.addFields({
+      name: "7 ngày gần nhất",
+      value: recent
+        .map(
+          (r) =>
+            `\`${formatDay(r.day).slice(0, 5)}\` ${bar(r.joins, max, 6)} +${number(r.joins)} · ${bar(r.leaves, max, 6)} −${number(r.leaves)}`,
+        )
+        .join("\n"),
+    });
+  const causes = report.causes.filter((c) => c.count);
+  if (causes.length)
+    embed.addFields({
+      name: "Người rời",
+      value: causes
+        .map((c) => `${c.label}: **${number(c.count)}**`)
+        .join(" · "),
+    });
+  embed.setFooter({
+    text: `${report.since ? `Ghi nhận từ ${formatDay(report.since)}` : "Chưa có dữ liệu"} · Biểu đồ: /admin web → Thành viên`,
+  });
+  return embed;
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("thongke")
-    .setDescription("Thống kê emoji và sticker của server")
+    .setDescription("Thống kê emoji, sticker và thành viên của server")
     .setContexts(InteractionContextType.Guild)
     .addSubcommand((command) =>
       command
@@ -203,6 +262,22 @@ module.exports = {
     )
     .addSubcommand((command) =>
       command
+        .setName("thanhvien")
+        .setDescription("Tổng thành viên và biến động vào/rời")
+        .addStringOption((option) =>
+          option
+            .setName("khoang")
+            .setDescription("Khoảng thời gian (mặc định 30 ngày)")
+            .addChoices(
+              ...Object.entries(MEMBER_RANGES).map(([value, { label }]) => ({
+                name: label,
+                value,
+              })),
+            ),
+        ),
+    )
+    .addSubcommand((command) =>
+      command
         .setName("sticker")
         .setDescription("Sticker dùng nhiều/ít nhất, ai dùng, theo thời gian")
         .addStringOption(rangeOption)
@@ -221,11 +296,25 @@ module.exports = {
             .setMaxLength(100),
         ),
     ),
-  async execute(interaction, { service = emojiStats() } = {}) {
+  async execute(
+    interaction,
+    { service = emojiStats(), members = memberStats() } = {},
+  ) {
     if (!interaction.guild)
       return interaction.reply({
         content: "Lệnh này chỉ dùng trong server.",
         flags: MessageFlags.Ephemeral,
+      });
+    if (interaction.options.getSubcommand() === "thanhvien")
+      return interaction.reply({
+        embeds: [
+          memberEmbed(
+            members.report(interaction.guild, {
+              range: interaction.options.getString("khoang") || "30d",
+            }),
+          ),
+        ],
+        allowedMentions: { parse: [] },
       });
     const type =
       interaction.options.getSubcommand() === "sticker" ? "sticker" : "emoji";
