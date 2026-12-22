@@ -1,5 +1,16 @@
 [
   {
+    "id": "e5d3882f-82e7-47a0-b372-126d6465b319",
+    "updatedAt": "2026-12-22T09:15:10.636Z",
+    "auditedAt": "2026-12-22T09:15:10.636Z",
+    "title": "Bot tự cập nhật",
+    "type": "maintenance",
+    "scope": "system",
+    "changes": [
+      "Bot có thể tự lên bản mới ngay khi phát hành. Mỗi lần cập nhật, bot khởi động lại trong chốc lát."
+    ]
+  },
+  {
     "id": "755ea89e-0420-49c4-ac4d-62294ea990d5",
     "updatedAt": "2026-12-22T08:03:45.094Z",
     "auditedAt": "2026-12-22T08:03:45.094Z",
