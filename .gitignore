@@ -13,6 +13,7 @@ data/*.sqlite-wal
 data/*.db
 data/backups/
 data/bank-payments.json
+data/tatsu-*.json*
 
 # scripts/auto-deploy.sh
 .deploy/
