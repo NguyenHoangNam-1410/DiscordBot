@@ -40,7 +40,7 @@ const known = new Set(
 for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".js"))) {
   if (file === "icons.js") continue;
   const code = fs.readFileSync(path.join(dir, file), "utf8");
-  for (const [, name] of code.matchAll(/\bicon\(\s*"([\w-]+)"/g))
+  for (const [, name] of code.matchAll(/\bicon(?:Button)?\(\s*"([\w-]+)"/g))
     assert.ok(known.has(name), `${file}: không có icon ${name}`);
   const emoji = code
     .replace(/🎉|🙂|"🎮"/gu, "")

@@ -35,6 +35,52 @@
     else if (content !== undefined) node.textContent = content;
     return node;
   }
+  // Nút chỉ có icon. tip: chữ ngắn hiện khi rê chuột hoặc focus; label: tên đầy đủ cho trình đọc màn hình.
+  function iconButton(glyph, tip, onClick, { label = tip, danger } = {}) {
+    const node = el("button", "icon-btn" + (danger ? " danger" : ""), [
+      icon(glyph),
+    ]);
+    node.type = "button";
+    node.dataset.tip = tip;
+    node.setAttribute("aria-label", label);
+    node.addEventListener("click", onClick);
+    return node;
+  }
+  // Một ô tooltip chung cho mọi phần tử có data-tip; đặt fixed nên không bị bảng cuộn cắt mất.
+  function setupTips() {
+    const tip = el("div", "ui-tip");
+    tip.setAttribute("aria-hidden", "true");
+    tip.hidden = true;
+    document.body.append(tip);
+    const hide = () => (tip.hidden = true);
+    const show = (event) => {
+      const target = event.target.closest?.("[data-tip]");
+      if (!target) return hide();
+      // Bấm chuột cũng focus nút: chỉ hiện khi focus bằng bàn phím.
+      if (event.type === "focusin" && !target.matches(":focus-visible")) return;
+      tip.textContent = target.dataset.tip;
+      tip.hidden = false;
+      const at = target.getBoundingClientRect();
+      const { width, height } = tip.getBoundingClientRect();
+      const left = at.left + (at.width - width) / 2;
+      const top = at.top - height - 6;
+      tip.style.left =
+        Math.max(8, Math.min(innerWidth - width - 8, left)) + "px";
+      tip.style.top = (top < 8 ? at.bottom + 6 : top) + "px";
+    };
+    document.addEventListener("pointerover", (event) => {
+      if (event.pointerType !== "touch") show(event);
+    });
+    document.addEventListener("focusin", show);
+    document.addEventListener("focusout", hide);
+    // Bấm xong trang có thể vẽ lại, nút cũ không còn để rời chuột.
+    document.addEventListener("click", hide);
+    document.addEventListener("scroll", hide, true);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") hide();
+    });
+  }
+  setupTips();
   function status(text, kind = "") {
     const box = $("status");
     box.replaceChildren();
@@ -1269,7 +1315,16 @@
       );
     return scripts.get(name);
   }
-  const kit = { $, el, api, status, rolePicker, roleChip, setGuild };
+  const kit = {
+    $,
+    el,
+    api,
+    status,
+    iconButton,
+    rolePicker,
+    roleChip,
+    setGuild,
+  };
   let statsUi = null;
   let compose = null;
   const withUi = () => ({

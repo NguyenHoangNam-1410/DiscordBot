@@ -817,6 +817,54 @@ span + .ui-icon {
 .role-picker > .picker {
   padding-left: var(--space-32);
 }
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-base);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+.icon-btn.danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+.ui-tip {
+  position: fixed;
+  z-index: 60;
+  max-width: 260px;
+  padding: var(--space-4) var(--space-8);
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--panel);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  pointer-events: none;
+}
 .nav-item.active,
 .nav-item.active:hover {
   color: var(--accent);
@@ -2587,20 +2635,6 @@ select.st-select {
 .bo-warn {
   color: var(--warn-text);
 }
-.bo-remove:hover {
-  background: var(--danger-soft);
-  border-color: var(--danger);
-}
-.bo-remove {
-  flex: none;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--danger);
-  border-radius: 8px;
-  padding: var(--space-4) var(--space-10);
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
 .bo-events li {
   display: flex;
   align-items: center;
@@ -3603,9 +3637,6 @@ select.st-select {
 .cp-row-actions {
   text-align: right;
   white-space: nowrap;
-}
-.cp-row-actions .ghost + .ghost {
-  margin-left: var(--space-6);
 }
 .cp-pick {
   justify-self: start;
