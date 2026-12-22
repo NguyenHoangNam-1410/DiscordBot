@@ -6,18 +6,6 @@
     <meta name="robots" content="noindex" />
     <title>Quản trị server</title>
     <link rel="stylesheet" href="/admin/style.css" />
-    <script src="/admin/giveaway.js" defer></script>
-    <script src="/admin/stats-ui.js" defer></script>
-    <script src="/admin/stats.js" defer></script>
-    <script src="/admin/members.js" defer></script>
-    <script src="/admin/activity.js" defer></script>
-    <script src="/admin/chatbot.js" defer></script>
-    <script src="/admin/gameconfig.js" defer></script>
-    <script src="/admin/compose.js" defer></script>
-    <script src="/admin/booster.js" defer></script>
-    <script src="/admin/reactionrole.js" defer></script>
-    <script src="/admin/announce.js" defer></script>
-    <script src="/admin/login.js" defer></script>
     <script src="/admin/app.js" defer></script>
   </head>
   <body>
@@ -40,89 +28,92 @@
 
     <div class="layout">
       <nav class="sidenav" id="tabs" aria-label="Chức năng quản trị" hidden>
+        <a class="nav-item" href="/admin/" data-tab="home">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"
+            />
+          </svg>
+          <span>Tổng quan</span>
+        </a>
         <p class="nav-label">Máy chủ</p>
-        <button
-          type="button"
-          class="nav-item active"
-          data-tab="channels"
-          aria-current="page"
-        >
+        <a class="nav-item" href="/admin/channels" data-tab="channels">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM3 3l18 18"
             />
           </svg>
           <span>Kênh chặn bot</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="perms">
+        </a>
+        <a class="nav-item" href="/admin/permissions" data-tab="perms">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" />
           </svg>
           <span>Phân quyền</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="commands">
+        </a>
+        <a class="nav-item" href="/admin/commands" data-tab="commands">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"
             />
           </svg>
           <span>Cấu hình lệnh</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="mod">
+        </a>
+        <a class="nav-item" href="/admin/moderation" data-tab="mod">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M14 13l-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10M16 16l6-6M8 8l6-6M9 7l8 8M21 11l-8-8"
             />
           </svg>
           <span>Kiểm duyệt</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="automod">
+        </a>
+        <a class="nav-item" href="/admin/automod" data-tab="automod">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M9 13v2M15 13v2" />
           </svg>
           <span>Automod</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="logs">
+        </a>
+        <a class="nav-item" href="/admin/logs" data-tab="logs">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
           </svg>
           <span>Nhật ký</span>
-        </button>
+        </a>
         <p class="nav-label">Sự kiện &amp; thống kê</p>
-        <button type="button" class="nav-item" data-tab="announce">
+        <a class="nav-item" href="/admin/announce" data-tab="announce">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 10v4h4l10 5V5L7 10zM7 14l1.5 6H11l-1-5M20.5 9.5v5" />
           </svg>
           <span>Thông báo</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="rr">
+        </a>
+        <a class="nav-item" href="/admin/reaction-roles" data-tab="rr">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M20 11a8.5 8.5 0 1 1-7-7M8.5 14a4 4 0 0 0 6 0M9 9.5h.01M14 9.5h.01M19 2v6M16 5h6"
             />
           </svg>
           <span>Reaction role</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="giveaway">
+        </a>
+        <a class="nav-item" href="/admin/giveaway" data-tab="giveaway">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"
             />
           </svg>
           <span>Giveaway</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="booster">
+        </a>
+        <a class="nav-item" href="/admin/booster" data-tab="booster">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 3h12l4 6-10 12L2 9zM2 9h20M12 21 8 9l4-6 4 6" />
           </svg>
           <span>Booster</span>
-        </button>
-        <button type="button" class="nav-item" data-tab="stats">
+        </a>
+        <a class="nav-item" href="/admin/stats" data-tab="stats">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9" />
           </svg>
           <span>Thống kê</span>
-        </button>
+        </a>
       </nav>
 
       <main>
@@ -132,6 +123,9 @@
 
         <section class="st-card login" id="login-panel" hidden></section>
 
+        <section id="home-panel" hidden>
+          <div id="home-body"></div>
+        </section>
         <section id="panel" hidden>
           <div class="intro">
             <h2>Kênh bot không được chat</h2>

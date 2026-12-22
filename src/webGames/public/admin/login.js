@@ -17,6 +17,10 @@ window.AdminLogin = (kit) => {
   function discordButton() {
     const link = el("a", "primary login-discord", "Đăng nhập bằng Discord");
     link.href = "/api/admin/oauth/start";
+    // Đăng nhập xong quay lại đúng mục đang mở.
+    link.addEventListener("click", () =>
+      sessionStorage.setItem("admin-next", location.pathname),
+    );
     return link;
   }
   function frame(title, ...children) {

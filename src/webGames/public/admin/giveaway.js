@@ -962,7 +962,7 @@ window.AdminGiveaway = (kit) => {
     current = view;
     draft = toDraft(view);
     savedJson = JSON.stringify(draft);
-    history.replaceState(null, "", `/admin/giveaway/${view.seq}`);
+    kit.setPath(view.seq);
   }
   function changed(rerender = false) {
     if (rerender) renderEditor();
@@ -985,7 +985,7 @@ window.AdminGiveaway = (kit) => {
         current = { status: "draft", entries: 0, winnerUsers: [] };
         draft = toDraft({ channelId: null, winners: 1 });
         savedJson = JSON.stringify(draft);
-        history.replaceState(null, "", "/admin/giveaway");
+        kit.setPath(null);
       } else setCurrent(await api(`/giveaways/${ref}`));
       renderEditor();
     } catch (error) {
@@ -995,7 +995,7 @@ window.AdminGiveaway = (kit) => {
   async function close() {
     current = null;
     draft = null;
-    history.replaceState(null, "", "/admin/giveaway");
+    kit.setPath(null);
     try {
       await refreshList();
     } catch (error) {
@@ -1004,8 +1004,14 @@ window.AdminGiveaway = (kit) => {
     renderList();
   }
   async function show(ref = null) {
+    // Đang sửa dở thì giữ nguyên trang soạn, kể cả khi bấm Quay lại.
+    const same = current && String(current.seq) === String(ref);
+    if (current && (same || dirty())) {
+      kit.setPath(current.seq ?? null, true);
+      return renderEditor();
+    }
     if (ref) return open(ref);
-    if (current) return renderEditor();
+    current = draft = null;
     try {
       await refreshList();
       renderList();

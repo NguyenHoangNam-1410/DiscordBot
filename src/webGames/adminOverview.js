@@ -1,0 +1,198 @@
+"use strict";
+
+// Số liệu trang Tổng quan của admin web: gom từ các dịch vụ có sẵn, không gọi thêm Discord
+// ngoài tên người trong phần xử lý gần đây.
+const { PermissionFlagsBits } = require("discord.js");
+
+const LOG_NAMES = {
+  chat: "Chat",
+  mod: "Mod",
+  role: "Role",
+  voice: "Voice",
+  member: "Thành viên",
+  automod: "Automod",
+};
+const RECENT = 5;
+
+async function buildOverview(
+  guild,
+  { activity, members, chatbot, booster, giveaways, reactionRoles },
+  { getAutomod, getLogs, lookupUser },
+) {
+  const failed = [];
+  // Một mục lỗi không được làm hỏng cả trang.
+  const part = (name, read) => {
+    try {
+      return read();
+    } catch (error) {
+      failed.push({ name, message: error.message });
+      return null;
+    }
+  };
+  const warnings = [];
+  const warn = (tab, text) => warnings.push({ tab, text });
+  const features = [];
+  const feature = (tab, name, on, detail) =>
+    features.push({ tab, name, on: Boolean(on), detail });
+
+  const stats = {
+    members: part("Thành viên", () => {
+      const report = members().report(guild, { range: "7d" });
+      return { total: report.total, net7: report.net7 };
+    }),
+    activity: part("Hoạt động", () => {
+      const report = activity().report(guild, { range: "7d" });
+      return {
+        today: report.today,
+        week: report.wau,
+        messagesToday: report.series.at(-1).messages,
+      };
+    }),
+    boost: {
+      count: guild.premiumSubscriptionCount ?? 0,
+      tier: guild.premiumTier ?? 0,
+    },
+    giveaways: part("Giveaway", () => {
+      const running = giveaways()
+        .store.list(guild.id, 100)
+        .filter((item) => item.status === "running");
+      const ends = running.map((item) => item.endsAt).filter(Boolean);
+      return {
+        running: running.length,
+        nextEnd: ends.length ? Math.min(...ends) : null,
+      };
+    }),
+    chatbot: part("Chatbot", () => {
+      const report = chatbot().report(guild.id, { range: "today" });
+      return {
+        today: report.totals.turns || 0,
+        users: report.totals.users || 0,
+      };
+    }),
+  };
+
+  part("Automod", () => {
+    const view = getAutomod(guild.id);
+    const rules = view.config.wordRules.filter((rule) => rule.enabled).length;
+    const on = [
+      rules && `${rules} luật từ cấm`,
+      view.config.spam.enabled && "chống spam",
+      view.config.honeypot.enabled && "kênh bẫy",
+    ].filter(Boolean);
+    feature(
+      "automod",
+      "Automod",
+      on.length,
+      on.join(", ") || "Từ cấm, chống spam, kênh bẫy",
+    );
+    if (on.length && view.missing.length)
+      warn("automod", `Automod thiếu quyền: ${view.missing.join(", ")}.`);
+  });
+  part("Nhật ký", () => {
+    const { config, channels } = getLogs(guild.id);
+    const saved = require("../serverLog/store")
+      .serverLogStore()
+      .config(guild.id);
+    const types = Object.keys(LOG_NAMES);
+    const on = types.filter((type) => config[type].enabled);
+    feature(
+      "logs",
+      "Nhật ký",
+      on.length,
+      on.length
+        ? on.map((type) => LOG_NAMES[type]).join(", ")
+        : "Ghi lại chat, role, voice, kiểm duyệt",
+    );
+    for (const type of types) {
+      if (saved[type].enabled && !config[type].enabled)
+        warn("logs", `Kênh nhận log ${LOG_NAMES[type]} đã bị xóa.`);
+      const target =
+        config[type].enabled &&
+        channels.find((channel) => channel.id === config[type].channelId);
+      if (target && !target.canLog)
+        warn(
+          "logs",
+          `Bot thiếu quyền gửi log ${LOG_NAMES[type]} vào #${target.name}.`,
+        );
+    }
+    if (!saved.mod.enabled)
+      warn(
+        "logs",
+        "Mod log đang tắt: không ghi lại ai xử lý hay gửi thông báo.",
+      );
+  });
+  part("Kiểm duyệt", () => {
+    const id = require("../moderation/store")
+      .moderationStore()
+      .muteRole(guild.id);
+    const role = id && guild.roles.cache.get(id);
+    feature("mod", "Role mute", role, role ? role.name : "Chưa chọn");
+    if (!role) warn("mod", "Chưa có role mute nên lệnh mute chưa dùng được.");
+  });
+  part("Reaction role", () => {
+    const panels = reactionRoles().store.list(guild.id);
+    const live = panels.filter(
+      (panel) => panel.messageId && guild.channels.cache.has(panel.channelId),
+    ).length;
+    feature(
+      "rr",
+      "Reaction role",
+      live,
+      live ? `${live} bảng đang dùng` : "Chưa có bảng",
+    );
+    if (live < panels.length)
+      warn(
+        "rr",
+        `${panels.length - live} bảng Reaction role có tin đã bị xóa trên Discord.`,
+      );
+    if (
+      live &&
+      !guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles)
+    )
+      warn("rr", "Bot thiếu quyền Quản lý role nên không gắn được role.");
+  });
+  part("Booster", () => {
+    const { store } = booster();
+    const { thanks } = store.config(guild.id);
+    feature(
+      "booster",
+      "Thư cảm ơn boost",
+      thanks.enabled,
+      "Tự nhắn khi có người boost",
+    );
+    const waiting = store
+      .customRoles(guild.id)
+      .filter((role) => role.pendingIcon).length;
+    if (waiting) warn("booster", `${waiting} icon role đang chờ duyệt.`);
+  });
+
+  const recent = part("Xử lý gần đây", () =>
+    require("../moderation/store").moderationStore().recent(guild.id, RECENT),
+  );
+  const people = new Map();
+  const nameOf = async (id) => {
+    if (!people.has(id))
+      people.set(
+        id,
+        lookupUser(guild, id).then((user) => user?.name || id),
+      );
+    return people.get(id);
+  };
+  return {
+    guild: { id: guild.id, name: guild.name },
+    stats,
+    features,
+    warnings,
+    recent: await Promise.all(
+      (recent || []).map(async (row) => ({
+        action: row.action,
+        target: await nameOf(row.target_id),
+        moderator: await nameOf(row.moderator_id),
+        at: row.created_at,
+      })),
+    ),
+    failed,
+  };
+}
+
+module.exports = { buildOverview };

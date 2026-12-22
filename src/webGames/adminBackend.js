@@ -943,7 +943,25 @@ function createAdminBackend(
       });
     return { ok: true };
   }
+  // Trang Tổng quan.
+  function getOverview(guildId) {
+    return require("./adminOverview").buildOverview(
+      guildOf(guildId),
+      {
+        activity: activityService,
+        members: membersService,
+        chatbot: chatbotReports,
+        booster: boosterService,
+        giveaways: giveawayService,
+        reactionRoles: reactionRoleService,
+      },
+      { getAutomod, getLogs, lookupUser },
+    );
+  }
+  const guildName = (guildId) => guildOf(guildId).name;
   return {
+    getOverview,
+    guildName,
     getAnnounce,
     getReactionRoles,
     saveReactionRole,

@@ -206,6 +206,42 @@ async function testWeb(backend) {
       );
     }
     const html = await (await fetch(origin + "/admin/")).text();
+    // Mỗi mục có URL riêng, cùng trả về index.html; trang chỉ nạp sẵn app.js.
+    assert.deepEqual(
+      [...html.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1]),
+      ["/admin/app.js"],
+    );
+    const links = [...html.matchAll(/href="(\/admin\/[^".]*)"/g)].map(
+      (match) => match[1],
+    );
+    assert.equal(links.length, 12);
+    for (const path of [...links, "/admin/stats/members", "/admin/giveaway/12"])
+      assert.equal(await (await fetch(origin + path)).text(), html, path);
+    for (const path of [
+      "/admin/khong-co",
+      "/admin/stats/khac",
+      "/admin/logs/1",
+      "/admin/index.html",
+      "/administrator",
+    ])
+      assert.equal((await fetch(origin + path)).status, 404, path);
+    // Tệp app.js yêu cầu phải được phục vụ, có nén và trả 304 khi chưa đổi.
+    const appJs = await fetch(origin + "/admin/app.js");
+    assert.equal(appJs.headers.get("content-encoding"), "gzip");
+    const names = new Set(
+      [...(await appJs.text()).matchAll(/^    \w+: \[\s*\[([^\]]+)\],/gm)]
+        .flatMap((match) => match[1].split(","))
+        .map((name) => name.trim().replaceAll('"', "")),
+    );
+    assert.equal(names.size, 13);
+    for (const name of names)
+      assert.equal((await fetch(`${origin}/admin/${name}.js`)).status, 200);
+    const etag = appJs.headers.get("etag");
+    const again = await fetch(origin + "/admin/app.js", {
+      headers: { "If-None-Match": etag },
+    });
+    assert.equal(again.status, 304);
+    assert.equal((await fetch(origin + "/api/admin/overview")).status, 401);
     assert.doesNotMatch(
       html,
       /<script>|style="/,

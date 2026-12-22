@@ -691,6 +691,7 @@ button[aria-busy="true"]:disabled {
   font-size: var(--fs-md);
   font-weight: 600;
   white-space: nowrap;
+  text-decoration: none;
 }
 .nav-item:not(.soon):hover {
   color: var(--text);
@@ -1458,6 +1459,59 @@ button[aria-busy="true"]:disabled {
   border-radius: var(--radius-sm);
   background: var(--panel);
   cursor: pointer;
+}
+
+/* Tổng quan */
+.home-tile {
+  color: inherit;
+  text-decoration: none;
+}
+.home-tile:hover {
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+}
+.home-grid {
+  display: grid;
+  align-items: start;
+  gap: var(--space-12);
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+.home-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-list li + li {
+  border-top: 1px solid var(--line);
+}
+.home-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-height: 44px;
+  padding: var(--space-8) 0;
+  color: inherit;
+  text-decoration: none;
+}
+a.home-row:hover .home-text {
+  text-decoration: underline;
+}
+.home-text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.home-text .muted,
+.home-time {
+  font-size: var(--fs-sm);
+}
+.home-go {
+  color: var(--accent);
+  font-weight: 600;
+}
+.home-time {
+  white-space: nowrap;
 }
 
 /* Reaction role */

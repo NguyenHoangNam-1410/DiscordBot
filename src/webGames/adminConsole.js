@@ -4,7 +4,8 @@
 // đều kiểm tra lại quyền admin trên Discord, nên người bị gỡ quyền sẽ mất quyền ngay.
 const fs = require("node:fs");
 const path = require("node:path");
-const { randomBytes } = require("node:crypto");
+const { gzipSync } = require("node:zlib");
+const { createHash, randomBytes } = require("node:crypto");
 const oauthApi = require("./discordOAuth");
 
 const TICKET_MS = 5 * 60_000;
@@ -14,6 +15,25 @@ const COOKIE = "web_admin_session";
 const OAUTH_COOKIE = "web_admin_oauth";
 const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
+// Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
+const PAGE_PATH =
+  /^\/admin(?:\/(?:channels|permissions|commands|moderation|automod|logs|announce|reaction-roles|booster|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+const SCRIPTS = [
+  "app",
+  "home",
+  "login",
+  "compose",
+  "announce",
+  "reactionrole",
+  "giveaway",
+  "booster",
+  "gameconfig",
+  "stats-ui",
+  "stats",
+  "members",
+  "activity",
+  "chatbot",
+];
 const token = () => randomBytes(32).toString("base64url");
 
 function createAdminConsole({
@@ -31,112 +51,39 @@ function createAdminConsole({
   const oauthEnabled = Boolean(oauth.clientId && oauth.clientSecret);
   const redirectUri = () => `${config.origin}/api/admin/oauth/callback`;
   const dir = path.join(__dirname, "public/admin");
-  const page = {
-    type: "text/html; charset=utf-8",
-    data: fs.readFileSync(path.join(dir, "index.html")),
+  // Nén sẵn một lần lúc khởi động; trình duyệt giữ bản cũ và chỉ hỏi lại xem có đổi không.
+  const asset = (file, type) => {
+    const data = fs.readFileSync(path.join(dir, file));
+    return {
+      type: `${type}; charset=utf-8`,
+      data,
+      gzip: gzipSync(data),
+      etag: `W/"${createHash("sha256").update(data).digest("base64url").slice(0, 22)}"`,
+    };
   };
+  const page = asset("index.html", "text/html");
   const assets = new Map([
-    ["/admin", page],
-    ["/admin/", page],
-    [
-      "/admin/app.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "app.js")),
-      },
-    ],
-    [
-      "/admin/giveaway.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "giveaway.js")),
-      },
-    ],
-    [
-      "/admin/stats-ui.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "stats-ui.js")),
-      },
-    ],
-    [
-      "/admin/stats.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "stats.js")),
-      },
-    ],
-    [
-      "/admin/booster.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "booster.js")),
-      },
-    ],
-    [
-      "/admin/announce.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "announce.js")),
-      },
-    ],
-    [
-      "/admin/compose.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "compose.js")),
-      },
-    ],
-    [
-      "/admin/reactionrole.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "reactionrole.js")),
-      },
-    ],
-    [
-      "/admin/members.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "members.js")),
-      },
-    ],
-    [
-      "/admin/activity.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "activity.js")),
-      },
-    ],
-    [
-      "/admin/chatbot.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "chatbot.js")),
-      },
-    ],
-    [
-      "/admin/gameconfig.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "gameconfig.js")),
-      },
-    ],
-    [
-      "/admin/login.js",
-      {
-        type: "text/javascript; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "login.js")),
-      },
-    ],
-    [
-      "/admin/style.css",
-      {
-        type: "text/css; charset=utf-8",
-        data: fs.readFileSync(path.join(dir, "style.css")),
-      },
-    ],
+    ["/admin/style.css", asset("style.css", "text/css")],
+    ...SCRIPTS.map((name) => [
+      `/admin/${name}.js`,
+      asset(`${name}.js`, "text/javascript"),
+    ]),
   ]);
+  function sendAsset(req, res, { type, data, gzip, etag }) {
+    const headers = {
+      "Cache-Control": "no-cache",
+      ETag: etag,
+      Vary: "Accept-Encoding",
+    };
+    if (req.headers["if-none-match"] === etag) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    const zipped = /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+    if (zipped) headers["Content-Encoding"] = "gzip";
+    res.writeHead(200, { ...headers, "Content-Type": type });
+    res.end(zipped ? gzip : data);
+  }
   function prune() {
     for (const map of [tickets, sessions, oauthStates, picks])
       for (const [key, value] of map)
@@ -371,12 +318,9 @@ function createAdminConsole({
   }
   // Trả về true nếu request thuộc trang quản trị.
   async function handle(req, res, url, { json, body, allowed, cookieValue }) {
-    // Trang giveaway (/admin/giveaway, /admin/giveaway/12) dùng chung index.html.
-    const deepLink = /^\/admin\/giveaway(?:\/\d{1,9})?$/.test(url.pathname);
-    if (req.method === "GET" && (assets.has(url.pathname) || deepLink)) {
-      const asset = deepLink ? page : assets.get(url.pathname);
-      res.writeHead(200, { "Content-Type": asset.type });
-      res.end(asset.data);
+    const file = PAGE_PATH.test(url.pathname) ? page : assets.get(url.pathname);
+    if (req.method === "GET" && file) {
+      sendAsset(req, res, file);
       return true;
     }
     if (!url.pathname.startsWith("/api/admin/")) return false;
@@ -420,7 +364,22 @@ function createAdminConsole({
       json(res, 200, {
         scope: full ? "full" : "giveaway",
         userId: current.userId,
+        guildName: backend.guildName?.(current.guildId),
         expiresAt: current.expires,
+      });
+      return true;
+    }
+    if (route === "/overview" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      const view = await backend.getOverview(current.guildId);
+      if (view.failed.length)
+        logger?.warn(
+          { guildId: current.guildId, failed: view.failed },
+          "admin overview incomplete",
+        );
+      json(res, 200, {
+        ...view,
+        failed: view.failed.map(({ name }) => ({ name })),
       });
       return true;
     }
