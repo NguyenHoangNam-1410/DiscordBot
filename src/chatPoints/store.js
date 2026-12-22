@@ -166,6 +166,12 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
   const above = db.prepare(
     "SELECT COUNT(*) AS n FROM chat_points WHERE guild_id=? AND total>?",
   );
+  const before = db.prepare(
+    "SELECT COUNT(*) AS n FROM chat_points WHERE guild_id=? AND total=? AND user_id<?",
+  );
+  const nextAbove = db.prepare(
+    "SELECT MIN(total) AS total FROM chat_points WHERE guild_id=? AND total>?",
+  );
   const pageRows = db.prepare(
     "SELECT user_id AS userId, total FROM chat_points WHERE guild_id=? AND total>0 ORDER BY total DESC, user_id LIMIT ? OFFSET ?",
   );
@@ -205,6 +211,13 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
     if (!row?.total) return { total: 0, earned: 0, imported: 0, rank: null };
     return { ...row, rank: above.get(String(guildId), row.total).n + 1 };
   }
+  // Vị trí trong danh sách (0 = đầu bảng); khác hạng khi có người bằng điểm.
+  function position(guildId, userId) {
+    const key = String(guildId);
+    const { total, rank } = get(key, userId);
+    if (!rank) return null;
+    return rank - 1 + before.get(key, total, String(userId)).n;
+  }
   // Người bằng điểm có cùng hạng, giống lúc xem hạng của riêng mình.
   function page(guildId, index, size) {
     const key = String(guildId);
@@ -237,6 +250,9 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
     config,
     setConfig,
     get,
+    position,
+    // Điểm của người ngay trên, null = đang đứng đầu.
+    nextAbove: (guildId, total) => nextAbove.get(String(guildId), total).total,
     page,
     earn: (guildId, userId, points) =>
       earnRow.get({
