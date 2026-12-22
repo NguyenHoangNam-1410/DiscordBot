@@ -1,9 +1,9 @@
 "use strict";
 
-// Tab Thành viên của trang quản trị. app.js gọi window.AdminMembers(kit).
+// Thống kê → Thành viên. app.js gọi window.AdminMembers(kit); phần dùng chung nằm ở stats-ui.js.
 window.AdminMembers = (kit) => {
-  const { $, el, api, status } = kit;
-  const SVG = "http://www.w3.org/2000/svg";
+  const { $, el, api, status, ui } = kit;
+  const { number, shortDay, fullDay, svg, showTip, hideTip, card } = ui;
   const RANGES = [
     ["7d", "7 ngày"],
     ["30d", "30 ngày"],
@@ -13,61 +13,14 @@ window.AdminMembers = (kit) => {
   ];
   let data = null;
   let range = "30d";
-  let resizeTimer = null;
+  let loading = 0;
 
-  const number = (n) => Number(n || 0).toLocaleString("vi-VN");
   const signed = (n) =>
     n == null ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + number(Math.abs(n));
   const percent = (n) =>
     n == null
       ? "—"
       : (n * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
-  const shortDay = (day) => {
-    const [, m, d] = day.split("-");
-    return `${d}/${m}`;
-  };
-  const fullDay = (day) => day.split("-").reverse().join("/");
-  function svg(tag, attrs = {}) {
-    const node = document.createElementNS(SVG, tag);
-    for (const [key, value] of Object.entries(attrs))
-      node.setAttribute(key, String(value));
-    return node;
-  }
-  function card(title, note) {
-    const box = el("section", "st-card");
-    const head = el("div", "st-card-head");
-    head.append(el("h3", "", title));
-    if (note) head.append(el("p", "muted", note));
-    box.append(head);
-    return box;
-  }
-
-  // ---- Tooltip ---------------------------------------------------------------------
-  let tip = null;
-  function showTip(event, lines) {
-    if (!tip) {
-      tip = el("div", "st-tip");
-      tip.setAttribute("role", "tooltip");
-      document.body.append(tip);
-    }
-    tip.replaceChildren(
-      ...lines.map(([text, strong]) =>
-        el(strong ? "strong" : "div", "st-tip-row", text),
-      ),
-    );
-    tip.hidden = false;
-    const box = tip.getBoundingClientRect();
-    let x = event.clientX + 12;
-    let y = event.clientY + 12;
-    if (x + box.width > window.innerWidth - 8)
-      x = event.clientX - box.width - 12;
-    if (y + box.height > window.innerHeight - 8)
-      y = event.clientY - box.height - 12;
-    tip.style.left = Math.max(8, x) + "px";
-    tip.style.top = Math.max(8, y) + "px";
-  }
-  const hideTip = () => tip && (tip.hidden = true);
-
   // ---- Khung biểu đồ dùng chung ----------------------------------------------------
   const nice = (value) => {
     if (value <= 0) return 1;
@@ -155,7 +108,7 @@ window.AdminMembers = (kit) => {
     const f = frame(host, { label: "Tổng thành viên theo ngày" });
     const known = rows.filter((row) => row.total != null);
     if (!known.length) {
-      host.replaceChildren(el("p", "muted", "Chưa có số liệu."));
+      host.replaceChildren(ui.empty());
       return;
     }
     const lo = Math.min(...known.map((row) => row.total));
@@ -293,7 +246,7 @@ window.AdminMembers = (kit) => {
     const box = card(title, note);
     const total = items.reduce((sum, item) => sum + item.count, 0);
     if (!total) {
-      box.append(el("p", "muted", "Chưa có số liệu trong khoảng này."));
+      box.append(ui.empty());
       return box;
     }
     const max = Math.max(...items.map((item) => item.count));
@@ -320,79 +273,52 @@ window.AdminMembers = (kit) => {
   }
 
   // ---- Ô tổng quan ------------------------------------------------------------------
-  function tiles() {
-    const row = el("div", "st-tiles");
-    const tile = (label, value, note) => {
-      const box = el("div", "st-tile");
-      box.append(
-        el("p", "st-tile-label", label),
-        el("p", "st-tile-value", value),
-      );
-      if (note) box.append(el("p", "st-tile-note", note));
-      return box;
-    };
-    row.append(
-      tile(
+  const tiles = () =>
+    ui.tiles([
+      [
         "Tổng thành viên",
         number(data.total),
         data.humans == null
           ? "Chưa phân biệt được bot"
           : `${number(data.humans)} người · ${number(data.bots)} bot`,
-      ),
-      tile("7 ngày qua", signed(data.net7), "Biến động ròng"),
-      tile("30 ngày qua", signed(data.net30), "Biến động ròng"),
-      tile(
+      ],
+      ["7 ngày qua", signed(data.net7), "Biến động ròng"],
+      ["30 ngày qua", signed(data.net30), "Biến động ròng"],
+      [
         "Rời trong 24 giờ",
         percent(data.quickLeaveRate),
         data.humanJoins
           ? `${number(data.quickLeaves)}/${number(data.humanJoins)} người vào (${data.range.label.toLowerCase()})`
           : "Chưa có lượt vào nào",
-      ),
-    );
-    return row;
-  }
+      ],
+    ]);
+  // Chỉ cảnh báo khi admin cần làm gì đó; ngày bắt đầu có số liệu nằm ở dòng mô tả.
   function notices() {
-    const list = [];
     if (!data.memberEvents)
-      list.push(
-        "Bot chưa nhận sự kiện vào/rời: hãy bật Server Members Intent trong Discord Developer Portal và đặt MODERATION_MEMBER_EVENTS=true. Hiện chỉ có tổng thành viên theo ngày.",
-      );
-    else if (!data.eventsSince)
-      list.push("Chưa ghi nhận lượt vào/rời nào kể từ khi bật tính năng.");
-    if (data.since)
-      list.push(
-        `Số liệu thực tế bắt đầu từ ${fullDay(data.since)}; Discord không cho tra lịch sử trước đó.`,
-      );
-    return list.map((text) => el("div", "warn", text));
+      return [
+        el(
+          "div",
+          "warn",
+          "Bot chưa nhận sự kiện vào/rời: hãy bật Server Members Intent trong Discord Developer Portal và đặt MODERATION_MEMBER_EVENTS=true. Hiện chỉ có tổng thành viên theo ngày.",
+        ),
+      ];
+    return [];
   }
-
-  function rangeSelect() {
-    const select = el("select", "st-select");
-    select.setAttribute("aria-label", "Khoảng thời gian");
-    for (const [value, label] of RANGES) {
-      const option = el("option", "", label);
-      option.value = value;
-      option.selected = value === range;
-      select.append(option);
-    }
-    select.addEventListener("change", () => {
-      range = select.value;
-      load();
+  function setRange(value) {
+    range = value;
+    ui.shareRange(value);
+    load();
+  }
+  const filters = () =>
+    ui.toolbar({
+      fields: [ui.selectField("Khoảng", RANGES, range, setRange, "30d")],
+      range: data?.range,
+      onReset: range === "30d" ? null : () => setRange("30d"),
     });
-    return select;
-  }
   function chartCard(title, note, draw, legend) {
     const box = card(title, note);
     box.dataset.chart = "time";
-    if (legend) {
-      const bar = el("div", "st-legend");
-      for (const [cls, label] of legend) {
-        const item = el("span", "st-legend-item");
-        item.append(el("span", "st-swatch " + cls), el("span", "", label));
-        bar.append(item);
-      }
-      box.append(bar);
-    }
+    if (legend) box.append(ui.legend(legend));
     const host = el("div", "st-chart mb-chart");
     box.append(host);
     requestAnimationFrame(() => draw(host));
@@ -401,22 +327,15 @@ window.AdminMembers = (kit) => {
   }
 
   function render() {
-    const body = $("members-body");
-    body.replaceChildren();
-    const head = el("div", "intro");
-    const top = el("div", "mb-head");
-    top.append(el("h2", "", "Thành viên"), rangeSelect());
-    head.append(
-      top,
-      el(
-        "p",
-        "muted",
+    ui.mount($("members-body"), {
+      about:
         "Tổng thành viên, người vào/rời mỗi ngày và cơ cấu người rời. Giờ Việt Nam; không lưu mã người dùng.",
-      ),
-    );
-    body.append(head);
-    if (!data) return;
-    body.append(...notices(), tiles());
+      since: data ? data.since : undefined,
+      bar: filters(),
+      content: data ? [...notices(), tiles(), charts()] : [],
+    });
+  }
+  function charts() {
     const grid = el("div", "st-grid");
     grid.append(
       chartCard(
@@ -454,35 +373,42 @@ window.AdminMembers = (kit) => {
         "k-static",
       ),
     );
-    body.append(grid);
+    return grid;
   }
   async function load() {
+    const ticket = ++loading;
+    const body = $("members-body");
+    body.classList.add("st-loading");
     try {
-      data = await api(`/stats/members?range=${range}`);
+      const view = await api(`/stats/members?range=${range}`);
+      if (ticket !== loading) return;
+      data = view;
       kit.setGuild?.(data.guild);
-      render();
       status("");
     } catch (error) {
+      if (ticket !== loading) return;
       status(error.message, "error");
+    } finally {
+      if (ticket === loading) body.classList.remove("st-loading");
     }
+    if (ticket === loading) render();
   }
-  window.addEventListener("resize", () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      if (!data || $("members-panel").hidden) return;
-      document
-        .querySelectorAll("#members-body .st-card[data-chart]")
-        .forEach((box) => box.drawers?.(box.querySelector(".mb-chart")));
-    }, 150);
+  ui.onResize($("members-body"), () => {
+    for (const box of $("members-body").querySelectorAll("[data-chart]"))
+      box.drawers?.(box.querySelector(".mb-chart"));
   });
 
   return {
     async show() {
-      if (!data) await load();
-      else render();
+      const next = ui.pickRange(RANGES, range);
+      if (!data || next !== range) {
+        range = next;
+        await load();
+      } else render();
     },
     reset() {
       data = null;
+      range = "30d";
       hideTip();
     },
   };

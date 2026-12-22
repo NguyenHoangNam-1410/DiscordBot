@@ -1,6 +1,6 @@
 # Thống kê hoạt động
 
-Tab **Hoạt động** ở `/admin web` và lệnh `/thongke hoatdong [khoang] [kenh]` (ai được dùng: chỉnh ở Lệnh tự chọn).
+Trang **Thống kê → Hoạt động** ở `/admin web` và lệnh `/thongke hoatdong [khoang] [kenh]` (ai được dùng: chỉnh ở Lệnh tự chọn).
 
 ## Bot ghi lại gì
 

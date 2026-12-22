@@ -465,12 +465,13 @@ async function testWeb({ service, guild }) {
   config.origin = `http://127.0.0.1:${web.server.address().port}`;
   const origin = config.origin;
   try {
+    assert.equal((await fetch(origin + "/admin/stats-ui.js")).status, 200);
     let response = await fetch(origin + "/admin/stats.js");
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type"), /javascript/);
     assert.match(
       await (await fetch(origin + "/admin/")).text(),
-      /data-tab="stats"/,
+      /data-stats-view="emoji"/,
     );
     response = await fetch(origin + "/api/admin/stats/emoji");
     assert.equal(response.status, 401, "cần phiên quản trị");

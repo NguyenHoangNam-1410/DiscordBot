@@ -223,11 +223,7 @@
               ? amChangedCount()
               : tab === "commands"
                 ? cmdChangedCount()
-                : tab === "giveaway" ||
-                    tab === "stats" ||
-                    tab === "members" ||
-                    tab === "activity" ||
-                    tab === "booster"
+                : tab === "giveaway" || tab === "stats" || tab === "booster"
                   ? 0
                   : changedCount();
     $("savebar").hidden = count === 0;
@@ -1270,15 +1266,11 @@
     $("commands-panel").hidden = name !== "commands";
     $("giveaway-panel").hidden = name !== "giveaway";
     $("stats-panel").hidden = name !== "stats";
-    $("members-panel").hidden = name !== "members";
-    $("activity-panel").hidden = name !== "activity";
     $("booster-panel").hidden = name !== "booster";
     if (name !== "giveaway" && location.pathname !== "/admin/")
       history.replaceState(null, "", "/admin/");
     if (name === "giveaway") await giveaway?.show(options.ref);
-    if (name === "stats") await stats?.show();
-    if (name === "members") await members?.show();
-    if (name === "activity") await activity?.show();
+    if (name === "stats") await showStats();
     if (name === "booster") await booster?.show();
     if (name === "commands") await gameConfig?.show();
     if (name === "commands" && !cmds) {
@@ -1317,6 +1309,19 @@
       }
     }
     updateBars();
+  }
+  // Mục Thống kê gồm ba trang con; nhớ trang đang xem trong phiên.
+  async function showStats(view = statsView) {
+    statsView = view;
+    statsUi?.hideTip();
+    for (const button of document.querySelectorAll("[data-stats-view]")) {
+      const active = button.dataset.statsView === view;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+      $(`${button.dataset.statsView}-body`).hidden = !active;
+    }
+    await { activity, members, emoji: stats }[view]?.show();
   }
   function tickSession() {
     if (!expiresAt) return;
@@ -1496,6 +1501,23 @@
   });
   for (const button of document.querySelectorAll("[data-tab]"))
     button.addEventListener("click", () => showTab(button.dataset.tab));
+  const statsTabs = [...document.querySelectorAll("[data-stats-view]")];
+  statsTabs.forEach((button, index) => {
+    button.addEventListener("click", () => showStats(button.dataset.statsView));
+    button.addEventListener("keydown", (event) => {
+      const last = statsTabs.length - 1;
+      const next = {
+        ArrowRight: index === last ? 0 : index + 1,
+        ArrowLeft: index ? index - 1 : last,
+        Home: 0,
+        End: last,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      statsTabs[next].focus();
+      showStats(statsTabs[next].dataset.statsView);
+    });
+  });
   $("save").addEventListener("click", save);
   $("logout").addEventListener("click", async () => {
     await api("/logout", { method: "POST", body: "{}" }).catch(() => {});
@@ -1509,10 +1531,9 @@
     $("commands-panel").hidden = true;
     $("giveaway-panel").hidden = true;
     $("stats-panel").hidden = true;
-    $("members-panel").hidden = true;
     members?.reset();
-    $("activity-panel").hidden = true;
     activity?.reset();
+    statsUi?.resetRange();
     $("booster-panel").hidden = true;
     booster?.reset();
     giveaway?.reset();
@@ -1558,11 +1579,14 @@
       document.title = `Quản trị · ${guild.name}`;
     },
   });
+  let statsView = "activity";
+  const statsUi = window.AdminStatsUi?.({ $, el });
   const stats = window.AdminStats?.({
     $,
     el,
     api,
     status,
+    ui: statsUi,
     setGuild(guild) {
       $("guild-name").textContent = guild.name;
     },
@@ -1572,6 +1596,7 @@
     el,
     api,
     status,
+    ui: statsUi,
     setGuild(guild) {
       $("guild-name").textContent = guild.name;
     },
@@ -1581,6 +1606,7 @@
     el,
     api,
     status,
+    ui: statsUi,
     setGuild(guild) {
       $("guild-name").textContent = guild.name;
     },

@@ -268,7 +268,7 @@ async function testCommandAndWeb(service) {
     assert.equal((await fetch(origin + "/admin/activity.js")).status, 200);
     assert.match(
       await (await fetch(origin + "/admin/")).text(),
-      /data-tab="activity"/,
+      /data-stats-view="activity"/,
     );
     assert.equal(
       (await fetch(origin + "/api/admin/stats/activity")).status,

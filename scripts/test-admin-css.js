@@ -33,4 +33,17 @@ css.split("\n").forEach((line, index) => {
     hardcoded.push(`${index + 1}: ${line.trim()}`);
 });
 assert.deepEqual(hardcoded, [], "màu hex viết thẳng ngoài khối token");
+// Khoảng cách và cỡ chữ phải dùng token (--space-*, --fs-*). 1px là đường kẻ mảnh nên được phép;
+// 112px là chỗ chừa cho thanh lưu dính đáy.
+const loose = [];
+for (const [, prop, value] of css.matchAll(
+  /[\s;{]((?:scroll-)?(?:padding|margin|gap|row-gap|column-gap|font-size)(?:-[a-z]+)*|font)\s*:([^;{}]+)[;}]/g,
+)) {
+  const raw = (value.match(/\b\d*\.?\d+(?:px|rem)\b/g) || []).filter(
+    (size) =>
+      prop.startsWith("font") || !["0px", "1px", "112px"].includes(size),
+  );
+  if (raw.length) loose.push(`${prop}: ${value.trim()}`);
+}
+assert.deepEqual(loose, [], "khoảng cách/cỡ chữ viết thẳng, hãy dùng token");
 console.log("admin css tests passed");
