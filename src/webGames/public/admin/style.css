@@ -761,6 +761,62 @@ button[aria-busy="true"]:disabled {
   stroke-linejoin: round;
   flex-shrink: 0;
 }
+/* Icon trong nội dung (icons.js): to theo cỡ chữ, cùng nét với icon menu. */
+.ui-icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: -0.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-icon + span:not(.role-name),
+span + .ui-icon {
+  margin-left: var(--space-6);
+}
+/* Nơi đã có gap của flex thì không cộng thêm. */
+.primary .ui-icon + span,
+.ghost .ui-icon + span,
+.ghost span + .ui-icon,
+.gc-tabs .ui-icon + span,
+.notice .ui-icon + span {
+  margin-left: 0;
+}
+.notice .ui-icon {
+  font-size: var(--fs-lg);
+}
+.notice.ok .ui-icon {
+  color: var(--ok);
+}
+.notice.error .ui-icon {
+  color: var(--danger);
+}
+.icon .ui-icon,
+.st-glyph .ui-icon {
+  display: block;
+}
+.role-option > .ui-icon,
+.role-chip > .ui-icon,
+.gc-game-icon,
+.gc-card h3 .ui-icon,
+.gc-review-head .ui-icon {
+  color: var(--muted);
+}
+.picker-icon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--space-10);
+  height: 100%;
+  color: var(--muted);
+  pointer-events: none;
+}
+.role-picker > .picker {
+  padding-left: var(--space-32);
+}
 .nav-item.active,
 .nav-item.active:hover {
   color: var(--accent);
@@ -1246,6 +1302,9 @@ button[aria-busy="true"]:disabled {
   white-space: nowrap;
 }
 .ga-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-12);
   font-size: var(--fs-md);
 }
 .ga-status {
@@ -3065,8 +3124,7 @@ select.st-select {
   font-weight: 600;
 }
 .gc-game-icon {
-  display: inline-block;
-  width: 26px;
+  font-size: var(--fs-lg);
 }
 .gc-mark {
   display: inline-flex;

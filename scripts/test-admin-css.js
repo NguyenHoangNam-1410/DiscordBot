@@ -26,6 +26,32 @@ for (const [, name, fallback] of css.matchAll(/var\((--[\w-]+)(,[^)]*)?\)/g)) {
 assert.deepEqual([...undefinedVars], [], "var() chưa được định nghĩa");
 assert.deepEqual([...fallbacks], [], "var() không nên kèm giá trị dự phòng");
 
+// Giao diện chỉ dùng icon trong icons.js: tên gọi phải có thật, không chèn emoji làm icon.
+// Emoji được phép là nội dung mẫu: biểu tượng tham gia giveaway và ô nhập emoji.
+const dir = path.join(__dirname, "../src/webGames/public/admin");
+const window = {};
+new Function("window", fs.readFileSync(path.join(dir, "icons.js"), "utf8"))(
+  window,
+);
+const paths = fs.readFileSync(path.join(dir, "icons.js"), "utf8");
+const known = new Set(
+  [...paths.matchAll(/^    "?([\w-]+)"?:\s*"?/gm)].map((match) => match[1]),
+);
+for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".js"))) {
+  if (file === "icons.js") continue;
+  const code = fs.readFileSync(path.join(dir, file), "utf8");
+  for (const [, name] of code.matchAll(/\bicon\(\s*"([\w-]+)"/g))
+    assert.ok(known.has(name), `${file}: không có icon ${name}`);
+  const emoji = code
+    .replace(/🎉|🙂|"🎮"/gu, "")
+    .match(
+      /[\u2705\u2713\u2717\u2699\u26a0\uff0b\u21ba]|\p{Emoji_Presentation}/u,
+    );
+  assert.equal(emoji, null, `${file}: dùng icons.js thay cho ${emoji}`);
+}
+for (const kind of ["text", "announcement", "voice", "stage", "forum", "media"])
+  assert.ok(known.has(window.AdminIcon.channel(kind)), kind);
+
 const hardcoded = [];
 css.split("\n").forEach((line, index) => {
   if (/^\s*--[\w-]+\s*:/.test(line)) return; // khai báo token

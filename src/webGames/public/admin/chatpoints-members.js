@@ -3,6 +3,7 @@
 // Tab Thành viên của trang Điểm chat: tìm người, bảng xếp hạng, ngăn chi tiết, hộp chỉnh điểm,
 // lịch sử việc admin đã làm. chatpoints.js gọi window.AdminPointsMembers(ctx).
 window.AdminPointsMembers = (ctx) => {
+  const icon = window.AdminIcon;
   const { el, api, status, ui, compose, roleChip, button, number, time } = ctx;
   const { field, radios } = compose;
   const OPS = [
@@ -128,9 +129,13 @@ window.AdminPointsMembers = (ctx) => {
         const node = button(label, "ghost small", () => loadBoard(page), off);
         pager.append(node);
       };
-      step("← Trước", board.page - 1, board.page <= 1);
+      step([icon("arrow-left"), "Trước"], board.page - 1, board.page <= 1);
       pager.append(el("span", "muted", `Trang ${board.page}/${board.pages}`));
-      step("Sau →", board.page + 1, board.page >= board.pages);
+      step(
+        ["Sau", icon("arrow-right")],
+        board.page + 1,
+        board.page >= board.pages,
+      );
       box.append(pager);
     }
     return box;
@@ -251,14 +256,13 @@ window.AdminPointsMembers = (ctx) => {
     for (const row of member.milestones) {
       const item = el("li");
       const [mark, note] = row.has
-        ? ["✓", row.reached ? "Đã có role" : "Có role dù chưa đủ điểm"]
+        ? ["check", row.reached ? "Đã có role" : "Có role dù chưa đủ điểm"]
         : row.reached
           ? member.plan.add.includes(row.roleId)
-            ? ["!", "Đủ điểm, chưa có role"]
-            : ["✓", "Đã qua mốc"]
-          : ["·", `Còn thiếu ${number(row.points - member.total)} điểm`];
-      const glyph = el("span", "cp-step-mark", mark);
-      glyph.setAttribute("aria-hidden", "true");
+            ? ["triangle-alert", "Đủ điểm, chưa có role"]
+            : ["check", "Đã qua mốc"]
+          : ["circle", `Còn thiếu ${number(row.points - member.total)} điểm`];
+      const glyph = el("span", "cp-step-mark", [icon(mark)]);
       item.append(
         glyph,
         roleChip(
@@ -280,7 +284,7 @@ window.AdminPointsMembers = (ctx) => {
     if (fixes && mode === "live") {
       const sync = button("Gắn role cho đúng mốc", "ghost small", async () => {
         const ok = await ctx.run("/roles/" + member.userId, {});
-        if (ok) status(`✅ Đã cập nhật role của ${nameOf(member)}.`, "ok");
+        if (ok) status(`Đã cập nhật role của ${nameOf(member)}.`, "ok");
         else drawer?.close(); // lỗi hiện ở đầu trang, dưới ngăn này
         await fillDrawer();
       });
@@ -353,7 +357,7 @@ window.AdminPointsMembers = (ctx) => {
       const line = el("p", "cp-change");
       line.append(
         el("span", "muted", number(member.total)),
-        el("span", "", "→"),
+        icon("arrow-right"),
         el("strong", "", number(next)),
         el("span", "muted", `(${signed(next - member.total)})`),
       );
@@ -405,10 +409,7 @@ window.AdminPointsMembers = (ctx) => {
           }),
         });
         close();
-        status(
-          `✅ ${nameOf(member)} hiện có ${number(done.total)} điểm.`,
-          "ok",
-        );
+        status(`${nameOf(member)} hiện có ${number(done.total)} điểm.`, "ok");
         await Promise.all([
           fillDrawer(),
           loadBoard(board?.page),

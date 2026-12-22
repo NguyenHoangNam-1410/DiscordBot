@@ -4,6 +4,7 @@
 // Cả hai là việc chạy nền ở bot, trang hỏi tiến độ định kỳ. chatpoints.js gọi
 // window.AdminPointsTatsu(ctx).
 window.AdminPointsTatsu = (ctx) => {
+  const icon = window.AdminIcon;
   const { $, el, api, status, ui, roleChip, button, number, time } = ctx;
   const POLL_MS = 1_500;
   const VIEWS = ["tatsu", "rewards"];
@@ -52,7 +53,11 @@ window.AdminPointsTatsu = (ctx) => {
   // ---- Các bước nhập -----------------------------------------------------------------
   function step(no, title, state, nodes) {
     const box = el("li", "cp-flow-step cp-flow-" + state);
-    const mark = el("span", "cp-flow-no", state === "done" ? "✓" : String(no));
+    const mark = el(
+      "span",
+      "cp-flow-no",
+      state === "done" ? [icon("check")] : String(no),
+    );
     mark.setAttribute("aria-hidden", "true");
     const body = el("div", "cp-flow-body");
     body.append(el("h4", "", title), ...nodes.filter(Boolean));
@@ -193,7 +198,7 @@ window.AdminPointsTatsu = (ctx) => {
             { keep, at: snapshot.at },
             async ({ result }) => {
               await ctx.reload();
-              status(`✅ Đã nhập điểm của ${number(result)} người.`, "ok");
+              status(`Đã nhập điểm của ${number(result)} người.`, "ok");
             },
           );
         },
@@ -216,7 +221,7 @@ window.AdminPointsTatsu = (ctx) => {
           action("/tatsu/undo", {}, async ({ result }) => {
             await ctx.reload();
             status(
-              `✅ Đã trả lại điểm của ${number(result)} người như trước lần nhập.`,
+              `Đã trả lại điểm của ${number(result)} người như trước lần nhập.`,
               "ok",
             );
           });

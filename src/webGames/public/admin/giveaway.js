@@ -2,6 +2,7 @@
 
 // Tab Giveaway của trang quản trị. app.js gọi window.AdminGiveaway(kit) với các hàm dùng chung.
 window.AdminGiveaway = (kit) => {
+  const icon = window.AdminIcon;
   const { $, el, api, status, rolePicker, roleChip, fold } = kit;
   const LIMITS = {
     title: 255,
@@ -55,7 +56,8 @@ window.AdminGiveaway = (kit) => {
   const channelItems = () =>
     list.channels.map((channel) => ({
       id: channel.id,
-      name: (channel.kind === "announcement" ? "📢 " : "#") + channel.name,
+      name: channel.name,
+      icon: icon.channel(channel.kind),
       color: null,
     }));
 
@@ -73,7 +75,7 @@ window.AdminGiveaway = (kit) => {
     body.replaceChildren();
     const head = el("div", "ga-head");
     head.append(el("h2", "", "Giveaway"));
-    const create = el("button", "primary", "＋ Tạo giveaway");
+    const create = el("button", "primary", [icon("plus"), "Tạo giveaway"]);
     create.type = "button";
     create.addEventListener("click", () => open("new"));
     head.append(create);
@@ -96,15 +98,24 @@ window.AdminGiveaway = (kit) => {
       const info = el("span", "ga-info");
       info.append(el("span", "ga-title", item.title || "Chưa có tiêu đề"));
       const meta = [];
-      if (item.prize) meta.push(`🎁 ${item.prize}`);
+      if (item.prize) meta.push(["gift", item.prize]);
       if (item.status === "running")
-        meta.push(`⏰ ${vnText(item.endsAt)}`, `👥 ${item.entries}`);
+        meta.push(
+          ["clock", vnText(item.endsAt)],
+          ["users", `${item.entries} người tham gia`],
+        );
       if (item.status === "ended")
         meta.push(
-          `🏆 ${item.winnerIds.length}/${item.winners}`,
-          `👥 ${item.entries}`,
+          ["trophy", `${item.winnerIds.length}/${item.winners} người thắng`],
+          ["users", `${item.entries} người tham gia`],
         );
-      info.append(el("span", "muted ga-meta", meta.join(" · ")));
+      info.append(
+        el(
+          "span",
+          "muted ga-meta",
+          meta.map(([glyph, text]) => el("span", "", [icon(glyph), text])),
+        ),
+      );
       row.append(info, badge(item.status));
       row.addEventListener("click", () => open(item.seq));
       items.append(row);
@@ -153,7 +164,7 @@ window.AdminGiveaway = (kit) => {
           body: JSON.stringify({ config: configDraft }),
         });
         configDraft = null;
-        status("✅ Đã lưu cấu hình giveaway.", "ok");
+        status("Đã lưu cấu hình giveaway.", "ok");
         renderList();
       } catch (error) {
         status(error.message, "error");
@@ -215,7 +226,7 @@ window.AdminGiveaway = (kit) => {
           roles: list.roles,
           taken: (item) => item.id === value,
           onChoose: (item) => set(item.id),
-          placeholder: "＋ Tìm role hoặc dán <@&ID>…",
+          placeholder: "Tìm role hoặc dán <@&ID>…",
           ariaLabel: label,
         }),
       );
@@ -251,7 +262,7 @@ window.AdminGiveaway = (kit) => {
                 .slice(0, LIMITS.roles)
                 .sort(),
             ),
-          placeholder: "＋ Tìm role hoặc dán <@&ID>…",
+          placeholder: "Tìm role hoặc dán <@&ID>…",
           ariaLabel: `Thêm ${label.toLowerCase()}`,
         }),
       );
@@ -345,7 +356,7 @@ window.AdminGiveaway = (kit) => {
   function renderEditor() {
     const body = $("giveaway-body");
     body.replaceChildren();
-    const back = el("button", "ghost small", "← Danh sách");
+    const back = el("button", "ghost small", [icon("arrow-left"), "Danh sách"]);
     back.type = "button";
     back.addEventListener("click", () => {
       if (dirty() && !confirm("Bỏ các thay đổi chưa lưu?")) return;
@@ -412,7 +423,7 @@ window.AdminGiveaway = (kit) => {
           },
           placeholder: chosen
             ? "Đổi kênh: tìm tên hoặc dán <#ID>…"
-            : "＋ Tìm kênh hoặc dán <#ID>…",
+            : "Tìm kênh hoặc dán <#ID>…",
           ariaLabel: "Chọn kênh giveaway",
         }),
       );
@@ -689,7 +700,7 @@ window.AdminGiveaway = (kit) => {
         chip.append(img);
       }
       chip.append(el("span", "role-name", user.name));
-      const remove = el("button", "remove", "×");
+      const remove = el("button", "remove", [icon("x")]);
       remove.type = "button";
       remove.setAttribute("aria-label", "Bỏ nhà tài trợ");
       remove.addEventListener("click", () => {
@@ -862,26 +873,26 @@ window.AdminGiveaway = (kit) => {
       save.disabled = busy || (current.id && !dirty());
     }
     if (state === "draft")
-      button("🚀 Bắt đầu ngay", "primary go", async () => {
+      button([icon("rocket"), "Bắt đầu ngay"], "primary go", async () => {
         const channel = channelItems().find(
           (item) => item.id === draft.channelId,
         );
         if (
           !confirm(
-            `Đăng giveaway vào ${channel?.name || "kênh đã chọn"} và ping role đề cập ngay bây giờ?`,
+            `Đăng giveaway vào ${channel ? "#" + channel.name : "kênh đã chọn"} và ping role đề cập ngay bây giờ?`,
           )
         )
           return;
         if (dirty() || !current.id) {
           if (!(await saveDraft({ quiet: true }))) return;
         }
-        await act("start", "🚀 Đã bắt đầu giveaway.");
+        await act("start", "Đã bắt đầu giveaway.");
       });
     if (state === "running") {
       button("Kết thúc ngay", "ghost", async () => {
         if (dirty()) return status("Hãy lưu thay đổi trước.", "error");
         if (confirm("Kết thúc ngay và công bố người thắng?"))
-          await act("end", "✅ Đã kết thúc và công bố kết quả.");
+          await act("end", "Đã kết thúc và công bố kết quả.");
       });
       button("Hủy giveaway", "ghost danger", async () => {
         if (
@@ -905,13 +916,13 @@ window.AdminGiveaway = (kit) => {
       count.value = current.winners || 1;
       count.setAttribute("aria-label", "Số người reroll");
       bar.append(el("span", "muted", "Reroll"), count);
-      button("🔁 Reroll", "primary", async () => {
+      button([icon("refresh-cw"), "Reroll"], "primary", async () => {
         if (
           confirm(
             `Chọn thêm ${count.value} người thắng mới (không trùng người đã thắng)?`,
           )
         )
-          await act("reroll", "🔁 Đã reroll, kết quả đăng ở kênh giveaway.", {
+          await act("reroll", "Đã reroll, kết quả đăng ở kênh giveaway.", {
             count: Number(count.value),
           });
       });
@@ -927,7 +938,7 @@ window.AdminGiveaway = (kit) => {
         body: JSON.stringify({ giveaway: payload() }),
       });
       setCurrent(view);
-      if (!quiet) status("✅ Đã lưu giveaway.", "ok");
+      if (!quiet) status("Đã lưu giveaway.", "ok");
       return true;
     } catch (error) {
       status(error.message, "error");

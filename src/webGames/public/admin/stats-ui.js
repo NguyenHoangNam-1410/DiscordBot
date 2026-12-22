@@ -3,6 +3,7 @@
 // Thành phần dùng chung cho mục Thống kê (Hoạt động, Thành viên, Emoji & sticker, Chatbot):
 // thanh lọc, ô số, thẻ, biểu đồ, tooltip, định dạng. app.js tạo một lần rồi truyền vào từng trang con qua kit.ui.
 window.AdminStatsUi = ({ $, el }) => {
+  const icon = window.AdminIcon;
   const SVG = "http://www.w3.org/2000/svg";
   // Khoảng thời gian chọn ở một trang con được giữ khi sang trang khác (nếu trang đó có khoảng này).
   let sharedRange = null;
@@ -441,7 +442,7 @@ window.AdminStatsUi = ({ $, el }) => {
       chip.append(img);
     }
     chip.append(el("span", "", text));
-    const close = el("button", "st-pill-x", "×");
+    const close = el("button", "st-pill-x", [icon("x")]);
     close.type = "button";
     close.setAttribute("aria-label", "Bỏ lọc");
     close.addEventListener("click", onRemove);

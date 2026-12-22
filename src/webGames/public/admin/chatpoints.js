@@ -4,14 +4,15 @@
 // File này giữ khung trang, bản nháp cấu hình và ba tab đầu; hai tab sau ở chatpoints-members.js
 // và chatpoints-tatsu.js. app.js gọi window.AdminChatPoints(kit).
 window.AdminChatPoints = (kit) => {
+  const icon = window.AdminIcon;
   const { $, el, api, status, rolePicker, roleChip, ui, compose, fold } = kit;
   const { field, radios } = compose;
   const VIEWS = [
-    ["overview", "📊", "Tổng quan"],
-    ["rules", "🧮", "Cách tính"],
-    ["rewards", "🏅", "Role & thông báo"],
-    ["members", "👥", "Thành viên"],
-    ["tatsu", "🔄", "Nhập từ Tatsu"],
+    ["overview", "chart-column", "Tổng quan"],
+    ["rules", "calculator", "Cách tính"],
+    ["rewards", "medal", "Role & thông báo"],
+    ["members", "users", "Thành viên"],
+    ["tatsu", "import", "Nhập từ Tatsu"],
   ];
   // Mục nào của bản nháp thuộc tab nào, để đếm thay đổi và chỉ hiện đúng chỗ.
   const FIELDS = {
@@ -83,7 +84,7 @@ window.AdminChatPoints = (kit) => {
     const dialog = el("dialog", `gc-dialog ${className}`.trim());
     dialog.setAttribute("aria-label", title);
     const head = el("div", "cp-dialog-head");
-    const close = button("×", "gc-chip-x", () => dialog.close());
+    const close = button([icon("x")], "gc-chip-x", () => dialog.close());
     close.setAttribute("aria-label", "Đóng");
     head.append(el("h3", "", title), close);
     const body = el("div", "cp-dialog-body");
@@ -442,7 +443,7 @@ window.AdminChatPoints = (kit) => {
             return;
           run("/clear-voice", {}, async ({ result }) => {
             await reload();
-            status(`✅ Đã gỡ điểm voice của ${number(result)} người.`, "ok");
+            status(`Đã gỡ điểm voice của ${number(result)} người.`, "ok");
           });
         }),
       );
@@ -463,16 +464,18 @@ window.AdminChatPoints = (kit) => {
     return line;
   }
   const isVoice = (channel) => ["voice", "stage"].includes(channel.kind);
-  const channelLabel = (channel) =>
-    (isVoice(channel) ? "🔊 " : "# ") + channel.name;
+  const placeLabel = (kind, name) => [icon(icon.channel(kind)), name];
   // Danh sách đang loại trừ, mỗi mục một dòng, bỏ được ngay tại chỗ.
   function excludedList() {
     const list = el("ul", "cp-excluded");
-    const add = (id, name, note) => {
+    const add = (id, kind, name, note) => {
       const line = el("li");
       const text = el("span", "cp-excluded-name");
-      text.append(el("strong", "", name), el("span", "muted", note));
-      const remove = button("×", "gc-chip-x", () => {
+      text.append(
+        el("strong", "", placeLabel(kind, name)),
+        el("span", "muted", note),
+      );
+      const remove = button([icon("x")], "gc-chip-x", () => {
         draft.noChannels = draft.noChannels.filter((other) => other !== id);
         render();
       });
@@ -484,12 +487,13 @@ window.AdminChatPoints = (kit) => {
       if (group.id && draft.noChannels.includes(group.id))
         add(
           group.id,
-          `📁 ${group.name}`,
+          "category",
+          group.name,
           `Cả category, ${group.channels.length} kênh và kênh tạo sau này`,
         );
       for (const channel of group.channels)
         if (draft.noChannels.includes(channel.id))
-          add(channel.id, channelLabel(channel), group.name);
+          add(channel.id, channel.kind, channel.name, group.name);
     }
     return list;
   }
@@ -552,11 +556,15 @@ window.AdminChatPoints = (kit) => {
         const node = el("div", "cp-group");
         const head = el("div", "cp-group-head");
         head.dataset.id = key;
-        const toggle = button(open ? "▾" : "▸", "cp-toggle", () => {
-          if (opened.has(key)) opened.delete(key);
-          else opened.add(key);
-          draw(`[data-id="${key}"] .cp-toggle`);
-        });
+        const toggle = button(
+          [icon(open ? "chevron-down" : "chevron-right")],
+          "cp-toggle",
+          () => {
+            if (opened.has(key)) opened.delete(key);
+            else opened.add(key);
+            draw(`[data-id="${key}"] .cp-toggle`);
+          },
+        );
         toggle.setAttribute("aria-expanded", String(open));
         toggle.setAttribute("aria-label", `Các kênh trong ${group.name}`);
         head.append(toggle);
@@ -583,7 +591,7 @@ window.AdminChatPoints = (kit) => {
           const list = el("div", "cp-channels");
           for (const channel of shown) {
             const line = check(
-              channelLabel(channel),
+              placeLabel(channel.kind, channel.name),
               whole || chosen.has(channel.id),
               whole,
               (on) => {
@@ -650,7 +658,7 @@ window.AdminChatPoints = (kit) => {
         }),
       );
     const pick = button(
-      "＋ Chọn kênh hoặc category",
+      [icon("plus"), "Chọn kênh hoặc category"],
       "ghost small",
       pickChannels,
     );
@@ -671,7 +679,7 @@ window.AdminChatPoints = (kit) => {
             draft.noRoles.push(role.id);
             render();
           },
-          placeholder: "＋ Thêm role…",
+          placeholder: "Thêm role…",
           ariaLabel: "Thêm role không được tính điểm",
           refocus: false,
         }),
@@ -816,7 +824,9 @@ window.AdminChatPoints = (kit) => {
       box.append(list);
     } else box.append(ui.empty("Chưa có mốc nào."));
     if (draft.rewards.length < data.limits.rewards) {
-      const add = button("＋ Thêm mốc", "ghost small", () => editReward());
+      const add = button([icon("plus"), "Thêm mốc"], "ghost small", () =>
+        editReward(),
+      );
       add.classList.add("cp-pick");
       box.append(add);
     }
@@ -984,7 +994,7 @@ window.AdminChatPoints = (kit) => {
     }
     run("", draft, (next) => {
       take(next);
-      status("✅ Đã lưu cấu hình điểm chat.", "ok");
+      status("Đã lưu cấu hình điểm chat.", "ok");
     });
   }
   function undo() {
@@ -1033,16 +1043,14 @@ window.AdminChatPoints = (kit) => {
     const tabs = el("div", "filters gc-tabs");
     tabs.setAttribute("role", "tablist");
     tabs.setAttribute("aria-label", "Các phần của Điểm chat");
-    VIEWS.forEach(([key, icon, label], position) => {
+    VIEWS.forEach(([key, glyph, label], position) => {
       const tab = el("button", "chip");
       tab.type = "button";
       tab.id = `cp-tab-${key}`;
       tab.dataset.view = key;
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-controls", "cp-content");
-      const glyph = el("span", "", icon);
-      glyph.setAttribute("aria-hidden", "true");
-      tab.append(glyph, el("span", "", label), el("span", "gc-count"));
+      tab.append(icon(glyph), el("span", "", label), el("span", "gc-count"));
       tab.addEventListener("click", () => openView(key));
       tab.addEventListener("keydown", (event) => {
         const last = VIEWS.length - 1;

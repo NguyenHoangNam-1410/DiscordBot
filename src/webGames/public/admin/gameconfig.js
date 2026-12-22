@@ -3,30 +3,31 @@
 // Trang "Cấu hình lệnh": năm tab con dùng chung một bản nháp, ô tìm và thanh lưu.
 // Mục game đọc/ghi qua /game-config (chung dịch vụ với lệnh /game); tự đổi link qua /commands.
 window.AdminGameConfig = (kit) => {
+  const icon = window.AdminIcon;
   const { $, el, api, status, rolePicker, roleChip, fold, setPath } = kit;
 
   const VIEWS = [
-    ["utilities", "🔗", "Tiện ích"],
-    ["games", "🎮", "Trò chơi"],
-    ["economy", "💰", "Kinh tế"],
-    ["gacha", "🎲", "Gacha"],
-    ["chatbot", "🤖", "Chatbot AI"],
+    ["utilities", "link", "Tiện ích"],
+    ["games", "gamepad-2", "Trò chơi"],
+    ["economy", "coins", "Kinh tế"],
+    ["gacha", "sparkles", "Gacha"],
+    ["chatbot", "bot", "Chatbot AI"],
   ];
   const VIEW_LABEL = Object.fromEntries(
     VIEWS.map(([key, , label]) => [key, label]),
   );
   const GAME_ICONS = {
-    baucua: "🦀",
-    taixiu: "🎯",
-    chinchiro: "🎲",
-    blackjack: "🃏",
-    poker: "♠️",
-    duangua: "🏇",
-    mines: "💣",
-    hardcore: "🏕️",
-    vuatiengviet: "📖",
-    covua: "♟️",
-    2048: "🔢",
+    baucua: "fish",
+    taixiu: "dice-5",
+    chinchiro: "dices",
+    blackjack: "spade",
+    poker: "club",
+    duangua: "flag",
+    mines: "bomb",
+    hardcore: "tent",
+    vuatiengviet: "book-open",
+    covua: "chess-knight",
+    2048: "grid-2x2",
   };
   // Mục riêng của một game nhưng nằm ở nhóm phần thưởng: hiện cả trong bảng của game đó.
   const GAME_EXTRAS = {
@@ -291,7 +292,11 @@ window.AdminGameConfig = (kit) => {
     const old = cmds.embed;
     const onOff = (on) => (on === false ? "Tắt" : on ? "Bật" : "Tắt");
     const names = (list) =>
-      list.map((id) => embedPlaces().find((x) => x.id === id)?.name || id);
+      list.map((id) => {
+        const place = embedPlaces().find((x) => x.id === id);
+        if (!place) return id;
+        return (place.icon === "folder" ? "" : "#") + place.name;
+      });
     const list = [];
     const add = (name, before, after, undo) =>
       before !== after && list.push({ name, before, after, undo });
@@ -389,7 +394,7 @@ window.AdminGameConfig = (kit) => {
     box.append(head);
     return box;
   }
-  // Khung một dòng: tên, ô nhập, trạng thái, ↺ và phần giải thích mở khi cần.
+  // Khung một dòng: tên, ô nhập, trạng thái, nút về mặc định và phần giải thích mở khi cần.
   // paint() chạy lại mỗi khi bản nháp đổi, không vẽ lại dòng nên không mất con trỏ.
   function fieldRow(item, control, { label, note, swatch, paint } = {}) {
     const name = label || item.label;
@@ -437,7 +442,7 @@ window.AdminGameConfig = (kit) => {
     const wrap = el("div", "gc-control");
     const state = el("span", "gc-state");
     const back = button(
-      "↺",
+      [icon("rotate-ccw")],
       "gc-reset",
       () => {
         reset(item);
@@ -495,14 +500,16 @@ window.AdminGameConfig = (kit) => {
   const embedPlaces = () => [
     ...cmds.categories.map((category) => ({
       id: category.id,
-      name: "📁 " + category.name,
+      name: category.name,
+      icon: "folder",
       color: null,
     })),
     ...cmds.channels
       .filter((channel) => channel.kind !== "voice" && channel.kind !== "stage")
       .map((channel) => ({
         id: channel.id,
-        name: "#" + channel.name,
+        name: channel.name,
+        icon: icon.channel(channel.kind),
         color: null,
       })),
   ];
@@ -593,7 +600,7 @@ window.AdminGameConfig = (kit) => {
           embed.channels = [...embed.channels, item.id].sort();
           render();
         },
-        placeholder: "＋ Tìm kênh hoặc danh mục…",
+        placeholder: "Tìm kênh hoặc danh mục…",
         ariaLabel: "Thêm kênh cho tự đổi link",
         emptyAll: "Đã chọn tất cả.",
       }),
@@ -630,7 +637,7 @@ window.AdminGameConfig = (kit) => {
     };
     for (const id of ids) {
       const chip = el("span", "gc-chip", channelName(id));
-      const remove = button("×", "gc-chip-x", () =>
+      const remove = button([icon("x")], "gc-chip-x", () =>
         commit(ids.filter((other) => other !== id)),
       );
       remove.setAttribute("aria-label", `Gỡ ${channelName(id)}`);
@@ -752,16 +759,15 @@ window.AdminGameConfig = (kit) => {
         line.append(cell);
       }
       const name = el("td", "gc-game-name");
-      const icon = el("span", "gc-game-icon", GAME_ICONS[game] || "🎮");
-      icon.setAttribute("aria-hidden", "true");
+      const glyph = icon(GAME_ICONS[game] || "gamepad-2", "gc-game-icon");
       const mark = el("span", "gc-mark");
-      name.append(icon, el("span", "", row.label), mark);
+      name.append(glyph, el("span", "", row.label), mark);
       const state = el("td");
       const badge = el("span", "gc-badge");
       state.append(badge);
       const places = el("td", "gc-places");
       const gear = button(
-        "⚙️",
+        [icon("settings")],
         "gc-gear",
         () => {
           openGame = open ? null : game;
@@ -815,7 +821,7 @@ window.AdminGameConfig = (kit) => {
   function gamesView() {
     const box = card(
       "Danh sách trò chơi",
-      "Bấm ⚙️ để chỉnh bảo trì, kênh, mức cược và phần thưởng riêng của từng game.",
+      "Bấm nút bánh răng để chỉnh bảo trì, kênh, mức cược và phần thưởng riêng của từng game.",
     );
     const tools = el("div", "gc-tools");
     const search = el("input", "st-select gc-game-search");
@@ -989,7 +995,7 @@ window.AdminGameConfig = (kit) => {
         ),
       );
       for (const text of rateWarnings(rows))
-        wrap.append(el("p", "gc-warning", `⚠️ ${text}`));
+        wrap.append(el("p", "gc-warning", [icon("triangle-alert"), text]));
     };
     update();
     updates.push(update);
@@ -1110,7 +1116,7 @@ window.AdminGameConfig = (kit) => {
     const state = el("ul", "gc-status");
     const line = (text, ok) =>
       state.append(
-        el("li", ok ? "gc-ok" : "gc-bad", `${ok ? "✓" : "✗"} ${text}`),
+        el("li", ok ? "gc-ok" : "gc-bad", [icon(ok ? "check" : "x"), text]),
       );
     line(
       info.keyConfigured ? "Đã có khóa API" : "Chưa có khóa API",
@@ -1150,13 +1156,12 @@ window.AdminGameConfig = (kit) => {
     if (aiTest?.error) result.append(el("p", "gc-error", aiTest.error));
     for (const row of aiTest?.results || [])
       result.append(
-        el(
-          "p",
-          row.ok ? "gc-ok" : "gc-bad",
+        el("p", row.ok ? "gc-ok" : "gc-bad", [
+          icon(row.ok ? "check" : "x"),
           row.ok
-            ? `✓ ${row.model}: hoạt động, trả lời sau ${number(Math.round(row.ms / 100) / 10)} giây`
-            : `✗ ${row.model}: ${TEST_REASONS[row.reason] || "lỗi"}${row.status ? ` (mã ${row.status})` : ""}`,
-        ),
+            ? `${row.model}: hoạt động, trả lời sau ${number(Math.round(row.ms / 100) / 10)} giây`
+            : `${row.model}: ${TEST_REASONS[row.reason] || "lỗi"}${row.status ? ` (mã ${row.status})` : ""}`,
+        ]),
       );
     box.append(state, line2, result, providerRow());
     box.append(modelInput("main"), modelInput("backup"));
@@ -1253,7 +1258,7 @@ window.AdminGameConfig = (kit) => {
   function searchView() {
     const test = matcher(query);
     const sections = [];
-    for (const [key, icon, label] of VIEWS) {
+    for (const [key, glyph, label] of VIEWS) {
       const nodes = [];
       if (key === "utilities") {
         if (
@@ -1264,7 +1269,7 @@ window.AdminGameConfig = (kit) => {
         )
           nodes.push(embedCard());
       } else {
-        const box = card(`${icon} ${label}`);
+        const box = card([icon(glyph), label]);
         const games =
           key === "games"
             ? data.maintenance.filter((row) =>
@@ -1338,7 +1343,7 @@ window.AdminGameConfig = (kit) => {
           }),
         );
       status(
-        `✅ Đã lưu${group ? ` tab ${VIEW_LABEL[group]}` : " cấu hình"}. Áp dụng ngay.`,
+        `Đã lưu${group ? ` tab ${VIEW_LABEL[group]}` : " cấu hình"}. Áp dụng ngay.`,
         "ok",
       );
     } catch (error) {
@@ -1364,11 +1369,11 @@ window.AdminGameConfig = (kit) => {
     if (!list.length) return dialog.close();
     const body = dialog.querySelector(".gc-review");
     body.replaceChildren();
-    for (const [key, icon, label] of VIEWS) {
+    for (const [key, glyph, label] of VIEWS) {
       const rows = list.filter((row) => row.view === key);
       if (!rows.length) continue;
       const head = el("div", "gc-review-head");
-      head.append(el("h4", "", `${icon} ${label}`));
+      head.append(el("h4", "", [icon(glyph), label]));
       const only = button(
         `Lưu tab ${label}`,
         "ghost small",
@@ -1440,15 +1445,13 @@ window.AdminGameConfig = (kit) => {
     const tabs = el("div", "filters gc-tabs");
     tabs.setAttribute("role", "tablist");
     tabs.setAttribute("aria-label", "Nhóm cấu hình");
-    VIEWS.forEach(([key, icon, label], position) => {
+    VIEWS.forEach(([key, glyph, label], position) => {
       const tab = button("", "chip", () => openView(key));
       tab.id = `gc-tab-${key}`;
       tab.dataset.view = key;
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-controls", "gc-content");
-      const glyph = el("span", "", icon);
-      glyph.setAttribute("aria-hidden", "true");
-      tab.append(glyph, el("span", "", label), el("span", "gc-count"));
+      tab.append(icon(glyph), el("span", "", label), el("span", "gc-count"));
       tab.addEventListener("keydown", (event) => {
         const last = VIEWS.length - 1;
         const next = {
