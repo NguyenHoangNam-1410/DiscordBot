@@ -196,27 +196,55 @@ window.AdminBooster = (kit) => {
       root.append(label);
     }
     const band = plotW / Math.max(1, points.length);
-    const barW = Math.max(2, Math.min(24, band * 0.7));
+    const x = (index) => left + band * index + band / 2;
+    // Hai đường tách rời: phần ước tính đếm số người, phần thực tế đếm số boost.
+    for (const estimated of [true, false]) {
+      const line = points
+        .map((point, index) => ({ ...point, at: [x(index), y(point.count)] }))
+        .filter((point) => point.estimated === estimated)
+        .map((point) => point.at);
+      if (!line.length) continue;
+      const path = line.map((at) => at.join(",")).join(" ");
+      if (!estimated && line.length > 1)
+        root.append(
+          svg("polygon", {
+            points: `${line[0][0]},${y(0)} ${path} ${line.at(-1)[0]},${y(0)}`,
+            class: "mb-area",
+          }),
+        );
+      if (line.length > 1)
+        root.append(
+          svg("polyline", {
+            points: path,
+            class: estimated ? "bo-estimated-line" : "mb-line",
+          }),
+        );
+      // Ít điểm thì chấm từng điểm; nhiều điểm chỉ chấm giá trị mới nhất.
+      const dots = estimated
+        ? line.length === 1
+          ? line
+          : []
+        : line.length < 40
+          ? line
+          : [line.at(-1)];
+      for (const [cx, cy] of dots)
+        root.append(
+          svg("circle", {
+            cx,
+            cy,
+            r: 3,
+            class: estimated ? "bo-estimated" : "mb-dot",
+          }),
+        );
+    }
     const every = Math.max(
       1,
       Math.ceil(points.length / Math.floor(plotW / 56)),
     );
     points.forEach((point, index) => {
-      const cx = left + band * index + band / 2;
-      if (point.count)
-        root.append(
-          svg("rect", {
-            x: cx - barW / 2,
-            y: y(point.count),
-            width: barW,
-            height: top + plotH - y(point.count),
-            rx: Math.min(2, barW / 3),
-            class: "st-bar " + (point.estimated ? "bo-estimated" : "k-unicode"),
-          }),
-        );
       if (index % every === 0) {
         const label = svg("text", {
-          x: cx,
+          x: x(index),
           y: height - 6,
           "text-anchor": "middle",
           class: "st-tick",
@@ -276,8 +304,8 @@ window.AdminBooster = (kit) => {
     const box = card(
       "Số boost theo thời gian",
       data.firstSnapshot
-        ? `Số liệu thực tế từ ${date(data.firstSnapshot)}; trước đó ước tính từ ngày bắt đầu boost của những người đang boost.`
-        : "Chưa có số liệu thực tế; cột xám ước tính từ ngày bắt đầu boost của những người đang boost.",
+        ? `Số liệu thực tế từ ${date(data.firstSnapshot)}; đường xám trước đó ước tính từ ngày bắt đầu boost của những người đang boost.`
+        : "Chưa có số liệu thực tế; đường xám ước tính từ ngày bắt đầu boost của những người đang boost.",
     );
     const tools = el("div", "bo-chart-tools");
     const legend = el("div", "st-legend");

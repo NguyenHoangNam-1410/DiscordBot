@@ -3,7 +3,7 @@
 ## Admin (`/admin web` → Booster)
 
 - **Tổng quan**: số boost, level, còn dư bao nhiêu boost trước khi tụt level, cần thêm bao nhiêu để lên level kế, số người đang boost, thanh mốc Level 1/2/3 (2/7/14 boost).
-- **Biểu đồ**: số boost theo ngày (tuần nếu khoảng dài), có đường mốc level. Số liệu thực tế bắt đầu từ khi bật tính năng; trước đó cột xám ước tính từ ngày bắt đầu boost của những người **đang** boost (thiếu người đã ngừng và lượt boost chồng).
+- **Biểu đồ đường**: số boost theo ngày (tuần nếu khoảng dài), có đường mốc level. Số liệu thực tế bắt đầu từ khi bật tính năng; trước đó đường xám ước tính từ ngày bắt đầu boost của những người **đang** boost (thiếu người đã ngừng và lượt boost chồng).
 - **Danh sách Booster**: ngày bắt đầu boost, số lượt boost ghi nhận được (từ tin hệ thống, kể từ khi bật), role riêng (màu, icon), icon chờ duyệt (Duyệt/Từ chối), nút Gỡ role. Người đã ngừng boost hiện kèm giờ bot sẽ gỡ role.
 - **Thư cảm ơn**: kênh và/hoặc DM, mẫu nội dung với biến `{user}` (ping), `{name}`, `{server}`, `{count}`, `{level}`; nút gửi thử với tài khoản của admin. Mỗi người chỉ được cảm ơn 1 lần trong 10 phút (boost nhiều lượt cùng lúc không bị spam).
 - **Báo mất boost**: khi số boost giảm (kèm cảnh báo tụt level) và khi một người ngừng boost.
