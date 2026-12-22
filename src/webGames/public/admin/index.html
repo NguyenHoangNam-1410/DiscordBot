@@ -24,6 +24,12 @@
         </div>
       </div>
       <button type="button" class="ghost" id="logout" hidden>Đăng xuất</button>
+      <div
+        class="loadbar"
+        id="loadbar"
+        role="progressbar"
+        aria-label="Đang tải"
+      ></div>
     </header>
 
     <div class="layout">
@@ -131,9 +137,12 @@
       </nav>
 
       <main>
-        <section class="notice" id="status" role="status" aria-live="polite">
-          Đang kiểm tra quyền admin…
-        </section>
+        <section
+          class="notice"
+          id="status"
+          role="status"
+          aria-live="polite"
+        ></section>
 
         <section class="st-card login" id="login-panel" hidden></section>
 

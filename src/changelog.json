@@ -1,5 +1,16 @@
 [
   {
+    "id": "cefac70a-f438-4599-bc9b-d2515936da25",
+    "updatedAt": "2026-12-22T14:05:59.548Z",
+    "auditedAt": "2026-12-22T14:05:59.548Z",
+    "title": "Vệt đang tải trên admin web",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Khi admin web đang tải hoặc đang lưu, một vệt chạy ngang dưới thanh trên cùng thay cho ô chữ Đang tải."
+    ]
+  },
+  {
     "id": "c16ce680-84a3-4bec-b054-a25854b8bdba",
     "updatedAt": "2026-12-22T13:54:14.281Z",
     "auditedAt": "2026-12-22T13:54:14.281Z",
