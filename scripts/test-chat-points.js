@@ -401,26 +401,26 @@ for (const channel of channels.values())
       .flatMap((line) => line.components)
       .map((item) => item.data);
   const all = buttons(top);
-  assert.equal(new Set(all.map((item) => item.custom_id)).size, 6);
+  assert.equal(new Set(all.map((item) => item.custom_id)).size, 3);
   assert.deepEqual(
-    all.map((item) => [item.label, Boolean(item.disabled)]),
-    [
-      ["« Đầu", true],
-      ["‹ Trước", true],
-      ["Trang 1/3", false],
-      ["Sau ›", false],
-      ["Cuối »", false],
-      ["Hạng của tôi (trang 1)", true],
-    ],
+    all.map((item) => item.label),
+    ["‹ Trước", "Trang 1/3", "Sau ›"],
   );
-  const press = (index) =>
-    run(interaction("", { customId: all[index].custom_id }), "handleButton");
-  assert.equal(buttons(await press(3))[2].label, "Trang 2/3");
-  const lastPage = await press(4);
-  assert.equal(buttons(lastPage)[2].label, "Trang 3/3");
+  assert.ok(all.every((item) => !item.disabled));
+  assert.equal(top.embeds[0].data.footer, undefined);
+  const press = (payload, index) =>
+    run(
+      interaction("", { customId: buttons(payload)[index].custom_id }),
+      "handleButton",
+    );
+  // Vòng tròn: trước trang 1 là trang cuối và ngược lại.
+  assert.equal(buttons(await press(top, 2))[1].label, "Trang 2/3");
+  const lastPage = await press(top, 0);
+  assert.equal(buttons(lastPage)[1].label, "Trang 3/3");
   assert.deepEqual(lastPage.attachments, [], "bỏ ảnh trang trước");
+  assert.equal(buttons(await press(lastPage, 2))[1].label, "Trang 1/3");
   // Nhập số trang.
-  const ask = interaction("", { customId: all[2].custom_id });
+  const ask = interaction("", { customId: all[1].custom_id });
   let modal = null;
   ask.showModal = async (value) => (modal = value.toJSON());
   await command.handleButton(ask);
@@ -429,14 +429,9 @@ for (const channel of channels.values())
     call.fields = { getTextInputValue: () => value };
     return run(call, "handleButton");
   };
-  assert.equal(buttons(await jump(" 2 "))[2].label, "Trang 2/3");
-  assert.equal(buttons(await jump("99"))[2].label, "Trang 3/3");
+  assert.equal(buttons(await jump(" 2 "))[1].label, "Trang 2/3");
+  assert.equal(buttons(await jump("99"))[1].label, "Trang 3/3");
   assert.match((await jump("abc")).content, /từ 1 tới 3/);
-  // Bằng điểm ở ranh giới trang: nút "Hạng của tôi" vẫn tới đúng trang.
-  assert.deepEqual(
-    [store.position(GUILD, A), store.position(GUILD, C)],
-    [0, 2],
-  );
   // Tiến độ tính từ mốc trước tới mốc sau; hết mốc thì không còn mốc kế.
   const at = (total) => progressOf(total, [bronze, gold]);
   assert.equal(at(15).ratio, 0.5);

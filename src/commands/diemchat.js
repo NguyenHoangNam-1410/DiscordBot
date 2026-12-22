@@ -82,15 +82,7 @@ async function board(guild, viewerId, wanted) {
       name: guild.name,
       iconURL: guild.iconURL?.({ size: 64 }) || undefined,
     })
-    .setTitle(`${label(config)} · Bảng xếp hạng`.slice(0, 256))
-    .setFooter({
-      text: [
-        `${number(people)} người`,
-        ...(config.rewards.length
-          ? ["Phần nền tô màu: tiến độ tới mốc role kế tiếp"]
-          : []),
-      ].join(" · "),
-    });
+    .setTitle(`${label(config)} · Bảng xếp hạng`.slice(0, 256));
   const files = [];
   const list = entries.map((row) => {
     const name = row.gone ? "Đã rời server" : row.name;
@@ -120,16 +112,14 @@ async function board(guild, viewerId, wanted) {
       .setLabel(text)
       .setStyle(style)
       .setDisabled(disabled);
-  const place = store.position(guild.id, viewerId);
-  const myPage = place == null ? null : Math.floor(place / PAGE_SIZE) + 1;
   return {
     embeds: [embed],
     files,
     attachments: [], // bỏ ảnh của trang trước khi chuyển trang
     components: [
       new ActionRowBuilder().addComponents(
-        button("first", "« Đầu", 1, page === 1),
-        button("prev", "‹ Trước", page - 1, page === 1),
+        // Vòng tròn: trước trang 1 là trang cuối, sau trang cuối là trang 1.
+        button("prev", "‹ Trước", page === 1 ? pages : page - 1, pages === 1),
         button(
           "jump",
           `Trang ${page}/${pages}`,
@@ -137,16 +127,7 @@ async function board(guild, viewerId, wanted) {
           pages === 1,
           ButtonStyle.Primary,
         ),
-        button("next", "Sau ›", page + 1, page === pages),
-        button("last", "Cuối »", pages, page === pages),
-      ),
-      new ActionRowBuilder().addComponents(
-        button(
-          "mine",
-          myPage ? `Hạng của tôi (trang ${myPage})` : "Hạng của tôi",
-          myPage || 1,
-          !myPage || myPage === page,
-        ),
+        button("next", "Sau ›", page === pages ? 1 : page + 1, pages === 1),
       ),
     ],
     allowedMentions: { parse: [] },
