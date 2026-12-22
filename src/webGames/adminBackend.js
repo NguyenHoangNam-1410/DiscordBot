@@ -4,6 +4,10 @@
 const { PermissionFlagsBits } = require("discord.js");
 const blocks = require("../services/channelBlockService");
 const permissions = require("../services/permissionService");
+const {
+  hasStaffPermission,
+  selfAssignProblem,
+} = require("../services/roleSafety");
 
 function createAdminBackend(
   client,
@@ -16,6 +20,7 @@ function createAdminBackend(
     activity = null,
     chatbotReport = null,
     announce = null,
+    reactionRole = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -30,6 +35,8 @@ function createAdminBackend(
     memberStats || require("../memberStats/service").memberStats();
   const announceService = () =>
     announce || require("../announce/service").announcements({ db });
+  const reactionRoleService = () =>
+    reactionRole || require("../reactionRoles/service").reactionRoles();
   const chatbotReports = () =>
     (chatbotReport ||=
       require("../services/chatbotReportService").createChatbotReport({
@@ -233,26 +240,12 @@ function createAdminBackend(
       }
     return permissions.setGrants(guild.id, grants, userId, db);
   }
-  // Role mute không được mang quyền quản trị: người có quyền mute sẽ gắn được role này cho người khác.
-  const DANGEROUS = [
-    "Administrator",
-    "ManageGuild",
-    "ManageRoles",
-    "ManageChannels",
-    "BanMembers",
-    "KickMembers",
-    "ModerateMembers",
-    "ManageMessages",
-    "ManageWebhooks",
-    "MentionEveryone",
-  ];
   function muteRoleOptions(guild) {
     const botTop = guild.members.me?.roles?.highest?.position ?? 0;
     return assignableRoles(guild).map((role) => {
       const source = guild.roles.cache.get(role.id);
-      const risky = DANGEROUS.some((flag) =>
-        source.permissions?.has?.(PermissionFlagsBits[flag]),
-      );
+      // Người có quyền mute sẽ gắn được role này cho người khác.
+      const risky = hasStaffPermission(source);
       const aboveBot = role.position >= botTop;
       return {
         ...role,
@@ -806,6 +799,18 @@ function createAdminBackend(
       }));
   }
   // ---- Thông báo ------------------------------------------------------------------
+  function composeChannels(guild) {
+    return blocks
+      .listGuildChannels(guild, db)
+      .channels.map(({ id, name, kind, botCanSend, blocked }) => ({
+        id,
+        name,
+        kind,
+        botCanSend,
+        blocked,
+        postable: ["text", "announcement"].includes(kind),
+      }));
+  }
   function getAnnounce(guildId) {
     const guild = guildOf(guildId);
     const mod = require("../serverLog/store")
@@ -814,16 +819,7 @@ function createAdminBackend(
     return {
       guild: { id: guild.id, name: guild.name },
       limits: require("../announce/service").LIMITS,
-      channels: blocks
-        .listGuildChannels(guild, db)
-        .channels.map(({ id, name, kind, botCanSend, blocked }) => ({
-          id,
-          name,
-          kind,
-          botCanSend,
-          blocked,
-          postable: ["text", "announcement"].includes(kind),
-        })),
+      channels: composeChannels(guild),
       roles: assignableRoles(guild).map(({ id, name, color }) => ({
         id,
         name,
@@ -835,6 +831,51 @@ function createAdminBackend(
   }
   function sendAnnounce(guildId, input, userId) {
     return announceService().send(guildOf(guildId), input, userId);
+  }
+  // ---- Reaction role --------------------------------------------------------------
+  function getReactionRoles(guildId) {
+    const guild = guildOf(guildId);
+    const { store } = reactionRoleService();
+    return {
+      guild: { id: guild.id, name: guild.name },
+      limits: require("../reactionRoles/service").LIMITS,
+      canManageRoles: Boolean(
+        guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles),
+      ),
+      channels: composeChannels(guild),
+      roles: assignableRoles(guild).map(({ id, name, color }) => ({
+        id,
+        name,
+        color,
+        problem: selfAssignProblem(guild, guild.roles.cache.get(id), db),
+      })),
+      emojis: serverEmojis(guild),
+      panels: store.list(guild.id).map((panel) => ({
+        id: panel.id,
+        channelId: panel.channelId,
+        messageId: panel.messageId,
+        title: panel.title,
+        description: panel.description,
+        color: "#" + panel.color.toString(16).padStart(6, "0"),
+        mode: panel.mode,
+        items: panel.items,
+        live: Boolean(
+          panel.messageId && guild.channels.cache.has(panel.channelId),
+        ),
+      })),
+    };
+  }
+  async function saveReactionRole(guildId, id, input) {
+    const { panel, warnings } = await reactionRoleService().save(
+      guildOf(guildId),
+      input,
+      id,
+    );
+    return { ...getReactionRoles(guildId), savedId: panel.id, warnings };
+  }
+  async function removeReactionRole(guildId, id) {
+    await reactionRoleService().remove(guildOf(guildId), id);
+    return getReactionRoles(guildId);
   }
   // ---- Booster ----------------------------------------------------------------
   async function getBooster(guildId, days) {
@@ -904,6 +945,9 @@ function createAdminBackend(
   }
   return {
     getAnnounce,
+    getReactionRoles,
+    saveReactionRole,
+    removeReactionRole,
     sendAnnounce,
     getBooster,
     setBooster,

@@ -3,7 +3,7 @@
 // Thông báo: admin soạn trên web, bot đăng vào kênh. Người gửi chỉ được ghi ở Mod log,
 // không có trên tin đăng.
 const { PermissionFlagsBits } = require("discord.js");
-const blocks = require("../services/channelBlockService");
+const { fail, prepareText, parseColor, postChannel } = require("./post");
 
 const LIMITS = Object.freeze({
   title: 256,
@@ -15,28 +15,6 @@ const DEFAULT_COLOR = 0x5865f2;
 const COOLDOWN_MS = 5000;
 const STYLES = ["message", "dialog"];
 const PINGS = ["none", "here", "everyone", "roles"];
-
-const fail = (message, httpStatus = 400) =>
-  Object.assign(new Error(message), { httpStatus });
-
-// ":ten:" → "<:ten:ID>" nếu server có emoji đó; @everyone/@here gõ trong nội dung không ping
-// (chỉ mục Ping mới ping), nên chèn ký tự ẩn để Discord không hiểu là lời gọi.
-function prepareText(guild, text) {
-  return String(text ?? "")
-    .replace(/\r\n?/g, "\n")
-    .replace(
-      /(<a?:\w{2,32}:\d+>)|:([\w~]{2,32}):/g,
-      (all, full, name) =>
-        full ||
-        String(
-          guild.emojis?.cache?.find?.(
-            (emoji) => emoji.name === name && emoji.available !== false,
-          ) || all,
-        ),
-    )
-    .replace(/@(everyone|here)/g, "@\u200b$1")
-    .trim();
-}
 
 function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
   let onSentListener = null;
@@ -50,27 +28,10 @@ function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
     const ping = PINGS.includes(input.ping) ? input.ping : null;
     if (!style || !ping) throw fail("Dữ liệu thông báo không hợp lệ.");
 
-    const channel = guild.channels.cache.get(String(input.channelId || ""));
-    if (!channel) throw fail("Hãy chọn kênh đăng.");
-    const kind = blocks
-      .listGuildChannels(guild, db)
-      .channels.find((item) => item.id === channel.id)?.kind;
-    if (!["text", "announcement"].includes(kind))
-      throw fail("Chỉ đăng được vào kênh chat hoặc kênh thông báo.");
-    if (blocks.isChannelBlocked(channel, db))
-      throw fail("Kênh này đang chặn bot. Bỏ chặn ở mục Kênh chặn bot trước.");
-
-    const permissions = guild.members.me
-      ? channel.permissionsFor(guild.members.me)
-      : null;
-    const can = (flag) => !permissions || permissions.has(flag);
-    if (
-      !can(PermissionFlagsBits.ViewChannel) ||
-      !can(PermissionFlagsBits.SendMessages)
-    )
-      throw fail("Bot không có quyền gửi tin ở kênh này.");
-    if (style === "dialog" && !can(PermissionFlagsBits.EmbedLinks))
-      throw fail("Bot thiếu quyền Embed Links ở kênh này.");
+    const { channel, can } = postChannel(guild, input.channelId, {
+      db,
+      embed: style === "dialog",
+    });
 
     let pingText = "";
     let roles = [];
@@ -119,7 +80,7 @@ function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
         throw fail(`Tiêu đề tối đa ${LIMITS.title} ký tự (kể cả mã emoji).`);
       if (text.length > LIMITS.dialog)
         throw fail(`Nội dung tối đa ${LIMITS.dialog} ký tự (kể cả mã emoji).`);
-      const color = input.color == null ? DEFAULT_COLOR : hex(input.color);
+      const color = parseColor(input.color, DEFAULT_COLOR);
       const embed = { color };
       if (title) embed.title = title;
       if (text) embed.description = text;
@@ -134,11 +95,6 @@ function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
       payload = { content, allowedMentions };
     }
     return { channel, style, pingText, title, text, payload };
-  }
-  function hex(value) {
-    const match = /^#([0-9a-f]{6})$/i.exec(String(value));
-    if (!match) throw fail("Màu không hợp lệ.");
-    return parseInt(match[1], 16);
   }
 
   async function send(guild, input, userId) {

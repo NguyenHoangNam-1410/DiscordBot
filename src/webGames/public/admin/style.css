@@ -1460,6 +1460,52 @@ button[aria-busy="true"]:disabled {
   cursor: pointer;
 }
 
+/* Reaction role */
+.rr-rows {
+  display: grid;
+  gap: var(--space-8);
+}
+.rr-row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-8);
+}
+.rr-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.rr-role .role-picker {
+  flex: 1;
+  margin: 0;
+  max-width: none;
+}
+.rr-add {
+  justify-self: start;
+}
+.rr-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+.rr-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-2) var(--space-8);
+  border-radius: 8px;
+  background: var(--dc-embed-bg);
+}
+@media (max-width: 520px) {
+  .rr-row {
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+  }
+}
+
 /* Màn hình rộng: dùng hết bề ngang, xếp thẻ thành lưới. */
 @media (min-width: 1200px) {
   .layout {

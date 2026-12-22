@@ -29,8 +29,7 @@ const DAY_MS = 86_400_000;
 const VN_OFFSET_MS = 7 * 3_600_000;
 const COLOR_BOOST = 0xf47fff;
 const HEX = /^#?([0-9a-f]{6})$/i;
-const UNICODE_EMOJI =
-  /^(?:\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F?)(?:\p{Emoji_Modifier}|\uFE0F)*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u;
+const { UNICODE_EMOJI, expandEmoji } = require("../utils/emoji");
 
 const fail = (message, code = "BOOSTER") =>
   Object.assign(new Error(message), { code, httpStatus: 400 });
@@ -122,19 +121,6 @@ function createBoosterService({
       level: guild.premiumTier ?? tierOf(count),
     };
   }
-  // ":ten:" → "<:ten:ID>" nếu server có emoji đó; emoji đã ở dạng <:ten:ID> giữ nguyên.
-  function withEmoji(guild, text) {
-    return text.replace(
-      /(<a?:\w{2,32}:\d+>)|:([\w~]{2,32}):/g,
-      (all, full, name) => {
-        if (full) return full;
-        const emoji = guild.emojis?.cache?.find?.(
-          (item) => item.name === name && item.available !== false,
-        );
-        return emoji ? String(emoji) : all;
-      },
-    );
-  }
   async function sendThanks(guild, member, { test = false } = {}) {
     const config = store.config(guild.id).thanks;
     const result = { channel: false, dm: false };
@@ -146,7 +132,7 @@ function createBoosterService({
         const embed = new EmbedBuilder()
           .setColor(COLOR_BOOST)
           .setDescription(
-            withEmoji(guild, renderTemplate(config.message, data)).slice(
+            expandEmoji(guild, renderTemplate(config.message, data)).slice(
               0,
               4096,
             ),
@@ -177,7 +163,7 @@ function createBoosterService({
       try {
         const user = member.user || member;
         await user.send({
-          content: withEmoji(
+          content: expandEmoji(
             guild,
             renderTemplate(config.dmMessage, data),
           ).slice(0, 2000),

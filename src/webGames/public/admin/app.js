@@ -223,7 +223,9 @@
               ? amChangedCount()
               : tab === "commands"
                 ? cmdChangedCount()
-                : ["giveaway", "stats", "booster", "announce"].includes(tab)
+                : ["giveaway", "stats", "booster", "announce", "rr"].includes(
+                      tab,
+                    )
                   ? 0
                   : changedCount();
     $("savebar").hidden = count === 0;
@@ -463,40 +465,6 @@
     });
     if (pickerFocus === key) queueMicrotask(() => input.focus());
     return box;
-  }
-  // Chèn chữ tại con trỏ rồi báo như người dùng vừa gõ.
-  function insertText(area, text) {
-    const start = area.selectionStart ?? area.value.length;
-    const end = area.selectionEnd ?? start;
-    const next = area.value.slice(0, start) + text + area.value.slice(end);
-    if (area.maxLength > 0 && next.length > area.maxLength) return;
-    area.value = next;
-    area.focus();
-    area.setSelectionRange(start + text.length, start + text.length);
-    area.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-  // Bảng emoji server: bấm một emoji thì gọi onPick("<:ten:ID>").
-  function emojiPanel(list, onPick) {
-    const panel = el("details", "bo-emojis");
-    panel.append(el("summary", "", `Emoji server (${list.length})`));
-    const grid = el("div", "bo-emoji-grid");
-    for (const emoji of list) {
-      const pick = el("button", "bo-emoji");
-      pick.type = "button";
-      pick.title = `:${emoji.name}:`;
-      pick.setAttribute("aria-label", `Chèn emoji ${emoji.name}`);
-      const img = el("img");
-      img.alt = emoji.name;
-      img.loading = "lazy";
-      img.src = `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? "gif" : "png"}?size=48`;
-      pick.append(img);
-      pick.addEventListener("click", () =>
-        onPick(`<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`),
-      );
-      grid.append(pick);
-    }
-    panel.append(grid);
-    return panel;
   }
   const commandName = (key) => key.slice(4);
   // Cờ "mọi role cao hơn": người có role cao hơn role thấp nhất được cấp cũng được dùng.
@@ -1303,12 +1271,14 @@
     $("stats-panel").hidden = name !== "stats";
     $("booster-panel").hidden = name !== "booster";
     $("announce-panel").hidden = name !== "announce";
+    $("rr-panel").hidden = name !== "rr";
     if (name !== "giveaway" && location.pathname !== "/admin/")
       history.replaceState(null, "", "/admin/");
     if (name === "giveaway") await giveaway?.show(options.ref);
     if (name === "stats") await showStats();
     if (name === "booster") await booster?.show();
     if (name === "announce") await announce?.show();
+    if (name === "rr") await reactionRole?.show();
     if (name === "commands") await gameConfig?.show();
     if (name === "commands" && !cmds) {
       try {
@@ -1576,6 +1546,8 @@
     booster?.reset();
     $("announce-panel").hidden = true;
     announce?.reset();
+    $("rr-panel").hidden = true;
+    reactionRole?.reset();
     giveaway?.reset();
     stats?.reset();
     gameConfig?.reset();
@@ -1603,7 +1575,8 @@
       giveaway?.dirty() ||
       gameConfig?.dirty() ||
       booster?.dirty() ||
-      announce?.dirty()
+      announce?.dirty() ||
+      reactionRole?.dirty()
     )
       event.preventDefault();
   });
@@ -1669,6 +1642,19 @@
     status,
   });
   const login = window.AdminLogin?.({ $, el, api, status });
+  const compose = window.AdminCompose?.({ el, rolePicker, roleChip });
+  const reactionRole = window.AdminReactionRole?.({
+    $,
+    el,
+    api,
+    status,
+    rolePicker,
+    roleChip,
+    compose,
+    setGuild(guild) {
+      $("guild-name").textContent = guild.name;
+    },
+  });
   const announce = window.AdminAnnounce?.({
     $,
     el,
@@ -1676,8 +1662,7 @@
     status,
     rolePicker,
     roleChip,
-    emojiPanel,
-    insertText,
+    compose,
     setGuild(guild) {
       $("guild-name").textContent = guild.name;
     },
@@ -1687,8 +1672,7 @@
     el,
     api,
     status,
-    emojiPanel,
-    insertText,
+    compose,
     setGuild(guild) {
       $("guild-name").textContent = guild.name;
     },

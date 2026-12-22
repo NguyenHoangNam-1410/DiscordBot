@@ -2,7 +2,8 @@
 
 // Tab Booster của trang quản trị. app.js gọi window.AdminBooster(kit).
 window.AdminBooster = (kit) => {
-  const { $, el, api, status, emojiPanel, insertText } = kit;
+  const { $, el, api, status } = kit;
+  const { emojiPanel, insertText } = kit.compose;
   const SVG = "http://www.w3.org/2000/svg";
   const RANGES = [
     ["30", "30 ngày"],
