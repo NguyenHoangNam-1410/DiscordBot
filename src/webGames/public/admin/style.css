@@ -2977,6 +2977,10 @@ select.st-select {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.cp-voice {
+  flex: none;
+  font-size: var(--fs-sm);
+}
 .cp-total {
   font-variant-numeric: tabular-nums;
 }

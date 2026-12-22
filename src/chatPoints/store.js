@@ -1,6 +1,7 @@
 "use strict";
 
 // Điểm chat: tổng điểm mỗi người và cấu hình của từng server.
+// total gồm cả voice (điểm voice, lưu riêng để xem và gỡ được).
 // imported = điểm lần nhập gần nhất từ Tatsu; earned = điểm bot tự cộng từ lần nhập đó.
 const { UNICODE_EMOJI, CUSTOM_EMOJI } = require("../utils/emoji");
 
@@ -16,6 +17,8 @@ const LIMITS = Object.freeze({
   roles: 25,
   total: 1_000_000_000,
   message: 1_000,
+  voiceMinutes: 60,
+  voiceDaily: 100_000,
 });
 const DEFAULT_MESSAGE = "{user} đã đặt chân đến {roleReward}";
 const DEFAULTS = Object.freeze({
@@ -29,6 +32,13 @@ const DEFAULTS = Object.freeze({
   noRoles: [],
   stack: true,
   rewards: [],
+  voice: Object.freeze({
+    enabled: false,
+    points: 5,
+    minutes: 5,
+    dailyMax: 300,
+    countMuted: true,
+  }),
   // channelId null = gửi ngay tại kênh thành viên đang chat.
   levelUp: Object.freeze({
     enabled: true,
@@ -96,6 +106,7 @@ function normalizeConfig(input) {
   const channelId = levelUp.channelId ? String(levelUp.channelId) : null;
   if (channelId && !/^\d{17,20}$/.test(channelId))
     throw fail("Kênh gửi tin lên mốc không hợp lệ.");
+  const voice = { ...DEFAULTS.voice, ...input.voice };
   return {
     mode: input.mode,
     min,
@@ -112,6 +123,18 @@ function normalizeConfig(input) {
     noRoles: ids(input.noRoles, LIMITS.roles, "Role không tính điểm"),
     stack: input.stack !== false,
     rewards,
+    voice: {
+      enabled: Boolean(voice.enabled),
+      points: integer(voice.points, 1, LIMITS.points, "Điểm voice"),
+      minutes: integer(voice.minutes, 1, LIMITS.voiceMinutes, "Số phút voice"),
+      dailyMax: integer(
+        voice.dailyMax,
+        1,
+        LIMITS.voiceDaily,
+        "Điểm voice tối đa mỗi ngày",
+      ),
+      countMuted: Boolean(voice.countMuted),
+    },
     levelUp: {
       enabled: Boolean(levelUp.enabled),
       channelId,
@@ -140,6 +163,17 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
       total INTEGER NOT NULL
     );
   `);
+  // Bảng tạo trước khi có điểm voice.
+  const columns = new Set(
+    db.pragma("table_info(chat_points)").map((column) => column.name),
+  );
+  for (const [name, type] of [
+    ["voice", "INTEGER NOT NULL DEFAULT 0"],
+    ["voice_day", "TEXT"],
+    ["voice_today", "INTEGER NOT NULL DEFAULT 0"],
+  ])
+    if (!columns.has(name))
+      db.exec(`ALTER TABLE chat_points ADD COLUMN ${name} ${type}`);
   const getSetting = db.prepare(
     "SELECT setting_value FROM game_settings WHERE guild_id=? AND setting_key=?",
   );
@@ -161,26 +195,50 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
     RETURNING total`,
   );
   const getRow = db.prepare(
-    "SELECT total, earned, imported FROM chat_points WHERE guild_id=? AND user_id=?",
+    "SELECT total, earned, imported, voice FROM chat_points WHERE guild_id=? AND user_id=?",
   );
   const above = db.prepare(
     "SELECT COUNT(*) AS n FROM chat_points WHERE guild_id=? AND total>?",
-  );
-  const before = db.prepare(
-    "SELECT COUNT(*) AS n FROM chat_points WHERE guild_id=? AND total=? AND user_id<?",
   );
   const nextAbove = db.prepare(
     "SELECT MIN(total) AS total FROM chat_points WHERE guild_id=? AND total>?",
   );
   const pageRows = db.prepare(
-    "SELECT user_id AS userId, total FROM chat_points WHERE guild_id=? AND total>0 ORDER BY total DESC, user_id LIMIT ? OFFSET ?",
+    "SELECT user_id AS userId, total, voice FROM chat_points WHERE guild_id=? AND total>0 ORDER BY total DESC, user_id LIMIT ? OFFSET ?",
   );
   const summaryRow = db.prepare(
-    "SELECT COUNT(*) AS people, COALESCE(SUM(total),0) AS total, COALESCE(SUM(earned),0) AS earned FROM chat_points WHERE guild_id=? AND total>0",
+    "SELECT COUNT(*) AS people, COALESCE(SUM(total),0) AS total, COALESCE(SUM(earned),0) AS earned, COALESCE(SUM(voice),0) AS voice FROM chat_points WHERE guild_id=? AND total>0",
   );
   const lastImport = db.prepare(
     "SELECT at, people, total FROM chat_points_imports WHERE guild_id=?",
   );
+
+  const voiceToday = db.prepare(
+    "SELECT voice_today AS points FROM chat_points WHERE guild_id=? AND user_id=? AND voice_day=?",
+  );
+  const voiceRow = db.prepare(
+    `INSERT INTO chat_points(guild_id,user_id,total,voice,voice_day,voice_today,updated_at)
+    VALUES(@guildId,@userId,@points,@points,@day,@points,@at)
+    ON CONFLICT(guild_id,user_id) DO UPDATE SET total=total+@points,voice=voice+@points,
+    voice_today=CASE WHEN voice_day=@day THEN voice_today ELSE 0 END+@points,
+    voice_day=@day,updated_at=@at RETURNING total`,
+  );
+  // Cộng điểm voice, không vượt trần trong ngày (giờ Việt Nam).
+  function earnVoice(guildId, userId, points, dailyMax) {
+    const [guild, user] = [String(guildId), String(userId)];
+    const day = new Date(now() + 7 * 3_600_000).toISOString().slice(0, 10);
+    const used = voiceToday.get(guild, user, day)?.points || 0;
+    const gained = Math.min(points, dailyMax - used);
+    if (gained <= 0) return { gained: 0, total: 0 };
+    const { total } = voiceRow.get({
+      guildId: guild,
+      userId: user,
+      points: gained,
+      day,
+      at: now(),
+    });
+    return { gained, total };
+  }
 
   const cache = new Map();
   function config(guildId) {
@@ -208,15 +266,9 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
   }
   function get(guildId, userId) {
     const row = getRow.get(String(guildId), String(userId));
-    if (!row?.total) return { total: 0, earned: 0, imported: 0, rank: null };
+    if (!row?.total)
+      return { total: 0, earned: 0, imported: 0, voice: 0, rank: null };
     return { ...row, rank: above.get(String(guildId), row.total).n + 1 };
-  }
-  // Vị trí trong danh sách (0 = đầu bảng); khác hạng khi có người bằng điểm.
-  function position(guildId, userId) {
-    const key = String(guildId);
-    const { total, rank } = get(key, userId);
-    if (!rank) return null;
-    return rank - 1 + before.get(key, total, String(userId)).n;
   }
   // Người bằng điểm có cùng hạng, giống lúc xem hạng của riêng mình.
   function page(guildId, index, size) {
@@ -250,7 +302,6 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
     config,
     setConfig,
     get,
-    position,
     // Điểm của người ngay trên, null = đang đứng đầu.
     nextAbove: (guildId, total) => nextAbove.get(String(guildId), total).total,
     page,
@@ -261,6 +312,14 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
         points,
         at: now(),
       }).total,
+    earnVoice,
+    // Gỡ toàn bộ điểm voice khỏi tổng; giữ số đã cộng hôm nay để không cộng lại quá trần.
+    clearVoice: (guildId) =>
+      db
+        .prepare(
+          "UPDATE chat_points SET total=MAX(0,total-voice),voice=0 WHERE guild_id=? AND voice>0",
+        )
+        .run(String(guildId)).changes,
     adjust: (guildId, userId, delta) =>
       adjustRow.get({
         guildId: String(guildId),

@@ -31,16 +31,17 @@ const closed = {
 // Hạng và khoảng cách tới người trên, tới mốc role kế tiếp của người mở bảng.
 function standing(guild, viewerId) {
   const { store } = chatPoints();
-  const { rewards } = store.config(guild.id);
+  const config = store.config(guild.id);
   const mine = store.get(guild.id, viewerId);
-  if (!mine.rank) return "Bạn chưa có điểm. Chat trong server để được cộng.";
+  if (!mine.rank)
+    return `Bạn chưa có điểm. ${config.voice.enabled ? "Chat hoặc vào voice" : "Chat"} trong server để được cộng.`;
   const lines = [
     `Bạn hạng **#${number(mine.rank)}** · **${number(mine.total)}** điểm`,
   ];
   const above = store.nextAbove(guild.id, mine.total);
   if (above)
     lines.push(`Kém người ngay trên **${number(above - mine.total)}** điểm`);
-  const next = progressOf(mine.total, rewards)?.next;
+  const next = progressOf(mine.total, config.rewards)?.next;
   if (next)
     lines.push(
       `Còn **${number(next.points - mine.total)}** điểm tới <@&${next.roleId}>`,
@@ -82,15 +83,7 @@ async function board(guild, viewerId, wanted) {
       name: guild.name,
       iconURL: guild.iconURL?.({ size: 64 }) || undefined,
     })
-    .setTitle(`${label(config)} · Bảng xếp hạng`.slice(0, 256))
-    .setFooter({
-      text: [
-        `${number(people)} người`,
-        ...(config.rewards.length
-          ? ["Phần nền tô màu: tiến độ tới mốc role kế tiếp"]
-          : []),
-      ].join(" · "),
-    });
+    .setTitle(`${label(config)} · Bảng xếp hạng`.slice(0, 256));
   const files = [];
   const list = entries.map((row) => {
     const name = row.gone ? "Đã rời server" : row.name;
@@ -120,16 +113,14 @@ async function board(guild, viewerId, wanted) {
       .setLabel(text)
       .setStyle(style)
       .setDisabled(disabled);
-  const place = store.position(guild.id, viewerId);
-  const myPage = place == null ? null : Math.floor(place / PAGE_SIZE) + 1;
   return {
     embeds: [embed],
     files,
     attachments: [], // bỏ ảnh của trang trước khi chuyển trang
     components: [
       new ActionRowBuilder().addComponents(
-        button("first", "« Đầu", 1, page === 1),
-        button("prev", "‹ Trước", page - 1, page === 1),
+        // Vòng tròn: trước trang 1 là trang cuối, sau trang cuối là trang 1.
+        button("prev", "‹ Trước", page === 1 ? pages : page - 1, pages === 1),
         button(
           "jump",
           `Trang ${page}/${pages}`,
@@ -137,16 +128,7 @@ async function board(guild, viewerId, wanted) {
           pages === 1,
           ButtonStyle.Primary,
         ),
-        button("next", "Sau ›", page + 1, page === pages),
-        button("last", "Cuối »", pages, page === pages),
-      ),
-      new ActionRowBuilder().addComponents(
-        button(
-          "mine",
-          myPage ? `Hạng của tôi (trang ${myPage})` : "Hạng của tôi",
-          myPage || 1,
-          !myPage || myPage === page,
-        ),
+        button("next", "Sau ›", page === pages ? 1 : page + 1, pages === 1),
       ),
     ],
     allowedMentions: { parse: [] },
@@ -166,6 +148,7 @@ function profile(guild, user, member) {
       ? `${label(config)}: **${number(row.total)}** · hạng **#${number(row.rank)}**`
       : `${label(config)}: chưa có điểm`,
   ];
+  if (row.voice) lines.push(`Trong đó từ voice: **${number(row.voice)}**`);
   const reached = config.rewards.filter((item) => item.points <= row.total);
   const next = config.rewards.find((item) => item.points > row.total);
   if (reached.length) lines.push(`Mốc đã đạt: <@&${reached.at(-1).roleId}>`);

@@ -1,5 +1,29 @@
 [
   {
+    "id": "f169bf0b-45dd-4ba2-8654-3a44b6c1b838",
+    "updatedAt": "2026-12-22T13:30:10.414Z",
+    "auditedAt": "2026-12-22T13:30:10.414Z",
+    "title": "Điểm khi ngồi voice",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Ngồi voice cùng người khác cũng được cộng vào điểm chat, có giới hạn mỗi ngày. Có hiệu lực khi admin bật.",
+      "Không tính khi ngồi một mình, tắt loa hoặc ở kênh AFK.",
+      "/diemchat xem cho biết bao nhiêu điểm đến từ voice."
+    ]
+  },
+  {
+    "id": "81c3ffc4-f72e-4bd6-ad10-26cea73bc729",
+    "updatedAt": "2026-12-22T13:25:33.597Z",
+    "auditedAt": "2026-12-22T13:25:33.597Z",
+    "title": "Bảng xếp hạng điểm chat gọn hơn",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "/diemchat top chỉ còn nút Trước, số trang và Sau; chuyển trang theo vòng tròn, trước trang 1 là trang cuối."
+    ]
+  },
+  {
     "id": "8547f648-4b91-43a6-b179-4277818cc364",
     "updatedAt": "2026-12-22T13:18:35.141Z",
     "auditedAt": "2026-12-22T13:18:35.141Z",
