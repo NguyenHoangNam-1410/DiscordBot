@@ -46,6 +46,7 @@
   --dc-muted: #949ba4;
   --dc-accent: #f5a623;
   --dc-done: #99aab5;
+  --dc-boost: #f47fff;
   --dc-button: #5865f2;
   --dc-button-done: #4e5058;
 
@@ -2257,9 +2258,60 @@ select.st-select {
 #booster-body .warn {
   margin-bottom: var(--space-10);
 }
+.bo-level {
+  margin-bottom: var(--space-12);
+}
+.bo-level-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
+}
+.bo-level-head h3,
+.bo-level-head p,
+.bo-risk p {
+  margin: 0;
+}
 .bo-tiers {
-  margin: var(--space-4) 0 var(--space-16);
-  padding: var(--space-20) var(--space-12) var(--space-4);
+  margin: var(--space-8) 0 var(--space-16);
+  padding: var(--space-24) 0 var(--space-4);
+}
+.bo-tier-gap {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--danger) 0 4px,
+    transparent 4px 8px
+  );
+}
+.bo-risk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  border-left: 3px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  font-size: var(--fs-md);
+}
+.bo-risk > div {
+  flex: 1 1 260px;
+}
+.bo-risk-ok {
+  border-color: var(--ok);
+}
+.bo-risk-warn {
+  border-color: var(--warn-text);
+  background: var(--warn-soft);
+}
+.bo-risk-danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 .bo-tier-track {
   position: relative;
@@ -2296,6 +2348,23 @@ select.st-select {
   color: var(--text);
   font-weight: 600;
 }
+/* Mốc cuối nằm sát mép phải thanh nên nhãn canh về bên trái. */
+.bo-tier-mark:last-child {
+  transform: translateX(-2px);
+}
+.bo-tier-mark:last-child span {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.bo-chart-tools .filters,
+.bo-chart-tools p {
+  margin: 0;
+}
+.bo-diff {
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
 .bo-chart-tools {
   display: flex;
   flex-wrap: wrap;
@@ -2317,8 +2386,16 @@ select.st-select {
   fill: none;
   stroke: var(--muted);
   stroke-width: 2;
+  stroke-dasharray: 6 4;
   stroke-linejoin: round;
-  opacity: 0.6;
+}
+.st-svg .bo-estimated-zone {
+  fill: var(--muted);
+  fill-opacity: 0.08;
+}
+.st-svg .bo-cut-line {
+  stroke: var(--line-strong);
+  stroke-width: 1;
 }
 .st-svg .bo-tier-label,
 .st-svg .bo-tier-line {
@@ -2342,6 +2419,46 @@ select.st-select {
   margin: 0;
   padding: 0;
 }
+.bo-list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-10);
+  margin: var(--space-10) 0;
+}
+.bo-side {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .st-grid.bo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.bo-tier-mark i {
+  font-style: normal;
+}
+@media (max-width: 600px) {
+  .bo-tier-mark i {
+    display: none;
+  }
+}
+.bo-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+}
+.bo-row > .bo-role,
+.bo-row > .st-rank-meta {
+  align-self: center;
+  max-width: 45%;
+}
+#booster-body .st-avatar-empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
 .bo-row {
   display: flex;
   align-items: flex-start;
@@ -2351,9 +2468,6 @@ select.st-select {
 }
 .bo-row:first-child {
   border-top: 0;
-}
-.bo-row.bo-lost {
-  opacity: 0.75;
 }
 .bo-main {
   flex: 1;
@@ -2366,6 +2480,7 @@ select.st-select {
   gap: var(--space-6);
 }
 .bo-meta {
+  margin: var(--space-2) 0 0;
   white-space: normal;
 }
 .bo-role-line,
@@ -2429,13 +2544,18 @@ select.st-select {
 }
 .bo-events li {
   display: flex;
+  align-items: center;
   gap: var(--space-10);
-  padding: var(--space-4) 0;
+  padding: var(--space-6) var(--space-4) var(--space-6) 0;
   font-size: var(--fs-md);
+}
+.bo-event-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .bo-event-time {
   flex: none;
-  width: 7.5em;
   white-space: nowrap;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -2497,11 +2617,57 @@ select.st-select {
   accent-color: var(--accent);
 }
 .bo-test {
+  justify-self: start;
   align-self: flex-start;
 }
-.bo-actions {
-  display: flex;
-  justify-content: flex-end;
+
+.bo-config-panel {
+  margin-top: var(--space-16);
+}
+.bo-config-panel .bo-group:last-child {
+  margin-bottom: 0;
+}
+.bo-previews {
+  display: grid;
+  gap: var(--space-12);
+  max-width: 560px;
+}
+.bo-preview {
+  position: static;
+}
+.bo-message {
+  display: grid;
+  gap: var(--space-6);
+  overflow-wrap: anywhere;
+}
+.bo-embed {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-left-color: var(--dc-boost);
+}
+.bo-embed-face {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 4px;
+  background: var(--dc-boost);
+  color: var(--dc-bg);
+  font-weight: 700;
+}
+@media (min-width: 1100px) {
+  #booster-config .bo-group:has(> .bo-previews) {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    align-items: start;
+  }
+  #booster-config .bo-group:has(> .bo-previews) > * {
+    grid-column: 1;
+  }
+  #booster-config .bo-group > .bo-previews {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    max-width: none;
+  }
 }
 
 /* Booster: bảng emoji server dưới ô nội dung */

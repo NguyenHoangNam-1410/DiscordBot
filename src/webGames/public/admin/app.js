@@ -1318,7 +1318,10 @@
           },
         }),
     ],
-    booster: [["compose", "booster"], () => window.AdminBooster(withCompose())],
+    booster: [
+      ["stats-ui", "compose", "booster"],
+      () => window.AdminBooster({ ...withCompose(), ...withUi(), fold }),
+    ],
     giveaway: [
       ["giveaway"],
       () =>

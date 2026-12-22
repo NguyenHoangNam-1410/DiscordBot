@@ -2,10 +2,11 @@
 
 // Tab Booster của trang quản trị. app.js gọi window.AdminBooster(kit).
 window.AdminBooster = (kit) => {
-  const { $, el, api, status } = kit;
+  const { $, el, api, status, fold, ui } = kit;
   const { emojiPanel, insertText } = kit.compose;
-  const SVG = "http://www.w3.org/2000/svg";
+  const { svg, card, showTip, hideTip } = ui;
   const RANGES = [
+    ["7", "7 ngày"],
     ["30", "30 ngày"],
     ["90", "90 ngày"],
     ["365", "1 năm"],
@@ -21,8 +22,31 @@ window.AdminBooster = (kit) => {
     icon_approved: "được duyệt icon",
     icon_rejected: "bị từ chối icon",
   };
+  const EVENT_FILTERS = [
+    ["", "Tất cả"],
+    ["boost", "Boost"],
+    ["unboost", "Ngừng boost"],
+    ["thanks", "Thư cảm ơn"],
+    ["role", "Role riêng"],
+    ["icon", "Icon"],
+  ];
+  const SORTS = [
+    ["longest", "Boost lâu nhất"],
+    ["newest", "Mới boost nhất"],
+    ["count", "Nhiều lượt nhất"],
+    ["name", "Tên A–Z"],
+  ];
+  const CONFIG_VIEWS = [
+    ["notice", "Thông báo"],
+    ["roles", "Role riêng"],
+  ];
+  const LIST_SIZE = 12;
   let data = null;
-  let days = "90";
+  let days = "30";
+  let showEstimated = true;
+  const list = { query: "", sort: "longest", role: "", limit: LIST_SIZE };
+  const log = { type: "", rows: null, more: false, ticket: 0 };
+  let configView = "notice";
   let draft = null;
   let savedJson = "";
   let busy = false;
@@ -46,20 +70,6 @@ window.AdminBooster = (kit) => {
   };
   const daysSince = (ms) =>
     Math.max(0, Math.floor((Date.now() - ms) / 86_400_000));
-  function svg(tag, attrs = {}) {
-    const node = document.createElementNS(SVG, tag);
-    for (const [key, value] of Object.entries(attrs))
-      node.setAttribute(key, String(value));
-    return node;
-  }
-  function card(title, note) {
-    const box = el("section", "st-card");
-    const head = el("div", "st-card-head");
-    head.append(el("h3", "", title));
-    if (note) head.append(el("p", "muted", note));
-    box.append(head);
-    return box;
-  }
   function button(text, className, onClick) {
     const node = el("button", className, text);
     node.type = "button";
@@ -68,92 +78,167 @@ window.AdminBooster = (kit) => {
   }
   const dirty = () => Boolean(draft) && JSON.stringify(draft) !== savedJson;
 
-  // ---- Tooltip -------------------------------------------------------------------
-  let tip = null;
-  function showTip(event, lines) {
-    if (!tip) {
-      tip = el("div", "st-tip");
-      tip.setAttribute("role", "tooltip");
-      document.body.append(tip);
+  // Nhóm nút chọn một: options [[giá trị, nhãn]].
+  function chips(label, options, value, onPick) {
+    const row = el("div", "filters");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", label);
+    for (const [key, text] of options) {
+      const chip = button(text, "chip", () => {
+        for (const other of row.children) {
+          other.classList.toggle("active", other === chip);
+          other.setAttribute("aria-pressed", String(other === chip));
+        }
+        onPick(key);
+      });
+      chip.classList.toggle("active", key === value);
+      chip.setAttribute("aria-pressed", String(key === value));
+      row.append(chip);
     }
-    tip.replaceChildren(
-      ...lines.map(([text, strong]) =>
-        el(strong ? "strong" : "div", "st-tip-row", text),
-      ),
-    );
-    tip.hidden = false;
-    const box = tip.getBoundingClientRect();
-    let x = event.clientX + 12;
-    let y = event.clientY + 12;
-    if (x + box.width > window.innerWidth - 8)
-      x = event.clientX - box.width - 12;
-    if (y + box.height > window.innerHeight - 8)
-      y = event.clientY - box.height - 12;
-    tip.style.left = Math.max(8, x) + "px";
-    tip.style.top = Math.max(8, y) + "px";
+    return row;
   }
-  const hideTip = () => tip && (tip.hidden = true);
 
-  // ---- Thanh mốc level -------------------------------------------------------------
+  // ---- Level -----------------------------------------------------------------------
+  // [mức, tiêu đề, giải thích] về nguy cơ tụt Level.
+  function risk() {
+    const { tier, earned, short, margin, dropAt, toNext } = data;
+    if (short)
+      return [
+        "danger",
+        `Thiếu ${number(short)} boost để giữ Level ${tier}`,
+        "Khi thiếu boost, Discord vẫn giữ Level cũ thêm khoảng 72 giờ. " +
+          (dropAt
+            ? dropAt > Date.now()
+              ? `Dự kiến tụt xuống Level ${earned} vào khoảng ${dateTime(dropAt)} nếu không có thêm boost.`
+              : `Đã quá thời gian đó, server có thể tụt xuống Level ${earned} bất cứ lúc nào.`
+            : `Sau đó server tụt xuống Level ${earned}.`),
+      ];
+    if (margin === 0)
+      return [
+        "warn",
+        `Vừa đủ Level ${tier}, không còn boost dự phòng`,
+        "Mất 1 boost là thiếu, server chỉ còn giữ Level thêm khoảng 72 giờ.",
+      ];
+    if (margin === 1)
+      return [
+        "warn",
+        `Level ${tier} chỉ còn dư 1 boost`,
+        "Mất 2 boost là không đủ giữ Level.",
+      ];
+    if (margin !== null)
+      return [
+        "ok",
+        `Level ${tier} đang an toàn, dư ${number(margin)} boost`,
+        `Mất ${number(margin + 1)} boost mới bắt đầu thiếu.`,
+      ];
+    return ["quiet", "Chưa đạt Level 1", `Cần thêm ${number(toNext)} boost.`];
+  }
+  // Mỗi Level chiếm một phần ba thanh, để mốc nhỏ vẫn đọc được.
+  function place(count) {
+    const { tiers } = data;
+    for (let i = 1; i < tiers.length; i++)
+      if (count < tiers[i])
+        return (
+          ((i - 1 + (count - tiers[i - 1]) / (tiers[i] - tiers[i - 1])) / 3) *
+          100
+        );
+    return 100;
+  }
   function tierBar() {
+    const { count, tier, tiers, short } = data;
     const box = el("div", "bo-tiers");
-    const max = Math.max(data.tiers[3] + 2, data.count + 1);
     const track = el("div", "bo-tier-track");
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-label", "Tiến trình Level");
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", String(tiers[3]));
+    track.setAttribute("aria-valuenow", String(Math.min(count, tiers[3])));
+    track.setAttribute("aria-valuetext", `${count} boost, Level ${tier}`);
     const fill = el("div", "bo-tier-fill");
-    fill.style.width = Math.min(100, (data.count / max) * 100) + "%";
+    fill.style.width = place(count) + "%";
     track.append(fill);
-    data.tiers.slice(1).forEach((need, index) => {
+    if (short) {
+      const gap = el("div", "bo-tier-gap");
+      gap.style.left = place(count) + "%";
+      gap.style.width = place(tiers[tier]) - place(count) + "%";
+      track.append(gap);
+    }
+    tiers.slice(1).forEach((need, index) => {
       const mark = el(
         "div",
-        "bo-tier-mark" + (data.count >= need ? " reached" : ""),
+        "bo-tier-mark" + (count >= need ? " reached" : ""),
       );
-      mark.style.left = (need / max) * 100 + "%";
-      mark.append(el("span", "", `Lv ${index + 1} · ${need}`));
+      mark.style.left = place(need) + "%";
+      const label = el("span", "", `Level ${index + 1} · ${need}`);
+      label.append(el("i", "", " boost"));
+      mark.append(label);
       track.append(mark);
     });
     box.append(track);
     return box;
   }
-  function tiles() {
-    const row = el("div", "st-tiles");
-    const tile = (label, value, note) => {
-      const box = el("div", "st-tile");
-      box.append(
-        el("p", "st-tile-label", label),
-        el("p", "st-tile-value", value),
+  function levelCard() {
+    const [level, title, note] = risk();
+    const { tier, toNext } = data;
+    const box = el("section", "st-card bo-level");
+    const head = el("div", "bo-level-head");
+    head.append(el("h3", "", `Level ${tier}`));
+    if (toNext !== null)
+      head.append(
+        el(
+          "p",
+          "muted",
+          `Còn ${number(toNext)} boost để lên Level ${tier + 1}`,
+        ),
       );
-      if (note) box.append(el("p", "st-tile-note", note));
-      return box;
-    };
-    row.append(
-      tile("Boost hiện tại", number(data.count), `Level ${data.tier}`),
-      tile(
-        "Dư so với mốc",
-        data.margin == null ? "—" : number(data.margin),
-        data.margin == null
-          ? "Chưa đạt Level 1"
-          : `Mất ${number(data.margin + 1)} boost sẽ tụt xuống Level ${data.tier - 1}`,
-      ),
-      tile(
-        "Lên level kế",
-        data.toNext == null ? "Tối đa" : number(data.toNext),
-        data.toNext == null
-          ? "Đã đạt Level 3"
-          : `boost nữa để lên Level ${data.tier + 1}`,
-      ),
-      tile(
+    const alert = el("div", `bo-risk bo-risk-${level}`);
+    const text = el("div");
+    text.append(el("strong", "", title), el("p", "", note));
+    alert.append(text);
+    if (level !== "quiet" && !data.config.lossChannelId)
+      alert.append(
+        button("Bật báo mất boost", "ghost small", () => {
+          configView = "notice";
+          renderConfig();
+          $("booster-config").scrollIntoView({ block: "start" });
+          $("bo-loss-channel").focus({ preventScroll: true });
+        }),
+      );
+    box.append(head, tierBar(), alert);
+    return box;
+  }
+  function tiles() {
+    const { count, tier, short, margin, toNext, boosterCount } = data;
+    const roles = data.boosters.filter((booster) => booster.role).length;
+    return ui.tiles([
+      ["Boost hiện tại", number(count), `Level ${tier}`],
+      short
+        ? ["Thiếu để giữ Level", number(short), `Đang giữ tạm Level ${tier}`]
+        : [
+            "Boost dự phòng",
+            margin === null ? "–" : number(margin),
+            margin === null ? "Chưa đạt Level 1" : `So với mốc Level ${tier}`,
+          ],
+      [
+        "Lên Level kế",
+        toNext === null ? "Tối đa" : number(toNext),
+        toNext === null
+          ? "Level 3 là cao nhất"
+          : `Boost nữa để lên Level ${tier + 1}`,
+      ],
+      [
         "Người đang boost",
-        number(data.boosterCount),
+        number(boosterCount),
         data.complete ? "" : "Danh sách có thể chưa đủ",
-      ),
-    );
-    return row;
+      ],
+      ["Role riêng", number(roles), "Đang có trên server"],
+    ]);
   }
 
   // ---- Biểu đồ số boost theo thời gian ----------------------------------------------
   function chart(host) {
     host.replaceChildren();
-    const points = data.series.points;
+    const points = chartPoints();
     const width = Math.max(280, host.clientWidth || 600);
     const height = 200;
     const left = 36,
@@ -197,6 +282,29 @@ window.AdminBooster = (kit) => {
       root.append(label);
     }
     const band = plotW / Math.max(1, points.length);
+    // Phần ước tính nằm trên nền khác màu, có vạch chia chỗ bắt đầu số liệu thật.
+    const cut = points.filter((point) => point.estimated).length;
+    if (cut) {
+      root.append(
+        svg("rect", {
+          x: left,
+          y: top,
+          width: band * cut,
+          height: plotH,
+          class: "bo-estimated-zone",
+        }),
+      );
+      if (cut < points.length)
+        root.append(
+          svg("line", {
+            x1: left + band * cut,
+            x2: left + band * cut,
+            y1: top,
+            y2: top + plotH,
+            class: "bo-cut-line",
+          }),
+        );
+    }
     const x = (index) => left + band * index + band / 2;
     // Hai đường tách rời: phần ước tính đếm số người, phần thực tế đếm số boost.
     for (const estimated of [true, false]) {
@@ -266,13 +374,12 @@ window.AdminBooster = (kit) => {
         showTip(event, [
           [
             `${data.series.bucket === "week" ? "Tuần từ " : ""}${d}/${m}/${yy}`,
+            null,
             true,
           ],
-          [
-            point.estimated
-              ? `Ước tính ${number(point.count)} người đang boost`
-              : `${number(point.count)} boost`,
-          ],
+          point.estimated
+            ? [`Ước tính: ${number(point.count)} người đang boost`, null]
+            : [`Thực tế: ${number(point.count)} boost`, "unicode"],
         ]),
       );
       hit.addEventListener("mouseleave", hideTip);
@@ -301,39 +408,68 @@ window.AdminBooster = (kit) => {
     });
     host.append(root);
   }
+  const chartPoints = () =>
+    data.series.points.filter((point) => showEstimated || !point.estimated);
   function chartCard() {
+    const estimated = data.series.points.some((point) => point.estimated);
+    const real = data.series.points.filter((point) => !point.estimated);
     const box = card(
       "Số boost theo thời gian",
       data.firstSnapshot
-        ? `Số liệu thực tế từ ${date(data.firstSnapshot)}; đường xám trước đó ước tính từ ngày bắt đầu boost của những người đang boost.`
-        : "Chưa có số liệu thực tế; đường xám ước tính từ ngày bắt đầu boost của những người đang boost.",
+        ? `Bot ghi số thật từ ${date(data.firstSnapshot)}.`
+        : "Bot chưa ghi được số thật nào.",
     );
+    box.dataset.chart = "time";
     const tools = el("div", "bo-chart-tools");
-    const legend = el("div", "st-legend");
-    for (const [cls, label] of [
-      ["k-unicode", "Thực tế (số boost)"],
-      ["bo-estimated", "Ước tính (số người)"],
-    ]) {
-      const item = el("span", "st-legend-item");
-      item.append(el("span", "st-swatch " + cls), el("span", "", label));
-      legend.append(item);
+    tools.append(
+      chips("Khoảng thời gian", RANGES, days, (value) => {
+        days = value;
+        load();
+      }),
+    );
+    if (real.length > 1) {
+      const diff = real.at(-1).count - real[0].count;
+      tools.append(
+        el(
+          "p",
+          "bo-diff",
+          diff
+            ? `${diff > 0 ? "Tăng" : "Giảm"} ${number(Math.abs(diff))} boost (${number(real[0].count)} → ${number(real.at(-1).count)})`
+            : "Không đổi trong khoảng này",
+        ),
+      );
     }
-    const select = el("select", "st-select");
-    select.setAttribute("aria-label", "Khoảng thời gian");
-    for (const [value, label] of RANGES) {
-      const option = el("option", "", label);
-      option.value = value;
-      option.selected = value === days;
-      select.append(option);
-    }
-    select.addEventListener("change", () => {
-      days = select.value;
-      load();
-    });
-    tools.append(legend, select);
     const host = el("div", "st-chart bo-chart");
-    box.append(tools, host);
-    requestAnimationFrame(() => chart(host));
+    box.append(
+      tools,
+      ui.legend([
+        ["k-unicode", "Thực tế: số boost"],
+        ...(estimated && showEstimated
+          ? [["bo-estimated", "Ước tính: số người đang boost"]]
+          : []),
+      ]),
+      host,
+    );
+    if (estimated)
+      box.append(
+        toggle(
+          "Hiện phần ước tính",
+          () => showEstimated,
+          (on) => {
+            showEstimated = on;
+            box.replaceWith(chartCard());
+          },
+        ),
+        el(
+          "p",
+          "bo-hint",
+          "Ước tính dựa trên ngày bắt đầu boost của những người còn đang boost, nên thường thấp hơn thực tế: thiếu người đã ngừng và không tính người boost nhiều lượt.",
+        ),
+      );
+    requestAnimationFrame(() => {
+      if (chartPoints().length) chart(host);
+      else host.append(ui.empty("Chưa có số liệu thật trong khoảng này."));
+    });
     return box;
   }
 
@@ -372,113 +508,304 @@ window.AdminBooster = (kit) => {
       status(error.message, "error");
     } finally {
       busy = false;
+      updateSave();
     }
   }
-  function boosterRow(booster) {
-    const row = el("li", "bo-row" + (booster.boosting ? "" : " bo-lost"));
-    if (booster.avatar) {
-      const img = el("img", "st-avatar");
-      img.src = booster.avatar;
-      img.alt = "";
-      img.loading = "lazy";
-      row.append(img);
-    } else row.append(el("span", "st-avatar st-avatar-empty"));
-    const main = el("div", "bo-main");
+  function avatar(person) {
+    if (person.avatar) return ui.avatar(person);
+    const box = ui.avatar({});
+    box.textContent = [...(person.name || "?")][0].toUpperCase();
+    box.setAttribute("aria-hidden", "true");
+    return box;
+  }
+  function personLine(person) {
     const name = el("div", "bo-name");
-    name.append(el("strong", "", booster.name));
-    if (booster.username)
-      name.append(el("span", "st-rank-meta", "@" + booster.username));
-    main.append(name);
-    const meta = [];
-    if (booster.boosting && booster.since)
-      meta.push(
-        `Boost từ ${date(booster.since)} (${number(daysSince(booster.since))} ngày)`,
-      );
-    else meta.push("Đã ngừng boost");
+    name.append(el("strong", "", person.name));
+    if (person.username)
+      name.append(el("span", "st-rank-meta", "@" + person.username));
+    return name;
+  }
+  function boosterRow(booster) {
+    const row = el("li", "bo-row");
+    const main = el("div", "bo-main");
+    const meta = [
+      booster.since
+        ? `Boost từ ${date(booster.since)} (${number(daysSince(booster.since))} ngày)`
+        : "Đang boost",
+    ];
     if (booster.boostsCounted)
-      meta.push(`${booster.boostsCounted} lượt boost ghi nhận`);
-    main.append(el("p", "st-rank-meta bo-meta", meta.join(" · ")));
-    if (booster.role) {
-      const line = el("div", "bo-role-line");
-      line.append(roleChip(booster.role));
-      if (booster.roleRemovalAt)
-        line.append(
-          el(
-            "span",
-            "bo-warn",
-            `Gỡ role lúc ${dateTime(booster.roleRemovalAt)} nếu không boost lại`,
-          ),
-        );
-      main.append(line);
-      if (booster.role.pendingIcon) {
-        const pending = el("div", "bo-pending");
-        const img = el("img", "bo-pending-icon");
-        img.src = `/api/admin/booster/icons/${booster.id}?t=${booster.role.updatedAt}`;
-        img.alt = "Icon chờ duyệt";
-        pending.append(
-          el("span", "", "Icon chờ duyệt:"),
-          img,
-          button("Duyệt", "chip", () =>
-            act(`/booster/icons/${booster.id}/approve`, "Đã duyệt icon."),
-          ),
-          button("Từ chối", "chip", () =>
-            act(`/booster/icons/${booster.id}/reject`, "Đã từ chối icon."),
-          ),
-        );
-        main.append(pending);
-      }
-    }
-    row.append(main);
-    if (booster.role)
-      row.append(
-        button("Gỡ role", "bo-remove", () => {
-          if (
-            confirm(
-              `Xóa role riêng "${booster.role.name}" của ${booster.name}?`,
-            )
-          )
-            act(`/booster/roles/${booster.id}/remove`, "Đã gỡ role riêng.");
-        }),
-      );
+      meta.push(`${number(booster.boostsCounted)} lượt ghi nhận`);
+    main.append(
+      personLine(booster),
+      el("p", "st-rank-meta bo-meta", meta.join(" · ")),
+    );
+    row.append(avatar(booster), main);
+    row.append(
+      booster.role
+        ? roleChip(booster.role)
+        : el("span", "st-rank-meta", "Chưa có role riêng"),
+    );
     return row;
   }
   function boostersCard() {
     const box = card(
-      `Booster (${number(data.boosterCount)})`,
-      "Sắp xếp theo thời gian boost lâu nhất. Số lượt boost chỉ đếm được từ khi bật tính năng (Discord không cho biết mỗi người boost mấy lượt).",
+      `Danh sách Booster (${number(data.boosterCount)})`,
+      "Số lượt chỉ đếm từ khi bật tính năng, vì Discord không cho biết mỗi người boost mấy lượt.",
     );
-    const list = el("ol", "bo-list");
-    if (!data.boosters.length)
-      list.append(el("li", "st-empty", "Chưa có ai boost."));
-    for (const booster of data.boosters) list.append(boosterRow(booster));
-    box.append(list);
+    const search = el("input", "gc-search");
+    search.type = "search";
+    search.placeholder = "Tìm theo tên, ID hoặc tên role…";
+    search.setAttribute("aria-label", "Tìm Booster");
+    search.value = list.query;
+    const tools = el("div", "bo-list-tools");
+    const host = el("div");
+    const draw = () => {
+      const word = fold(list.query.trim().replace(/^@/, ""));
+      const rows = data.boosters
+        .filter(
+          (booster) =>
+            booster.boosting &&
+            (!list.role || Boolean(booster.role) === (list.role === "yes")) &&
+            [
+              booster.name,
+              booster.username,
+              booster.id,
+              booster.role?.name,
+            ].some((text) => text && fold(text).includes(word)),
+        )
+        .sort(
+          {
+            longest: (a, b) => (a.since ?? Infinity) - (b.since ?? Infinity),
+            newest: (a, b) => (b.since ?? 0) - (a.since ?? 0),
+            count: (a, b) => b.boostsCounted - a.boostsCounted,
+            name: (a, b) => a.name.localeCompare(b.name, "vi"),
+          }[list.sort],
+        );
+      const items = el("ol", "bo-list");
+      for (const booster of rows.slice(0, list.limit))
+        items.append(boosterRow(booster));
+      host.replaceChildren(
+        rows.length
+          ? items
+          : ui.empty(
+              data.boosterCount ? "Không có ai khớp." : "Chưa có ai boost.",
+            ),
+      );
+      if (rows.length > list.limit)
+        host.append(
+          button(
+            `Xem thêm ${number(rows.length - list.limit)} người`,
+            "ghost small",
+            () => {
+              list.limit = Infinity;
+              draw();
+            },
+          ),
+        );
+    };
+    search.addEventListener("input", () => {
+      list.query = search.value;
+      draw();
+    });
+    tools.append(
+      ui.selectField(
+        "Sắp xếp",
+        SORTS,
+        list.sort,
+        (value) => {
+          list.sort = value;
+          draw();
+        },
+        "longest",
+      ),
+      ui.selectField(
+        "Role riêng",
+        [
+          ["", "Tất cả"],
+          ["yes", "Đã có"],
+          ["no", "Chưa có"],
+        ],
+        list.role,
+        (value) => {
+          list.role = value;
+          draw();
+        },
+      ),
+    );
+    box.append(search, tools, host);
+    draw();
     return box;
   }
-  function eventsCard() {
-    const box = card("Hoạt động gần đây");
-    const list = el("ol", "bo-events");
-    if (!data.events.length)
-      list.append(el("li", "st-empty", "Chưa có hoạt động."));
-    const names = new Map(data.boosters.map((b) => [b.id, b.name]));
-    for (const event of data.events) {
-      const row = el("li");
-      row.append(
-        el("span", "bo-event-time", dateTime(event.at)),
-        el(
-          "span",
-          "",
-          `${event.userId ? names.get(event.userId) || event.userId : "Ai đó"} ${EVENTS[event.type] || event.type}`,
+
+  // ---- Role riêng đang có -------------------------------------------------------------
+  const remaining = (ms) => {
+    const hours = Math.floor(ms / 3_600_000);
+    if (hours >= 48) return `${Math.floor(hours / 24)} ngày`;
+    return hours
+      ? `${hours} giờ`
+      : `${Math.max(1, Math.ceil(ms / 60_000))} phút`;
+  };
+  // [lớp nhãn, nhãn, ghi chú]
+  function roleState(booster) {
+    if (booster.boosting) return ["", "Đang boost", ""];
+    const label = booster.left ? "Đã rời server" : "Đã ngừng boost";
+    const until = booster.roleRemovalAt;
+    if (!until) return ["off", label, "Bot sẽ bắt đầu tính thời gian ân hạn."];
+    const left = until - Date.now();
+    return [
+      "off",
+      label,
+      left > 0
+        ? `Còn ${remaining(left)} ân hạn, xóa role sau ${dateTime(until)}`
+        : "Hết ân hạn, bot xóa role trong vòng 30 phút",
+    ];
+  }
+  function roleRow(booster) {
+    const { role } = booster;
+    const row = el("li", "bo-row");
+    const main = el("div", "bo-main");
+    const [cls, label, note] = roleState(booster);
+    const line = el("div", "bo-role-line");
+    line.append(
+      roleChip(role),
+      el("span", "gc-badge" + (cls ? " gc-badge-" + cls : ""), label),
+    );
+    main.append(
+      line,
+      el(
+        "p",
+        "st-rank-meta bo-meta",
+        `${booster.name} · tạo ngày ${date(role.createdAt)}`,
+      ),
+    );
+    if (note) main.append(el("p", "st-rank-meta bo-meta bo-warn", note));
+    if (role.pendingIcon) {
+      const pending = el("div", "bo-pending");
+      const img = el("img", "bo-pending-icon");
+      img.src = `/api/admin/booster/icons/${booster.id}?t=${role.updatedAt}`;
+      img.alt = "Icon chờ duyệt";
+      pending.append(
+        el("span", "", "Icon chờ duyệt:"),
+        img,
+        button("Duyệt", "ghost small", () =>
+          act(`/booster/icons/${booster.id}/approve`, "✅ Đã duyệt icon."),
+        ),
+        button("Từ chối", "ghost small", () =>
+          act(`/booster/icons/${booster.id}/reject`, "✅ Đã từ chối icon."),
         ),
       );
-      list.append(row);
+      main.append(pending);
     }
-    box.append(list);
+    row.append(
+      avatar(booster),
+      main,
+      button("Xóa role", "bo-remove", () => {
+        if (confirm(`Xóa role riêng "${role.name}" của ${booster.name}?`))
+          act(`/booster/roles/${booster.id}/remove`, "✅ Đã xóa role riêng.");
+      }),
+    );
+    return row;
+  }
+  function rolesCard() {
+    const { roles } = data.config;
+    const rows = data.boosters
+      .filter((booster) => booster.role)
+      // Việc cần để ý lên trước: icon chờ duyệt, rồi role sắp bị xóa.
+      .sort(
+        (a, b) =>
+          Number(b.role.pendingIcon) - Number(a.role.pendingIcon) ||
+          Number(a.boosting) - Number(b.boosting) ||
+          (a.roleRemovalAt ?? 0) - (b.roleRemovalAt ?? 0) ||
+          a.role.name.localeCompare(b.role.name, "vi"),
+      );
+    const box = card(
+      `Role riêng (${number(rows.length)})`,
+      `Ngừng boost quá ${number(roles.graceHours)} giờ thì bot xóa role; boost lại trong thời gian đó thì giữ.`,
+    );
+    if (!rows.length) {
+      box.append(
+        ui.empty(
+          roles.enabled
+            ? "Chưa ai tạo role riêng. Người đang boost dùng /booster role để tạo."
+            : "Role riêng đang tắt. Bật ở phần Cấu hình bên dưới.",
+        ),
+      );
+      return box;
+    }
+    const items = el("ol", "bo-list bo-scroll");
+    for (const booster of rows) items.append(roleRow(booster));
+    box.append(items);
+    return box;
+  }
+
+  // ---- Nhật ký -----------------------------------------------------------------------
+  async function loadEvents(more = false) {
+    const mine = ++log.ticket;
+    const params = new URLSearchParams({
+      type: log.type,
+      ...(more ? { before: log.rows.at(-1).id } : {}),
+    });
+    try {
+      const next = await api("/booster/events?" + params);
+      if (mine !== log.ticket) return;
+      log.rows = more ? [...log.rows, ...next.rows] : next.rows;
+      log.more = next.more;
+    } catch (error) {
+      return status(error.message, "error");
+    }
+    $("bo-events")?.replaceWith(eventList());
+  }
+  function eventList() {
+    const host = el("div");
+    host.id = "bo-events";
+    if (!log.rows) return host;
+    if (!log.rows.length) {
+      host.append(ui.empty("Chưa có hoạt động nào."));
+      return host;
+    }
+    const items = el("ol", "bo-events");
+    for (const event of log.rows) {
+      const row = el("li");
+      const text = el("span", "bo-event-text");
+      const name = el(
+        "strong",
+        "",
+        event.person?.name ||
+          (event.userId ? "Tài khoản đã xóa" : "Không rõ ai"),
+      );
+      if (event.userId) name.title = "ID: " + event.userId;
+      text.append(name, " " + (EVENTS[event.type] || event.type));
+      row.append(
+        avatar(event.person || {}),
+        text,
+        el("span", "bo-event-time", dateTime(event.at)),
+      );
+      items.append(row);
+    }
+    host.append(items);
+    if (log.more)
+      host.append(button("Xem thêm", "ghost small", () => loadEvents(true)));
+    return host;
+  }
+  function eventsCard() {
+    const box = card("Nhật ký", "Boost, thư cảm ơn và thay đổi role riêng.");
+    box.append(
+      chips("Loại sự kiện", EVENT_FILTERS, log.type, (type) => {
+        log.type = type;
+        loadEvents();
+      }),
+      eventList(),
+    );
     return box;
   }
 
   // ---- Cấu hình --------------------------------------------------------------------
+  // Ô nội dung có nhiều nút bên trong nên không bọc bằng <label>.
   function field(label, control, hint) {
-    const wrap = el("label", "bo-field");
+    const wrap = el(
+      control.matches("select, input") ? "label" : "div",
+      "bo-field",
+    );
     wrap.append(el("span", "bo-label", label), control);
     if (hint) wrap.append(el("span", "bo-hint", hint));
     return wrap;
@@ -518,22 +845,80 @@ window.AdminBooster = (kit) => {
     });
     return select;
   }
-  // Ô nhập + bảng emoji server: bấm một emoji để chèn <:ten:ID> tại con trỏ.
-  function textarea(value, onInput) {
+  const VARIABLES = [
+    ["{user}", "Ping người boost"],
+    ["{name}", "Tên người boost"],
+    ["{server}", "Tên server"],
+    ["{count}", "Số boost hiện tại"],
+    ["{level}", "Level của server"],
+  ];
+  // Ô nhập kèm nút chèn biến và bảng emoji server, chèn tại con trỏ.
+  function textarea(label, value, onInput) {
     const area = el("textarea", "bo-textarea");
-    area.value = value;
     area.rows = 3;
-    area.maxLength = 1500;
-    area.addEventListener("input", () => {
-      onInput(area.value);
-      updateSave();
+    area.setAttribute("aria-label", label);
+    const input = kit.compose.counted(area, 1500, {
+      value,
+      onInput(text) {
+        onInput(text);
+        drawPreviews();
+        updateSave();
+      },
     });
-    const list = data?.emojis || [];
-    if (!list.length) return area;
     const wrap = el("div", "bo-compose");
-    const panel = emojiPanel(list, (code) => insertText(area, code));
-    wrap.append(area, panel);
+    const tokens = el("div", "chips");
+    for (const [token, meaning] of VARIABLES) {
+      const chip = button(meaning, "ghost small", () =>
+        insertText(area, token),
+      );
+      chip.title = token;
+      tokens.append(chip);
+    }
+    wrap.append(input, tokens);
+    if (data.emojis.length)
+      wrap.append(emojiPanel(data.emojis, (code) => insertText(area, code)));
     return wrap;
+  }
+  // ---- Xem trước tin nhắn ----
+  const SAMPLE = "10000000000000000"; // ID giả cho người trong bản xem trước
+  function rich(message) {
+    const values = {
+      user: `<@&${SAMPLE}>`,
+      name: "Thành viên",
+      server: data.guild.name,
+      count: number(data.count),
+      level: data.tier,
+    };
+    return kit.compose
+      .text({
+        ...data,
+        roles: [...data.roles, { id: SAMPLE, name: "Thành viên" }],
+      })
+      .rich(
+        message.replace(
+          /\{(user|name|server|count|level)\}/g,
+          (_, key) => values[key],
+        ),
+      );
+  }
+  function preview(id, title) {
+    const box = el("div", "ga-preview bo-preview");
+    box.id = id;
+    box.append(el("div", "ga-preview-label", title), el("div", "bo-message"));
+    return box;
+  }
+  function drawPreviews() {
+    const channel = $("bo-preview-channel")?.lastChild;
+    if (channel) {
+      const embed = el("div", "ga-embed bo-embed");
+      const face = el("span", "bo-embed-face", "T");
+      face.setAttribute("aria-hidden", "true");
+      embed.append(rich(draft.thanks.message || " "), face);
+      channel.replaceChildren(rich("{user}"), embed);
+    }
+    $("bo-preview-dm")?.lastChild.replaceChildren(
+      rich(draft.thanks.dmMessage || " "),
+    );
   }
   function numberInput(value, max, onInput) {
     const input = el("input", "st-select bo-number");
@@ -547,12 +932,68 @@ window.AdminBooster = (kit) => {
     });
     return input;
   }
-  let saveButton = null;
+  let bar = null;
+  const changed = (view) => {
+    if (!draft) return false;
+    const saved = JSON.parse(savedJson);
+    const pick = ({ thanks, lossChannelId, roles }) =>
+      JSON.stringify(view === "roles" ? roles : [thanks, lossChannelId]);
+    return pick(saved) !== pick(draft);
+  };
   function updateSave() {
-    if (!saveButton) return;
-    saveButton.disabled = busy || !dirty();
-    if (busy) saveButton.setAttribute("aria-busy", "true");
-    else saveButton.removeAttribute("aria-busy");
+    if (!bar) return;
+    bar.box.hidden = !dirty();
+    bar.save.disabled = bar.undo.disabled = busy;
+    bar.save.setAttribute("aria-busy", String(busy));
+    for (const [key] of CONFIG_VIEWS) {
+      const mark = $(`bo-tab-${key}`)?.querySelector(".gc-count");
+      if (mark) mark.hidden = !changed(key);
+    }
+  }
+  function saveBar() {
+    const box = el("div", "savebar gc-savebar");
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", "Thay đổi chưa lưu");
+    const actions = el("div", "actions");
+    const undo = button("Hoàn tác", "ghost", () => {
+      draft = JSON.parse(savedJson);
+      renderConfig();
+    });
+    const submit = button("Lưu", "primary", save);
+    actions.append(undo, submit);
+    box.append(el("span", "gc-dirty", "Cấu hình Booster chưa lưu"), actions);
+    bar = { box, undo, save: submit };
+    return box;
+  }
+  function configTabs() {
+    const tabs = el("div", "filters gc-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Cấu hình Booster");
+    CONFIG_VIEWS.forEach(([key, label], index) => {
+      const pick = (next) => {
+        configView = next;
+        renderConfig();
+        $(`bo-tab-${next}`).focus();
+      };
+      const tab = button("", "chip", () => pick(key));
+      const on = key === configView;
+      tab.id = `bo-tab-${key}`;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(on));
+      tab.setAttribute("aria-controls", "bo-config-panel");
+      tab.classList.toggle("active", on);
+      tab.tabIndex = on ? 0 : -1;
+      const mark = el("span", "gc-count", "•");
+      mark.title = "Có thay đổi chưa lưu";
+      tab.append(el("span", "", label), mark);
+      tab.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        pick(CONFIG_VIEWS[1 - index][0]);
+      });
+      tabs.append(tab);
+    });
+    return tabs;
   }
   function renderConfig() {
     const host = $("booster-config");
@@ -573,14 +1014,21 @@ window.AdminBooster = (kit) => {
           "Kênh gửi",
           channelSelect(
             draft.thanks.channelId,
-            (v) => (draft.thanks.channelId = v),
+            (v) => {
+              draft.thanks.channelId = v;
+              renderConfig();
+            },
             "Không gửi vào kênh",
           ),
         ),
         field(
           "Nội dung",
-          textarea(draft.thanks.message, (v) => (draft.thanks.message = v)),
-          "Biến: {user} (ping), {name}, {server}, {count} (số boost), {level}. Hỗ trợ markdown Discord; emoji server: chọn ở mục Emoji server hoặc gõ :tên:.",
+          textarea(
+            "Nội dung thư cảm ơn",
+            draft.thanks.message,
+            (v) => (draft.thanks.message = v),
+          ),
+          "Hỗ trợ markdown Discord. Emoji server có thể gõ :tên:.",
         ),
         toggle(
           "Gửi thêm DM cho người boost",
@@ -593,6 +1041,7 @@ window.AdminBooster = (kit) => {
           field(
             "Nội dung DM",
             textarea(
+              "Nội dung DM",
               draft.thanks.dmMessage,
               (v) => (draft.thanks.dmMessage = v),
             ),
@@ -600,37 +1049,60 @@ window.AdminBooster = (kit) => {
           ),
         );
       thanks.append(
-        button("Gửi thử với tài khoản của bạn", "chip bo-test", async () => {
-          if (dirty())
-            return status("Hãy lưu cấu hình trước khi gửi thử.", "error");
-          try {
-            const result = await api("/booster/test", {
-              method: "POST",
-              body: "{}",
-            });
-            status(
-              `Đã gửi thử: kênh ${result.channel ? "✓" : "✗"} · DM ${result.dm ? "✓" : "✗ (tắt hoặc bị chặn)"}.`,
-              "ok",
-            );
-          } catch (error) {
-            status(error.message, "error");
-          }
-        }),
+        button(
+          "Gửi thử với tài khoản của bạn",
+          "ghost small bo-test",
+          async () => {
+            if (dirty())
+              return status("Hãy lưu cấu hình trước khi gửi thử.", "error");
+            try {
+              const result = await api("/booster/test", {
+                method: "POST",
+                body: "{}",
+              });
+              status(
+                `Đã gửi thử: kênh ${result.channel ? "✓" : "✗"} · DM ${result.dm ? "✓" : "✗ (tắt hoặc bị chặn)"}.`,
+                "ok",
+              );
+            } catch (error) {
+              status(error.message, "error");
+            }
+          },
+        ),
       );
     }
+    if (draft.thanks.enabled) {
+      const side = el("div", "bo-previews");
+      if (draft.thanks.channelId)
+        side.append(
+          preview(
+            "bo-preview-channel",
+            `Xem trước trong #${data.channels.find((item) => item.id === draft.thanks.channelId)?.name || "kênh đã xóa"}`,
+          ),
+        );
+      if (draft.thanks.dm)
+        side.append(preview("bo-preview-dm", "Xem trước DM"));
+      if (!side.children.length)
+        side.append(
+          ui.empty("Chọn kênh gửi hoặc bật DM để xem trước tin nhắn."),
+        );
+      thanks.append(side);
+    }
     const loss = el("fieldset", "bo-group");
+    const lossSelect = channelSelect(
+      draft.lossChannelId,
+      (v) => (draft.lossChannelId = v),
+      "Không báo",
+    );
+    lossSelect.id = "bo-loss-channel";
     loss.append(
-      el("legend", "", "Báo mất boost"),
+      el("legend", "", "Báo mất boost và tụt Level"),
       field(
         "Kênh báo",
-        channelSelect(
-          draft.lossChannelId,
-          (v) => (draft.lossChannelId = v),
-          "Không báo",
-        ),
+        lossSelect,
         data.memberEvents
-          ? "Báo khi số boost giảm (kèm cảnh báo tụt level) và khi một người ngừng boost."
-          : "Báo khi số boost giảm. Muốn biết ai ngừng boost cần bật Server Members Intent.",
+          ? "Báo khi số boost giảm, khi không đủ boost giữ Level, khi server tụt Level và khi một người ngừng boost."
+          : "Báo khi số boost giảm, khi không đủ boost giữ Level và khi server tụt Level. Muốn biết ai ngừng boost cần bật Server Members Intent.",
       ),
     );
     const roles = el("fieldset", "bo-group");
@@ -670,7 +1142,7 @@ window.AdminBooster = (kit) => {
             720,
             (v) => (draft.roles.graceHours = v),
           ),
-          "Hết thời gian này mà chưa boost lại thì bot xóa role riêng.",
+          "Hết thời gian này mà chưa boost lại thì bot xóa role riêng. Đổi số này áp dụng cả cho người đang trong thời gian ân hạn.",
         ),
         field(
           "Thời gian chờ giữa 2 lần sửa (giây)",
@@ -687,12 +1159,13 @@ window.AdminBooster = (kit) => {
         ),
       );
     }
-    saveButton = el("button", "primary", "Lưu cấu hình Booster");
-    saveButton.type = "button";
-    saveButton.addEventListener("click", save);
-    const actions = el("div", "bo-actions");
-    actions.append(saveButton);
-    host.append(thanks, loss, roles, actions);
+    const panel = el("div", "bo-config-panel");
+    panel.id = "bo-config-panel";
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", `bo-tab-${configView}`);
+    panel.append(...(configView === "roles" ? [roles] : [thanks, loss]));
+    host.append(configTabs(), panel);
+    drawPreviews();
     updateSave();
   }
   async function save() {
@@ -705,7 +1178,7 @@ window.AdminBooster = (kit) => {
         body: JSON.stringify({ config: draft }),
       });
       apply(view);
-      status("Đã lưu cấu hình Booster.", "ok");
+      status("✅ Đã lưu cấu hình Booster.", "ok");
     } catch (error) {
       status(error.message, "error");
     } finally {
@@ -744,17 +1217,23 @@ window.AdminBooster = (kit) => {
       el(
         "p",
         "muted",
-        "Discord không cho biết trước khi nào một boost hết hạn; bot chỉ báo ngay khi số boost giảm và cho thấy còn dư bao nhiêu boost trước khi tụt level.",
+        "Discord không cho biết trước khi nào một boost hết hạn, bot chỉ báo được ngay khi số boost giảm.",
       ),
     );
     body.append(head);
     if (!data) return;
-    body.append(...warnings(), tiles(), tierBar());
-    const grid = el("div", "st-grid");
-    const chartBox = chartCard();
-    chartBox.dataset.chart = "time";
-    grid.append(chartBox, boostersCard(), eventsCard());
-    body.append(grid, configCard());
+    const grid = el("div", "st-grid bo-grid");
+    const side = el("div", "bo-side");
+    side.append(rolesCard(), eventsCard());
+    grid.append(chartCard(), boostersCard(), side);
+    body.append(
+      ...warnings(),
+      tiles(),
+      levelCard(),
+      grid,
+      configCard(),
+      saveBar(),
+    );
     renderConfig();
   }
   function apply(view) {
@@ -763,6 +1242,7 @@ window.AdminBooster = (kit) => {
     draft = JSON.parse(savedJson);
     kit.setGuild?.(view.guild);
     render();
+    loadEvents();
   }
   async function load() {
     try {
@@ -773,7 +1253,6 @@ window.AdminBooster = (kit) => {
         draft = keep;
         renderConfig();
       }
-      status("");
     } catch (error) {
       status(error.message, "error");
     }
@@ -782,7 +1261,8 @@ window.AdminBooster = (kit) => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       const host = document.querySelector("#booster-body .bo-chart");
-      if (host && data && !$("booster-panel").hidden) chart(host);
+      if (host && data && !$("booster-panel").hidden && chartPoints().length)
+        chart(host);
     }, 150);
   });
 
@@ -795,6 +1275,7 @@ window.AdminBooster = (kit) => {
     reset() {
       data = draft = null;
       savedJson = "";
+      log.rows = null;
       hideTip();
     },
   };

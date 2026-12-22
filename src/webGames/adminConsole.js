@@ -591,6 +591,18 @@ function createAdminConsole({
       json(res, 200, result);
       return true;
     }
+    if (route === "/booster/events" && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      json(
+        res,
+        200,
+        await backend.getBoosterEvents(guildId, {
+          type: url.searchParams.get("type"),
+          before: url.searchParams.get("before"),
+        }),
+      );
+      return true;
+    }
     if (route === "/booster/test" && req.method === "POST") {
       const current = await session(req, cookieValue);
       json(

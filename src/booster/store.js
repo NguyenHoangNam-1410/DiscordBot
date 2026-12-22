@@ -115,6 +115,23 @@ function tierOf(count) {
   return tier;
 }
 
+// Mất boost thì Discord vẫn giữ Level cũ thêm 72 giờ, nên Level đang có (premiumTier) có thể
+// cao hơn Level mà số boost hiện tại đủ. short: số boost thiếu để giữ Level đó.
+const LEVEL_GRACE_MS = 72 * 3_600_000;
+function levelOf(count, premiumTier) {
+  const earned = tierOf(count);
+  const tier = Math.max(premiumTier ?? 0, earned);
+  const short = Math.max(0, TIERS[tier] - count);
+  return {
+    count,
+    tier,
+    earned,
+    short,
+    margin: tier > 0 && !short ? count - TIERS[tier] : null,
+    toNext: tier < 3 ? TIERS[tier + 1] - count : null,
+  };
+}
+
 function createBoosterStore(db, { now = Date.now } = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS booster_snapshots (
@@ -243,12 +260,31 @@ function createBoosterStore(db, { now = Date.now } = {}) {
       .all(String(guildId));
     return new Map(rows.map((row) => [row.user_id, row]));
   }
-  function events(guildId, limit = 30) {
+  // Mới nhất trước. types trống = mọi loại; before: id của dòng cuối trang trước.
+  function events(guildId, { types = [], before = null, limit = 30 } = {}) {
+    const filter = types.length
+      ? ` AND type IN (${types.map(() => "?").join(",")})`
+      : "";
     return db
       .prepare(
-        "SELECT user_id AS userId, type, source, at FROM booster_events WHERE guild_id=? ORDER BY at DESC, id DESC LIMIT ?",
+        `SELECT id, user_id AS userId, type, source, at FROM booster_events
+        WHERE guild_id=? AND id<?${filter} ORDER BY id DESC LIMIT ?`,
       )
-      .all(String(guildId), limit);
+      .all(String(guildId), before || Number.MAX_SAFE_INTEGER, ...types, limit);
+  }
+  // Lúc số boost bắt đầu dưới mức need (lần gần nhất); null nếu chưa từng ghi được lúc còn đủ.
+  function belowSince(guildId, need) {
+    const enough = db
+      .prepare(
+        "SELECT MAX(at) AS at FROM booster_snapshots WHERE guild_id=? AND count>=?",
+      )
+      .get(String(guildId), need).at;
+    if (enough == null) return null;
+    return db
+      .prepare(
+        "SELECT MIN(at) AS at FROM booster_snapshots WHERE guild_id=? AND at>? AND count<?",
+      )
+      .get(String(guildId), enough, need).at;
   }
 
   const roleRow = (row) =>
@@ -332,6 +368,7 @@ function createBoosterStore(db, { now = Date.now } = {}) {
     snapshot,
     snapshots,
     lastSnapshotBefore,
+    belowSince,
     addEvent,
     recentEvent,
     boostCounts,
@@ -360,6 +397,8 @@ module.exports = {
   normalizeConfig,
   renderTemplate,
   tierOf,
+  levelOf,
+  LEVEL_GRACE_MS,
   defaults,
   TIERS,
   LIMITS,

@@ -9,6 +9,8 @@ const {
   normalizeConfig,
   renderTemplate,
   tierOf,
+  levelOf,
+  LEVEL_GRACE_MS,
 } = require("../src/booster/store");
 const { createBoosterService, parseColors } = require("../src/booster/service");
 const boosterCommand = require("../src/commands/booster");
@@ -149,6 +151,12 @@ function world({
       },
       async fetch(id) {
         if (id === undefined) return members;
+        if (id.user)
+          return new Map(
+            id.user
+              .filter((u) => members.has(u))
+              .map((u) => [u, members.get(u)]),
+          );
         if (!members.has(id)) throw new Error("Unknown member");
         return members.get(id);
       },
@@ -280,14 +288,26 @@ async function testEvents() {
   store.snapshot(GUILD, 9);
   clock += HOUR;
   const lost = await service.onGuildUpdate(
-    { premiumSubscriptionCount: 9 },
-    { ...w.guild, premiumSubscriptionCount: 6 },
+    { premiumSubscriptionCount: 9, premiumTier: 2 },
+    { ...w.guild, premiumSubscriptionCount: 6, premiumTier: 2 },
   );
   assert.equal(lost, 3);
   const notice = w.sent.channel.at(-1);
   assert.equal(notice.id, CH.loss);
   assert.match(notice.content, /mất \*\*3\*\* boost/);
-  assert.match(notice.content, /tụt từ Level 2 xuống Level 1/);
+  assert.match(notice.content, /Cần thêm \*\*1\*\* boost để giữ Level 2/);
+  assert.doesNotMatch(notice.content, /đã tụt/, "Discord còn giữ Level cũ");
+  // Hết ân hạn: Discord hạ Level mà số boost không đổi.
+  const before = w.sent.channel.length;
+  await service.onGuildUpdate(
+    { premiumSubscriptionCount: 6, premiumTier: 2 },
+    { ...w.guild, premiumSubscriptionCount: 6, premiumTier: 1 },
+  );
+  assert.equal(w.sent.channel.length, before + 1);
+  assert.match(
+    w.sent.channel.at(-1).content,
+    /đã tụt từ Level 2 xuống Level 1/,
+  );
   assert.deepEqual(notice.allowedMentions, { parse: [] });
   assert.equal(
     await service.onGuildUpdate(
@@ -603,6 +623,26 @@ async function testReport() {
   // Trước ảnh chụp đầu tiên: ước tính bằng số người đang boost (A boost từ 40 ngày trước).
   assert.equal(points[0].estimated, true);
   assert.equal(points[0].count, 1);
+  // Còn 12 boost mà Discord vẫn giữ Level 3: báo thiếu 2, không ra số âm.
+  store.snapshot(GUILD, 12, { at: NOW - HOUR });
+  const held = service.status(
+    { ...w.guild, premiumSubscriptionCount: 12, premiumTier: 3 },
+    null,
+  );
+  assert.equal(held.margin, null);
+  assert.equal(held.short, 2);
+  assert.equal(held.earned, 2);
+  assert.equal(held.dropAt, NOW - HOUR + LEVEL_GRACE_MS);
+  assert.deepEqual(levelOf(7, 1), {
+    count: 7,
+    tier: 2,
+    earned: 2,
+    short: 0,
+    margin: 0,
+    toNext: 7,
+  });
+  assert.equal(levelOf(0, 0).toNext, 2);
+  store.snapshot(GUILD, 16, { at: NOW });
   const all = await service.report(w.guild, { days: null });
   assert.ok(all.series.points.length >= 40);
   const status = service.status(w.guild, w.members.get(A));
@@ -764,6 +804,28 @@ async function testWeb() {
     const data = await response.json();
     assert.equal(data.days, 365);
     assert.equal(data.boosters.find((b) => b.id === B).role.pendingIcon, true);
+    // Nhật ký: lọc theo loại, có tên thành viên, phân trang theo id.
+    for (let i = 0; i < 22; i++) store.addEvent(GUILD, B, "boost", "system");
+    const eventsOf = async (query) =>
+      (
+        await fetch(origin + "/api/admin/booster/events" + query, {
+          headers: { Cookie: cookie },
+        })
+      ).json();
+    const first = await eventsOf("?type=boost");
+    assert.equal(first.rows.length, 10);
+    assert.equal(first.more, true);
+    assert.equal(first.rows[0].person.name, w.members.get(B).displayName);
+    const second = await eventsOf("?type=boost&before=" + first.rows.at(-1).id);
+    assert.ok(second.rows.length >= 2);
+    assert.ok(second.rows.every((row) => row.id < first.rows.at(-1).id));
+    const roleEvents = (await eventsOf("?type=role")).rows;
+    assert.ok(roleEvents.length);
+    assert.ok(roleEvents.every((row) => row.type.startsWith("role_")));
+    assert.equal(
+      (await fetch(origin + "/api/admin/booster/events")).status,
+      401,
+    );
     response = await post("/booster", {
       config: {
         thanks: { enabled: true, channelId: CH.thanks },

@@ -2,12 +2,14 @@
 
 ## Admin (`/admin web` → Booster)
 
-- **Tổng quan**: số boost, level, còn dư bao nhiêu boost trước khi tụt level, cần thêm bao nhiêu để lên level kế, số người đang boost, thanh mốc Level 1/2/3 (2/7/14 boost).
-- **Biểu đồ đường**: số boost theo ngày (tuần nếu khoảng dài), có đường mốc level. Số liệu thực tế bắt đầu từ khi bật tính năng; trước đó đường xám ước tính từ ngày bắt đầu boost của những người **đang** boost (thiếu người đã ngừng và lượt boost chồng).
-- **Danh sách Booster**: ngày bắt đầu boost, số lượt boost ghi nhận được (từ tin hệ thống, kể từ khi bật), role riêng (màu, icon), icon chờ duyệt (Duyệt/Từ chối), nút Gỡ role. Người đã ngừng boost hiện kèm giờ bot sẽ gỡ role.
-- **Thư cảm ơn**: kênh và/hoặc DM, mẫu nội dung với biến `{user}` (ping), `{name}`, `{server}`, `{count}`, `{level}`; nút gửi thử với tài khoản của admin. Mỗi người chỉ được cảm ơn 1 lần trong 10 phút (boost nhiều lượt cùng lúc không bị spam).
-- **Báo mất boost**: khi số boost giảm (kèm cảnh báo tụt level) và khi một người ngừng boost.
-- **Role riêng**: bật/tắt, role mốc (role riêng nằm ngay dưới; mặc định ngay dưới role cao nhất của bot), thời gian ân hạn sau khi ngừng boost, thời gian chờ giữa 2 lần sửa, duyệt icon ảnh trước khi áp dụng.
+- **Tổng quan**: số boost, boost dự phòng so với mốc Level, số boost cần để lên Level kế, số người đang boost, số role riêng.
+- **Level**: thanh tiến trình qua mốc 2/7/14 boost và cảnh báo khi vừa đủ mốc hoặc đang thiếu. Khi mất boost, Discord vẫn giữ Level cũ thêm khoảng 72 giờ, nên có lúc Level đang có cao hơn số boost thực tế; khi đó trang ghi "Thiếu N boost để giữ Level X" kèm giờ dự kiến tụt (tính từ lúc bot ghi nhận số boost xuống dưới mốc). Cảnh báo cũng hiện ở trang Tổng quan của admin.
+- **Biểu đồ đường** (7/30/90 ngày, 1 năm, toàn bộ): nét liền là số boost thật bot ghi được từ khi bật tính năng; vùng nền xám, nét đứt là ước tính theo ngày bắt đầu boost của những người **đang** boost (thiếu người đã ngừng và lượt boost chồng), có thể tắt.
+- **Danh sách Booster**: avatar, ngày bắt đầu, số lượt ghi nhận được, role riêng; tìm theo tên/ID/tên role, sắp xếp, lọc theo có role hay chưa.
+- **Role riêng**: mỗi role kèm chủ, trạng thái (đang boost, đã ngừng, đã rời server), thời gian ân hạn còn lại, icon chờ duyệt (Duyệt/Từ chối), nút Xóa role.
+- **Nhật ký**: lọc theo boost, ngừng boost, thư cảm ơn, role riêng, icon; hiện tên thành viên (di chuột để xem ID).
+- **Cấu hình → Thông báo**: thư cảm ơn vào kênh và/hoặc DM, nút chèn biến `{user}` (ping), `{name}`, `{server}`, `{count}`, `{level}` và emoji server, xem trước ngay khi gõ, gửi thử với tài khoản của admin. Mỗi người chỉ được cảm ơn 1 lần trong 10 phút. Kênh báo mất boost: báo khi số boost giảm, khi không đủ boost giữ Level, khi server tụt Level, khi một người ngừng boost.
+- **Cấu hình → Role riêng**: bật/tắt, role mốc (role riêng nằm ngay dưới; mặc định ngay dưới role cao nhất của bot), thời gian ân hạn, thời gian chờ giữa 2 lần sửa, duyệt icon ảnh.
 
 **Giới hạn của Discord**: không có API cho biết khi nào một boost hết hạn, cũng không cho biết mỗi người boost mấy lượt. Bot chỉ báo ngay khi boost giảm và đếm lượt boost từ tin hệ thống "X boosted the server" (cần bật tin boost ở kênh hệ thống của server).
 

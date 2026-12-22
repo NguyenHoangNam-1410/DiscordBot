@@ -1183,8 +1183,8 @@ function createAdminBackend(
   // ---- Booster ----------------------------------------------------------------
   async function getBooster(guildId, days) {
     const guild = guildOf(guildId);
-    const allowed = [30, 90, 365, 0];
-    const span = allowed.includes(Number(days)) ? Number(days) : 90;
+    const allowed = [7, 30, 90, 365, 0];
+    const span = allowed.includes(Number(days)) ? Number(days) : 30;
     const view = await boosterService().report(guild, { days: span || null });
     const top = guild.members.me?.roles?.highest?.position ?? 0;
     return {
@@ -1200,6 +1200,43 @@ function createAdminBackend(
         belowBot: role.position < top,
       })),
       emojis: serverEmojis(guild),
+    };
+  }
+  const BOOSTER_EVENTS = {
+    boost: ["boost"],
+    unboost: ["unboost"],
+    thanks: ["thanks"],
+    role: ["role_created", "role_updated", "role_removed"],
+    icon: ["icon_approved", "icon_rejected"],
+  };
+  async function getBoosterEvents(guildId, { type, before } = {}) {
+    const guild = guildOf(guildId);
+    const size = 10;
+    const rows = boosterService().store.events(guild.id, {
+      types: Object.hasOwn(BOOSTER_EVENTS, type) ? BOOSTER_EVENTS[type] : [],
+      before: Math.trunc(Number(before)) || null,
+      limit: size + 1,
+    });
+    const page = rows.slice(0, size);
+    const ids = page.map((row) => row.userId);
+    const people = await peopleOf(guild, ids);
+    // Người đã rời server: lấy tên từ tài khoản Discord.
+    await Promise.all(
+      [...new Set(ids)]
+        .filter((id) => id && !people.has(id))
+        .map(async (id) =>
+          people.set(
+            id,
+            userView(await client.users?.fetch?.(id).catch(() => null)),
+          ),
+        ),
+    );
+    return {
+      rows: page.map((row) => ({
+        ...row,
+        person: people.get(row.userId) || null,
+      })),
+      more: rows.length > size,
     };
   }
   function setBooster(guildId, input, userId) {
@@ -1331,6 +1368,7 @@ function createAdminBackend(
     removeReactionRole,
     sendAnnounce,
     getBooster,
+    getBoosterEvents,
     setBooster,
     testBooster,
     boosterIcon,
