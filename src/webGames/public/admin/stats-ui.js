@@ -343,6 +343,43 @@ window.AdminStatsUi = ({ $, el }) => {
     host.append(chart);
   }
 
+  // ---- Độ phủ số liệu ----------------------------------------------------------------
+  const DAY = 86_400_000;
+  // Số ngày thật sự có số liệu trong khoảng đang chọn; missing: các thứ trong tuần chưa có ngày nào.
+  function coverage({ range, since }) {
+    const start = !range.from || since > range.from ? since : range.from;
+    if (!start) return { days: 0, partial: false, missing: [] };
+    const count = (from) =>
+      Math.max(0, Math.round((Date.parse(range.to) - Date.parse(from)) / DAY)) +
+      1;
+    const days = count(start);
+    const first = (new Date(Date.parse(start)).getUTCDay() + 6) % 7;
+    const seen = new Set(
+      Array.from({ length: Math.min(7, days) }, (_, i) => (first + i) % 7),
+    );
+    return {
+      days,
+      partial: Boolean(range.from && since > range.from),
+      span: range.from ? count(range.from) : days,
+      missing: WEEKDAYS.map((_, i) => i).filter((i) => !seen.has(i)),
+    };
+  }
+  // Bảy dòng Thứ Hai–Chủ nhật; thứ chưa có ngày nào được ghi thì báo rõ thay vì hiện 0.
+  function weekLines(week, view) {
+    const { missing } = coverage(view);
+    return week.map((values, i) => ({
+      label: WEEKDAYS[i],
+      values,
+      missing: missing.includes(i),
+    }));
+  }
+  function weekNote(view) {
+    const { days, missing } = coverage(view);
+    return missing.length && days
+      ? ` Mới ghi được ${days} ngày nên chưa đủ để so sánh các thứ trong tuần.`
+      : "";
+  }
+
   // ---- Bản đồ nhiệt ------------------------------------------------------------------
   // lines: [{label, title, values: number[24], total?}]
   function heatmap(lines, unitText, cls) {
@@ -354,9 +391,9 @@ window.AdminStatsUi = ({ $, el }) => {
     wrap.setAttribute("aria-label", "Bản đồ nhiệt theo giờ");
     const grid = el("div", "ac-heat " + cls);
     const head = el("div", "ac-heat-row ac-heat-head");
-    head.append(el("span", "ac-heat-label"));
+    head.append(el("span", "ac-heat-label ac-heat-axis", "Giờ trong ngày"));
     for (let h = 0; h < 24; h++)
-      head.append(el("span", "ac-heat-hour", h % 3 === 0 ? String(h) : ""));
+      head.append(el("span", "ac-heat-hour", h % 3 === 0 ? `${h}h` : ""));
     head.append(el("span", "ac-heat-total", "Tổng"));
     grid.append(head);
     for (const line of lines) {
@@ -364,6 +401,15 @@ window.AdminStatsUi = ({ $, el }) => {
       const label = el("span", "ac-heat-label", line.label);
       label.title = line.label;
       row.append(label);
+      if (line.missing) {
+        row.classList.add("ac-heat-missing");
+        row.append(
+          el("span", "ac-heat-none", "Chưa có số liệu"),
+          el("span", "ac-heat-total", "—"),
+        );
+        grid.append(row);
+        continue;
+      }
       line.values.forEach((value, hour) => {
         const cell = el("span", "ac-cell");
         if (value) {
@@ -584,12 +630,24 @@ window.AdminStatsUi = ({ $, el }) => {
     );
   }
   // Vẽ lại một trang con: mô tả → thanh lọc → nội dung; giữ con trỏ ở dropdown vừa đổi.
-  function mount(body, { about, since, bar, content = [] }) {
+  // Khoảng đang chọn dài hơn phần đã ghi: báo ngay cạnh khoảng ngày trên thanh lọc.
+  function mount(body, { about, since, range, bar, content = [] }) {
+    const cover = since && range ? coverage({ range, since }) : null;
+    if (cover?.partial)
+      bar
+        .querySelector(".st-active")
+        .append(
+          el(
+            "span",
+            "st-partial",
+            `Mới có số liệu ${number(cover.days)}/${number(cover.span)} ngày, từ ${fullDay(since)}`,
+          ),
+        );
     const focused = body.contains(document.activeElement)
       ? document.activeElement.name
       : null;
     const text = el("p", "st-about muted", about);
-    if (since !== undefined)
+    if (since !== undefined && !cover?.partial)
       text.append(
         " ",
         since
@@ -630,6 +688,9 @@ window.AdminStatsUi = ({ $, el }) => {
     columnChart,
     lineChart,
     heatmap,
+    coverage,
+    weekLines,
+    weekNote,
     barsCard,
     ringCard,
     avatar,

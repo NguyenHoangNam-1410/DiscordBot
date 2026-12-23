@@ -498,6 +498,7 @@ window.AdminStats = (kit) => {
       about:
         "Emoji và sticker nào được dùng nhiều, ít. Không tính bot và reaction trên tin của bot; mỗi emoji tính 1 lần trong một tin nhắn.",
       since: data ? data.since : undefined,
+      range: data?.range,
       bar: filters(),
       content,
     });

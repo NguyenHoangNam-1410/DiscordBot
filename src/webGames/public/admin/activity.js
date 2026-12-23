@@ -78,7 +78,9 @@ window.AdminActivity = (kit) => {
       [
         "Trung bình mỗi ngày",
         number(data.avgDaily),
-        `Trong ${data.range.label.toLowerCase()}`,
+        data.since && ui.coverage(data).partial
+          ? `Trong ${number(ui.coverage(data).days)} ngày có số liệu`
+          : `Trong ${data.range.label.toLowerCase()}`,
       ],
       ["7 ngày qua", number(data.wau), "Người khác nhau"],
       ["30 ngày qua", number(data.mau), "Người khác nhau"],
@@ -136,6 +138,31 @@ window.AdminActivity = (kit) => {
     const band = plotW / rows.length;
     const barW = Math.max(2, Math.min(22, band * 0.7));
     const every = Math.max(1, Math.ceil(rows.length / Math.floor(plotW / 56)));
+    // Các ngày trước khi bot bắt đầu ghi: đánh dấu để không nhầm với ngày vắng người.
+    const unknown = data.since
+      ? rows.filter((row) => row.day < data.since).length
+      : 0;
+    if (unknown) {
+      root.append(
+        svg("rect", {
+          x: m.left,
+          y: m.top,
+          width: band * unknown,
+          height: plotH,
+          class: "ac-unknown",
+        }),
+      );
+      if (band * unknown > 110) {
+        const text = svg("text", {
+          x: m.left + (band * unknown) / 2,
+          y: m.top + plotH / 2,
+          "text-anchor": "middle",
+          class: "st-tick",
+        });
+        text.textContent = "Chưa có số liệu";
+        root.append(text);
+      }
+    }
     rows.forEach((row, i) => {
       const cx = m.left + band * i + band / 2;
       if (row.users)
@@ -167,16 +194,18 @@ window.AdminActivity = (kit) => {
         class: "st-hit",
       });
       hit.addEventListener("mousemove", (event) =>
-        showTip(event, [
-          [fullDay(row.day), true],
-          [`${number(row.users)} người hoạt động`],
-          [
-            `Chat ${number(row.chatUsers)} · react ${number(row.reactUsers)} · voice ${number(row.voiceUsers)}`,
-          ],
-          [
-            `${number(row.messages)} tin · ${number(row.reactions)} reaction · ${hours(row.voiceMinutes)} giờ voice`,
-          ],
-        ]),
+        i < unknown
+          ? showTip(event, [[fullDay(row.day), true], ["Chưa có số liệu"]])
+          : showTip(event, [
+              [fullDay(row.day), true],
+              [`${number(row.users)} người hoạt động`],
+              [
+                `Chat ${number(row.chatUsers)} · react ${number(row.reactUsers)} · voice ${number(row.voiceUsers)}`,
+              ],
+              [
+                `${number(row.messages)} tin · ${number(row.reactions)} reaction · ${hours(row.voiceMinutes)} giờ voice`,
+              ],
+            ]),
       );
       hit.addEventListener("mouseleave", hideTip);
       root.append(hit);
@@ -210,7 +239,7 @@ window.AdminActivity = (kit) => {
   function channelHeat() {
     const box = card(
       "Bản đồ nhiệt theo kênh",
-      `Các kênh sôi động nhất theo giờ trong ngày (${metricInfo()[1].toLowerCase()}, ${data.range.label.toLowerCase()}).`,
+      `Mỗi ô là một giờ trong ngày, cộng dồn ${ui.coverage(data).days || data.series.length} ngày; không phải từng ngày riêng.`,
     );
     box.dataset.chart = "time";
     legend(box);
@@ -233,17 +262,13 @@ window.AdminActivity = (kit) => {
     const scope = data.channel ? channelName(data.channel) : "cả server";
     const box = card(
       "Giờ cao điểm trong tuần",
-      data.peak
+      (data.peak
         ? `Sôi động nhất: ${ui.WEEKDAYS[data.peak.weekday]} lúc ${String(data.peak.hour).padStart(2, "0")}:00 (${number(data.peak.value)} ${metricInfo()[3]}). Phạm vi: ${scope}.`
-        : `Phạm vi: ${scope}.`,
+        : `Phạm vi: ${scope}.`) + (data.since ? ui.weekNote(data) : ""),
     );
     box.dataset.chart = "time";
     legend(box);
-    box.append(
-      heatmap(
-        data.week.map((values, i) => ({ label: ui.WEEKDAYS[i], values })),
-      ),
-    );
+    box.append(heatmap(ui.weekLines(data.week, data)));
     return box;
   }
 
@@ -281,6 +306,7 @@ window.AdminActivity = (kit) => {
       about:
         "Ai chat, thả reaction và ngồi voice; kênh và giờ nào sôi động. Không tính bot, không lưu nội dung tin, giờ Việt Nam, giữ 180 ngày.",
       since: data ? data.since : undefined,
+      range: data?.range,
       bar: filters(),
       content: data ? [tiles(), ...charts()] : [],
     });

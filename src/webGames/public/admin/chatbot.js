@@ -175,14 +175,14 @@ window.AdminChatbot = (kit) => {
     );
   }
   function weekCard() {
-    const box = card("Giờ hay hỏi trong tuần", "Màu đậm là nhiều câu hỏi hơn.");
+    const box = card(
+      "Giờ hay hỏi trong tuần",
+      "Cộng dồn các ngày trong khoảng đã chọn; màu đậm là nhiều câu hỏi hơn." +
+        (data.since ? ui.weekNote(data) : ""),
+    );
     box.dataset.chart = "time";
     box.append(
-      ui.heatmap(
-        data.week.map((values, i) => ({ label: ui.WEEKDAYS[i], values })),
-        "câu hỏi",
-        "k-unicode",
-      ),
+      ui.heatmap(ui.weekLines(data.week, data), "câu hỏi", "k-unicode"),
     );
     return box;
   }
@@ -294,6 +294,7 @@ window.AdminChatbot = (kit) => {
       about:
         "Ai hỏi chatbot, tốn bao nhiêu token và tiền, model nào hay lỗi. Không lưu nội dung câu hỏi và câu trả lời.",
       since: data ? data.since : undefined,
+      range: data?.range,
       bar: filters(),
       content: data ? content() : [],
     });

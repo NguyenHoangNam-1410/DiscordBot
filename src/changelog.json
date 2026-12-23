@@ -1,5 +1,18 @@
 [
   {
+    "id": "57826e94-d571-461d-9e76-22c960b37c4e",
+    "updatedAt": "2026-12-23T08:40:33.591Z",
+    "auditedAt": "2026-12-23T08:40:33.591Z",
+    "title": "Thống kê ghi rõ phần chưa có số liệu",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Bản đồ nhiệt ghi rõ trục là giờ trong ngày và cộng dồn bao nhiêu ngày",
+      "Ngày và thứ trong tuần chưa được ghi hiện Chưa có số liệu thay vì 0; thanh lọc báo đã có số liệu bao nhiêu ngày",
+      "Số người hoạt động trung bình mỗi ngày chỉ tính những ngày có số liệu"
+    ]
+  },
+  {
     "id": "52c0a791-05c8-4343-85bc-35e73441900b",
     "updatedAt": "2026-12-23T06:49:44.041Z",
     "auditedAt": "2026-12-23T06:49:44.041Z",
