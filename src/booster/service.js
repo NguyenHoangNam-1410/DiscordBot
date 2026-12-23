@@ -237,7 +237,14 @@ function createBoosterService({
       return "boost";
     }
     if (was && !is) {
-      store.addEvent(guild.id, newMember.id, "unboost", "member", now());
+      store.addEvent(
+        guild.id,
+        newMember.id,
+        "unboost",
+        "member",
+        now(),
+        +oldMember.premiumSince,
+      );
       const role = store.customRole(guild.id, newMember.id);
       if (role && !role.lostAt) store.setLost(guild.id, newMember.id, now());
       const grace = store.config(guild.id).roles.graceHours;

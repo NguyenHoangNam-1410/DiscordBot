@@ -164,6 +164,14 @@ function createBoosterStore(db, { now = Date.now } = {}) {
       PRIMARY KEY (guild_id, user_id)
     ) WITHOUT ROWID;
   `);
+  // Lúc người đó bắt đầu boost, chỉ có ở dòng ngừng boost (thêm sau, dòng cũ để trống).
+  if (
+    !db
+      .prepare("PRAGMA table_info(booster_events)")
+      .all()
+      .some((column) => column.name === "since_at")
+  )
+    db.exec("ALTER TABLE booster_events ADD COLUMN since_at INTEGER");
   const cache = new Map();
   const getSetting = db.prepare(
     "SELECT setting_value FROM game_settings WHERE guild_id=? AND setting_key=?",
@@ -235,10 +243,17 @@ function createBoosterStore(db, { now = Date.now } = {}) {
     );
   }
 
-  function addEvent(guildId, userId, type, source, at = now()) {
+  function addEvent(guildId, userId, type, source, at = now(), sinceAt = null) {
     db.prepare(
-      "INSERT INTO booster_events (guild_id, user_id, type, source, at) VALUES (?, ?, ?, ?, ?)",
-    ).run(String(guildId), userId ? String(userId) : null, type, source, at);
+      "INSERT INTO booster_events (guild_id, user_id, type, source, at, since_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run(
+      String(guildId),
+      userId ? String(userId) : null,
+      type,
+      source,
+      at,
+      sinceAt,
+    );
   }
   // Có sự kiện cùng loại của người này trong khoảng windowMs (lọc trùng giữa tin hệ thống và cập nhật thành viên).
   function recentEvent(guildId, userId, type, windowMs, at = now()) {
@@ -260,6 +275,8 @@ function createBoosterStore(db, { now = Date.now } = {}) {
       .all(String(guildId));
     return new Map(rows.map((row) => [row.user_id, row]));
   }
+  // Dòng ngừng boost cũ chưa ghi since_at: lấy lần bắt đầu boost gần nhất mà bot thấy trước đó
+  // (source 'member' là lúc chuyển từ không boost sang boost). Không thấy thì để null.
   // Mới nhất trước. types trống = mọi loại; before: id của dòng cuối trang trước.
   function events(guildId, { types = [], before = null, limit = 30 } = {}) {
     const filter = types.length
@@ -267,7 +284,13 @@ function createBoosterStore(db, { now = Date.now } = {}) {
       : "";
     return db
       .prepare(
-        `SELECT id, user_id AS userId, type, source, at FROM booster_events
+        `SELECT id, user_id AS userId, type, source, at,
+          CASE WHEN type='unboost' THEN COALESCE(since_at, (
+            SELECT MAX(b.at) FROM booster_events b
+            WHERE b.guild_id=e.guild_id AND b.user_id=e.user_id AND b.type='boost'
+              AND b.source='member' AND b.at<=e.at
+          )) END AS sinceAt
+        FROM booster_events e
         WHERE guild_id=? AND id<?${filter} ORDER BY id DESC LIMIT ?`,
       )
       .all(String(guildId), before || Number.MAX_SAFE_INTEGER, ...types, limit);
