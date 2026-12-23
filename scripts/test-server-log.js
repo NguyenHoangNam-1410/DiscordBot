@@ -741,6 +741,19 @@ function testFormat() {
     format.diffMarkup("a_b *x*", "a_b *y*").after,
     "a\\_b \\*__y__\\*",
   );
+  // Mã emoji và mention giữ nguyên khối, kể cả khi hai mã chỉ khác vài ký tự.
+  const clown = "<:_Cheems_Clown:1009716874684137502>";
+  assert.deepEqual(format.diffMarkup(`${clown} cchu tu`, `${clown} cchu tus`), {
+    before: `${clown} cchu tu`,
+    after: `${clown} cchu tu__s__`,
+  });
+  assert.deepEqual(
+    format.diffMarkup("a_b <a:x_1:123456> <@11>", "a_b <a:x_2:123457> <@12>"),
+    {
+      before: "a\\_b __<a:x_1:123456>__ __<@11>__",
+      after: "a\\_b __<a:x_2:123457>__ __<@12>__",
+    },
+  );
   // Tin dài: chỉ so phần ở giữa; quá 1024 ký tự thì hiện bản thường đã cắt.
   const long = "lorem ipsum ".repeat(300);
   const edited = format.messageEdited(
