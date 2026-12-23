@@ -16,7 +16,7 @@ const defined = new Set(
   [...css.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]),
 );
 // Biến gán lúc chạy bằng JS (element.style.setProperty) nên không có trong CSS.
-const RUNTIME = new Set(["--role"]);
+const RUNTIME = new Set(["--role", "--step"]);
 const undefinedVars = new Set();
 const fallbacks = new Set();
 for (const [, name, fallback] of css.matchAll(/var\((--[\w-]+)(,[^)]*)?\)/g)) {

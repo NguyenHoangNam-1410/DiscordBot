@@ -1,5 +1,27 @@
 [
   {
+    "id": "4e3f8984-f8d7-4965-8831-436a75ac664d",
+    "updatedAt": "2026-12-23T06:32:06.982Z",
+    "auditedAt": "2026-12-23T06:32:06.982Z",
+    "title": "Thống kê thành viên dùng biểu đồ vòng",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Cách rời server, tuổi tài khoản lúc vào và thời gian ở lại trước khi rời hiển thị bằng biểu đồ vòng, kèm số người từng nhóm"
+    ]
+  },
+  {
+    "id": "774a46ae-1c2a-4c8a-bf83-fe66cfa01e87",
+    "updatedAt": "2026-12-23T06:28:47.560Z",
+    "auditedAt": "2026-12-23T06:28:47.560Z",
+    "title": "Biểu đồ vòng cho thành viên theo mốc",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Trang Điểm chat trên admin web hiển thị thành viên theo mốc bằng biểu đồ vòng, kèm số người ở từng mốc"
+    ]
+  },
+  {
     "id": "c2120de6-fc56-461e-9a7a-7f95dad49ad3",
     "updatedAt": "2026-12-23T04:54:24.007Z",
     "auditedAt": "2026-12-23T04:54:24.007Z",
