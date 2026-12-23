@@ -283,6 +283,36 @@ function createChatPoints({
     return result;
   }
 
+  // Reset và khôi phục đụng tới điểm của mọi người nên bắt buộc có lý do để đối soát.
+  function reasonOf(note) {
+    const reason = String(note ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!reason) throw fail("Hãy nhập lý do.");
+    if (reason.length > LIMITS.note)
+      throw fail(`Lý do tối đa ${LIMITS.note} ký tự.`);
+    return reason;
+  }
+  function notSyncing(guildId) {
+    if (roleSync.status(guildId)?.running)
+      throw fail("Đang đồng bộ role. Dừng hoặc chờ xong rồi thử lại.");
+  }
+  function reset(guildId, { note } = {}, adminId) {
+    const reason = reasonOf(note);
+    notSyncing(guildId);
+    return store.reset(guildId, reason, adminId);
+  }
+  function restore(guildId, id, { note, add } = {}, adminId) {
+    const reason = reasonOf(note);
+    notSyncing(guildId);
+    return store.restore(
+      guildId,
+      id,
+      { add: add === true, note: reason },
+      adminId,
+    );
+  }
+
   const tatsu = createTatsuFlow({ store, apiKey, fetchRankings, now, logger });
   const roleSync = createRoleSync({
     db,
@@ -307,6 +337,8 @@ function createChatPoints({
     syncRoles,
     rolePlan,
     adjust,
+    reset,
+    restore,
     tatsu,
     roleSync,
   };

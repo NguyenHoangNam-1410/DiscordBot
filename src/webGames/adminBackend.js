@@ -1152,6 +1152,96 @@ function createAdminBackend(
   }
   const clearVoicePoints = (guildId, adminId) =>
     chatPointsService().store.clearVoice(guildOf(guildId).id, adminId);
+  const resetChatPoints = (guildId, input, adminId) =>
+    chatPointsService().reset(guildOf(guildId).id, input || {}, adminId);
+  const restoreChatPoints = (guildId, id, input, adminId) =>
+    chatPointsService().restore(guildOf(guildId).id, id, input || {}, adminId);
+  async function listPointSnapshots(guildId) {
+    const guild = guildOf(guildId);
+    const rows = chatPointsService().store.snapshots(guild.id);
+    const persons = await peopleOf(
+      guild,
+      rows.map((row) => row.adminId),
+    );
+    return {
+      rows: rows.map((row) => ({
+        ...row,
+        admin: persons.get(row.adminId)?.name || null,
+      })),
+    };
+  }
+  const SNAPSHOT_ROWS = 10;
+  // Bản lưu so với hiện tại, để đối soát trước khi khôi phục.
+  async function getPointSnapshot(guildId, id) {
+    const guild = guildOf(guildId);
+    const { store } = chatPointsService();
+    const { rows, lastImport, backup, ...info } = store.snapshot(guild.id, id);
+    const top = rows.slice(0, SNAPSHOT_ROWS).filter((row) => row.total);
+    const persons = await peopleOf(guild, [
+      info.adminId,
+      ...top.map((row) => row.userId),
+    ]);
+    return {
+      ...info,
+      admin: persons.get(info.adminId)?.name || null,
+      now: store.summary(guild.id),
+      rows: top.map(({ userId, total }) => ({
+        userId,
+        total,
+        now: store.get(guild.id, userId).total,
+        person: persons.get(userId) || null,
+      })),
+    };
+  }
+  const NAME_CHUNK = 100; // số người tối đa mỗi lần hỏi Discord
+  const NAMED_ROWS = 1_000;
+  async function exportPointSnapshot(guildId, id) {
+    const guild = guildOf(guildId);
+    const { store } = chatPointsService();
+    const saved = store.snapshot(guild.id, id);
+    const rows = saved.rows.filter((row) => row.total);
+    const persons = new Map();
+    for (let i = 0; i < Math.min(rows.length, NAMED_ROWS); i += NAME_CHUNK)
+      for (const [key, value] of await peopleOf(
+        guild,
+        rows.slice(i, i + NAME_CHUNK).map((row) => row.userId),
+      ))
+        persons.set(key, value);
+    const now = new Map(
+      store.rows(guild.id).map((row) => [row.userId, row.total]),
+    );
+    // Tên bắt đầu bằng = + - @ có thể bị bảng tính hiểu là công thức.
+    const text = (value) =>
+      `"${String(value)
+        .replace(/^[=+\-@\t\r]/, "'$&")
+        .replace(/"/g, '""')}"`;
+    const lines = rows.map((row, index) =>
+      [
+        index + 1,
+        // ID dài quá 15 chữ số bị Excel làm tròn nếu để dạng số.
+        `"=""${row.userId}"""`,
+        text(persons.get(row.userId)?.name || ""),
+        row.total,
+        row.earned,
+        row.voice,
+        row.imported,
+        store.extraOf(row) - row.voice,
+        now.get(row.userId) || 0,
+      ].join(";"),
+    );
+    const day = new Date(saved.at + 7 * 3_600_000).toISOString().slice(0, 10);
+    return {
+      name: `diem-chat-${day}-ban-${saved.id}.csv`,
+      // BOM để Excel đọc đúng tiếng Việt.
+      data:
+        "\ufeff" +
+        [
+          "STT;ID;Tên;Tổng điểm;Từ chat;Từ voice;Từ Tatsu;Admin cộng/trừ;Điểm hiện tại",
+          ...lines,
+        ].join("\r\n") +
+        "\r\n",
+    };
+  }
   // Các việc chạy nền trả về ngay; lỗi ghi vào tiến độ nên không cần chờ promise.
   function readTatsuPoints(guildId) {
     chatPointsService().tatsu.read(guildOf(guildId));
@@ -1373,6 +1463,11 @@ function createAdminBackend(
     getPointStats,
     getPointJobs,
     clearVoicePoints,
+    resetChatPoints,
+    restoreChatPoints,
+    listPointSnapshots,
+    getPointSnapshot,
+    exportPointSnapshot,
     getReactionRoles,
     saveReactionRole,
     reactionRoleBanner,

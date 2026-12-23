@@ -207,7 +207,35 @@ function withAudit(
       });
       return result;
     },
-    // Năm hàm dưới chạy đồng bộ như bản gốc, lỗi vẫn ném ra ngay.
+    // Các hàm dưới chạy đồng bộ như bản gốc, lỗi vẫn ném ra ngay.
+    resetChatPoints(guildId, input, userId) {
+      const result = backend.resetChatPoints(guildId, input, userId);
+      record(guildId, userId, "points", "reset điểm cả server", {
+        target: `${number(result.people)} người · bản lưu #${result.id}`,
+        changes: diffRows(
+          [["total", "Tổng điểm", number(result.total)]],
+          [
+            ["total", "Tổng điểm", "0"],
+            ["note", "Lý do", String(input.note).trim()],
+          ],
+        ),
+      });
+      return result;
+    },
+    restoreChatPoints(guildId, id, input, userId) {
+      const result = backend.restoreChatPoints(guildId, id, input, userId);
+      record(guildId, userId, "points", "khôi phục điểm", {
+        target: `bản lưu #${result.id}`,
+        changes: diffRows(
+          [],
+          [
+            ["total", "Tổng điểm", number(result.total)],
+            ["note", "Lý do", String(input.note).trim()],
+          ],
+        ),
+      });
+      return result;
+    },
     clearVoicePoints(guildId, userId) {
       const people = backend.clearVoicePoints(guildId, userId);
       if (people)

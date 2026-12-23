@@ -2,7 +2,7 @@
 
 // Trang Điểm chat, năm tab: Tổng quan, Cách tính, Role và thông báo, Thành viên, Nhập từ Tatsu.
 // File này giữ khung trang, bản nháp cấu hình và ba tab đầu; hai tab sau ở chatpoints-members.js
-// và chatpoints-tatsu.js. app.js gọi window.AdminChatPoints(kit).
+// và chatpoints-tatsu.js, thẻ Reset và khôi phục ở chatpoints-reset.js. app.js gọi window.AdminChatPoints(kit).
 window.AdminChatPoints = (kit) => {
   const icon = window.AdminIcon;
   const { $, el, api, status, rolePicker, roleChip, ui, compose, fold } = kit;
@@ -1033,7 +1033,8 @@ window.AdminChatPoints = (kit) => {
       openView("rules");
     },
   };
-  const members = window.AdminPointsMembers(ctx);
+  const resets = window.AdminPointsReset(ctx);
+  const members = window.AdminPointsMembers({ ...ctx, resets });
   const tatsu = window.AdminPointsTatsu(ctx);
 
   function openView(next, { replace = false } = {}) {

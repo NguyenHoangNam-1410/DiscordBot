@@ -17,6 +17,8 @@ window.AdminPointsMembers = (ctx) => {
     "undo-import": "Hoàn tác lần nhập",
     "clear-voice": "Gỡ điểm voice",
     "sync-roles": "Đồng bộ role",
+    reset: "Reset điểm cả server",
+    restore: "Khôi phục điểm",
   };
   let board = null;
   let history = null;
@@ -449,10 +451,11 @@ window.AdminPointsMembers = (ctx) => {
   }
 
   return {
-    view: () => [boardCard(), historyCard()],
+    view: () => [boardCard(), historyCard(), ctx.resets.card()],
     load() {
       loadBoard(board?.page);
       loadHistory();
+      ctx.resets.load();
     },
   };
 };
