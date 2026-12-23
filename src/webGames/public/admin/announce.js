@@ -261,14 +261,16 @@ window.AdminAnnounce = (kit) => {
     );
     body.append(head);
     if (!data) return;
-    if (!data.modLog)
+    if (!data.modLog) {
+      const link = kit.pageLink("logs", null, "text-link");
+      link.textContent = "Bật Mod log";
       body.append(
-        el(
-          "div",
-          "warn",
-          "Mod log đang tắt nên sẽ không ghi lại ai đã gửi. Bật ở mục Nhật ký.",
-        ),
+        el("div", "warn", [
+          el("span", "", "Mod log đang tắt nên sẽ không ghi lại ai đã gửi."),
+          link,
+        ]),
       );
+    }
     const grid = el("div", "ga-grid");
     grid.append(form(), preview());
     body.append(grid);

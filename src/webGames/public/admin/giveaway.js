@@ -90,7 +90,13 @@ window.AdminGiveaway = (kit) => {
     if (list.canConfigure) body.append(configCard());
     const items = el("div", "ga-list");
     if (!list.giveaways.length)
-      items.append(el("p", "muted", "Chưa có giveaway nào."));
+      items.append(
+        el(
+          "p",
+          "st-card empty",
+          "Chưa có giveaway nào. Bấm Tạo giveaway để bắt đầu.",
+        ),
+      );
     for (const item of list.giveaways) {
       const row = el("button", "ga-row");
       row.type = "button";

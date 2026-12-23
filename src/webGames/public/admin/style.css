@@ -22,7 +22,7 @@
   --accent-text: #ffffff;
   --danger: #d92d20;
   --danger-soft: #fdeceb;
-  --ok: #15803d;
+  --ok: #147638;
   --ok-soft: #e7f6ec;
   --warn: #b45309;
   --warn-soft: #fff4d6;
@@ -1811,7 +1811,16 @@ a.home-row:hover .home-text {
 .home-time {
   font-size: var(--fs-sm);
 }
+.text-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
 .home-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
   color: var(--accent);
   font-weight: 600;
 }
@@ -3072,6 +3081,9 @@ select.st-select {
 }
 .gc-tabs {
   margin: 0;
+}
+#points-body > h2 {
+  margin-bottom: var(--space-12);
 }
 .gc-tabs .chip {
   display: inline-flex;

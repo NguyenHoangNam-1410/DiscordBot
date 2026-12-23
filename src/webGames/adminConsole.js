@@ -332,7 +332,13 @@ function createAdminConsole({
       return true;
     }
     if (!url.pathname.startsWith("/api/admin/")) return false;
-    if (!allowed(`admin:${req.socket.remoteAddress}`, 90, 60_000)) {
+    // Đã đăng nhập thì tính theo phiên: sau reverse proxy mọi người có chung một IP.
+    const sid = cookieValue(req, COOKIE);
+    const [limitKey, limit] =
+      sessions.get(sid)?.expires > now()
+        ? [`admin-session:${sid}`, 180]
+        : [`admin:${req.socket.remoteAddress}`, 90];
+    if (!allowed(limitKey, limit, 60_000)) {
       json(res, 429, { error: "Hãy đợi một phút rồi thử lại." });
       return true;
     }

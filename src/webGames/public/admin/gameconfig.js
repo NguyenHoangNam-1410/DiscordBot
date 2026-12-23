@@ -735,7 +735,9 @@ window.AdminGameConfig = (kit) => {
     }
     for (const label of ["Trò chơi", "Trạng thái", "Kênh"])
       head.append(el("th", "", label));
-    head.append(el("th", "gc-gear-cell"));
+    const gear = el("th", "gc-gear-cell");
+    gear.setAttribute("aria-label", "Cấu hình");
+    head.append(gear);
     const thead = el("thead");
     thead.append(head);
     const body = el("tbody");

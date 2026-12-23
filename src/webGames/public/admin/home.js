@@ -93,7 +93,7 @@ window.AdminHome = (kit) => {
               number(giveaways.running),
               giveaways.nextEnd
                 ? `Sớm nhất kết thúc ${when(giveaways.nextEnd)}`
-                : "Không có giveaway nào",
+                : "Bấm để tạo giveaway",
             ]
           : none),
       ),
@@ -159,9 +159,17 @@ window.AdminHome = (kit) => {
     } else box.append(el("p", "muted", empty));
     return box;
   }
+  // Tên mục sẽ mở, lấy từ menu để luôn khớp.
+  function goTo(tab) {
+    const name = document.querySelector(`[data-tab="${tab}"] span`);
+    return el("span", "home-go", [
+      name?.textContent || "Mở",
+      window.AdminIcon("chevron-right"),
+    ]);
+  }
   function warningRow({ tab, text }) {
     const link = pageLink(tab, null, "home-row");
-    link.append(el("span", "home-text", text), el("span", "home-go", "Xem"));
+    link.append(el("span", "home-text", text), goTo(tab));
     return link;
   }
   function featureRow({ tab, name, on, detail }) {
@@ -210,7 +218,7 @@ window.AdminHome = (kit) => {
       card(
         "Kiểm duyệt gần đây",
         data.recent.map(recentRow),
-        "Chưa có lần xử lý nào.",
+        "Chưa có lần xử lý nào. Ban, kick, mute từ bot sẽ hiện ở đây.",
       ),
     );
     if (data.health) body.append(health());

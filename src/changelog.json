@@ -1,5 +1,21 @@
 [
   {
+    "id": "8fb89f26-1008-400d-a93b-53c09c557964",
+    "updatedAt": "2026-12-23T03:43:36.097Z",
+    "auditedAt": "2026-12-23T03:43:36.097Z",
+    "title": "Admin web dễ dùng hơn",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Nội dung các trang thẳng hàng và rộng như nhau, không còn nhảy chỗ khi đổi mục",
+      "Trên điện thoại, thanh menu tự cuộn tới mục đang mở",
+      "Cảnh báo ở Tổng quan, Thông báo và Automod có link tới đúng mục cần chỉnh; trang chưa có dữ liệu có gợi ý bước tiếp theo",
+      "Khi mất kết nối hoặc thao tác quá nhanh, trang hiện lý do và nút Thử lại thay vì để trống",
+      "Mỗi người đăng nhập có giới hạn thao tác riêng, nhiều admin dùng cùng lúc không còn chặn nhau",
+      "Tăng độ tương phản nhãn xanh, hỗ trợ bàn phím và trình đọc màn hình tốt hơn"
+    ]
+  },
+  {
     "id": "73ec7bfe-9b59-414b-af7d-93fbe15c95e8",
     "updatedAt": "2026-12-23T03:15:02.605Z",
     "auditedAt": "2026-12-23T03:15:02.605Z",

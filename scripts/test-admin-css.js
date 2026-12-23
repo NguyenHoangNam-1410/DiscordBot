@@ -72,4 +72,11 @@ for (const [, prop, value] of css.matchAll(
   if (raw.length) loose.push(`${prop}: ${value.trim()}`);
 }
 assert.deepEqual(loose, [], "khoảng cách/cỡ chữ viết thẳng, hãy dùng token");
+// Bố cục hai cột dựa vào ".sidenav + main": chèn phần tử vào giữa thì nội dung co lại, lệch giữa
+// các trang.
+assert.match(
+  fs.readFileSync(path.join(dir, "index.html"), "utf8"),
+  /<nav class="sidenav"[\s\S]*?<\/nav>\s*<main>/,
+  "main phải đứng ngay sau menu",
+);
 console.log("admin css tests passed");
