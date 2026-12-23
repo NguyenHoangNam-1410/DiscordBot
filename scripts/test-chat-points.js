@@ -674,6 +674,98 @@ for (const channel of channels.values())
   assert.equal(backend.clearVoicePoints(GUILD, ADMIN), 2);
   assert.deepEqual([store.get(GUILD, A).total, voiceOf(A)], [start, 0]);
   assert.throws(() => set({ voice: { ...voice, minutes: 0 } }), /phút voice/);
+
+  {
+    // ---- Reset và khôi phục ------------------------------------------------------
+    const totals = () =>
+      Object.fromEntries(
+        store
+          .rows(GUILD)
+          .flatMap((r) => (r.total ? [[r.userId, r.total]] : [])),
+      );
+    const today = () =>
+      store.daily(GUILD, 7).rows.reduce((sum, row) => sum + row.people, 0);
+    store.earnVoice(GUILD, A, 5, 12);
+    const [full, rowsBefore, imported, people, undoAt] = [
+      totals(),
+      store.rows(GUILD),
+      store.summary(GUILD).lastImport,
+      today(),
+      store.backupAt(GUILD),
+    ];
+    const held = roles(A);
+    assert.throws(() => backend.resetChatPoints(GUILD, {}, ADMIN), /lý do/);
+    assert.throws(
+      () => backend.resetChatPoints(GUILD, { note: "x".repeat(201) }, ADMIN),
+      /200/,
+    );
+    assert.deepEqual(totals(), full);
+    const done = backend.resetChatPoints(GUILD, { note: " mùa  mới " }, ADMIN);
+    assert.deepEqual(totals(), {});
+    assert.equal(store.summary(GUILD).lastImport, null);
+    assert.deepEqual(roles(A), held, "role đã nhận vẫn giữ");
+    assert.throws(() => backend.undoTatsuImport(GUILD, ADMIN), /hoàn tác/);
+    assert.throws(
+      () => backend.resetChatPoints(GUILD, { note: "lại" }, ADMIN),
+      /không có gì để reset/,
+    );
+    const [entry] = store.history(GUILD, { limit: 1 });
+    assert.deepEqual(
+      [entry.action, entry.delta, entry.note, entry.adminId],
+      ["reset", -done.total, "mùa mới", ADMIN],
+    );
+    // Trần voice trong ngày không mở lại, người đã cộng hôm nay không bị đếm hai lần.
+    const more = store.earnVoice(GUILD, A, 50, 12).gained;
+    assert.ok(more < 12);
+    store.earn(GUILD, A, 7);
+    store.earn(GUILD, "299999999999999999", 9);
+    assert.equal(today(), people + 1);
+    const { rows: list } = await backend.listPointSnapshots(GUILD);
+    assert.deepEqual(
+      [list.length, list[0].kind, list[0].note, list[0].total, list[0].canAdd],
+      [1, "reset", "mùa mới", done.total, true],
+    );
+    assert.equal("data" in list[0], false);
+    const seen = await backend.getPointSnapshot(GUILD, done.id);
+    assert.equal(seen.rows[0].total, Math.max(...Object.values(full)));
+    assert.equal(seen.now.total, more + 16);
+    await assert.rejects(backend.getPointSnapshot(GUILD, 999), /bản lưu/);
+    await assert.rejects(backend.getPointSnapshot("1".repeat(18), done.id));
+    const file = await backend.exportPointSnapshot(GUILD, done.id);
+    assert.match(file.name, /^diem-chat-\d{4}-\d\d-\d\d-ban-1\.csv$/);
+    assert.equal(
+      file.data.trim().split("\r\n").length,
+      Object.keys(full).length + 1,
+    );
+    assert.ok(file.data.includes(`"=""${A}"""`));
+    // Khôi phục kèm điểm mới có.
+    const restore = (id, input) =>
+      backend.restoreChatPoints(GUILD, id, input, ADMIN);
+    assert.throws(() => restore(done.id, { add: true }), /lý do/);
+    restore(done.id, { add: true, note: "reset nhầm" });
+    assert.equal(totals()[A], full[A] + more + 7);
+    assert.equal(totals()["299999999999999999"], 9);
+    assert.equal(totals()[B], full[B]);
+    assert.deepEqual(store.summary(GUILD).lastImport, imported);
+    assert.equal(store.backupAt(GUILD), undoAt);
+    // Cộng gộp lần hai sẽ tính trùng nên bị chặn; trả về nguyên bản thì được.
+    assert.throws(
+      () => restore(done.id, { add: true, note: "x" }),
+      /không cộng gộp/,
+    );
+    restore(done.id, { note: "đúng bản cũ" });
+    assert.deepEqual(totals(), full);
+    assert.deepEqual(
+      store.rows(GUILD).find((r) => r.userId === B),
+      rowsBefore.find((r) => r.userId === B),
+    );
+    // Khôi phục cũng lưu bản trước đó nên đảo lại được.
+    const [latest] = (await backend.listPointSnapshots(GUILD)).rows;
+    assert.deepEqual([latest.kind, latest.canAdd], ["restore", false]);
+    restore(latest.id, { note: "đổi ý" });
+    assert.equal(totals()[A], full[A] + more + 7);
+    assert.equal(totals()["299999999999999999"], 9);
+  }
   console.log("chat points tests passed");
 })().catch((error) => {
   console.error(error);

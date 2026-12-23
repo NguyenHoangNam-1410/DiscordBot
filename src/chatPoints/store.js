@@ -3,6 +3,7 @@
 // Điểm chat: tổng điểm mỗi người và cấu hình của từng server.
 // total gồm cả voice (điểm voice, lưu riêng để xem và gỡ được).
 // imported = điểm lần nhập gần nhất từ Tatsu; earned = điểm bot tự cộng từ lần nhập đó.
+const { gzipSync, gunzipSync } = require("node:zlib");
 const { UNICODE_EMOJI, CUSTOM_EMOJI } = require("../utils/emoji");
 
 const SETTING_KEY = "chat_points_config";
@@ -195,6 +196,21 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
       at INTEGER NOT NULL,
       data TEXT NOT NULL
     );
+    -- Bản lưu cả bảng điểm trước mỗi lần reset hoặc khôi phục. data là JSON nén gzip.
+    CREATE TABLE IF NOT EXISTS chat_points_snapshots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      admin_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      note TEXT NOT NULL,
+      people INTEGER NOT NULL,
+      total INTEGER NOT NULL,
+      restored_at INTEGER,
+      data BLOB NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_chat_points_snapshots
+      ON chat_points_snapshots(guild_id, id);
   `);
   // Bảng tạo trước khi có điểm voice.
   const columns = new Set(
@@ -465,6 +481,166 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
     return after.people;
   });
 
+  // ---- Reset và khôi phục ----------------------------------------------------------
+  const importRow = db.prepare(
+    "SELECT at, people, total FROM chat_points_imports WHERE guild_id=?",
+  );
+  const dropImport = db.prepare(
+    "DELETE FROM chat_points_imports WHERE guild_id=?",
+  );
+  const dropBackup = db.prepare(
+    "DELETE FROM chat_points_backup WHERE guild_id=?",
+  );
+  // kind: reset · restore = bảng điểm ngay trước khi việc đó thay đổi nó.
+  function takeSnapshot(key, adminId, kind, note) {
+    const { people, total } = summaryRow.get(key);
+    const data = gzipSync(
+      JSON.stringify({
+        rows: allRows.all(key),
+        lastImport: importRow.get(key) || null,
+        backup: getBackup.get(key) || null,
+      }),
+    );
+    const id = db
+      .prepare(
+        "INSERT INTO chat_points_snapshots(guild_id,at,admin_id,kind,note,people,total,data) VALUES(?,?,?,?,?,?,?,?)",
+      )
+      .run(
+        key,
+        now(),
+        String(adminId),
+        kind,
+        note,
+        people,
+        total,
+        data,
+      ).lastInsertRowid;
+    return { id: Number(id), people, total };
+  }
+  // Dòng 0 điểm cho người hôm nay đã được cộng: trần voice và số người trong ngày không
+  // bị tính lại từ đầu.
+  function keepToday(key, rows, at) {
+    for (const row of rows)
+      if (row.lastDay === dayOf(at))
+        insertRow.run({
+          ...row,
+          guildId: key,
+          total: 0,
+          earned: 0,
+          imported: 0,
+          voice: 0,
+          at,
+        });
+  }
+  const reset = db.transaction((guildId, note, adminId) => {
+    const key = String(guildId);
+    if (!summaryRow.get(key).people)
+      throw fail("Chưa có ai có điểm nên không có gì để reset.");
+    const saved = takeSnapshot(key, adminId, "reset", note);
+    const rows = allRows.all(key);
+    deleteRows.run(key);
+    keepToday(key, rows, now());
+    dropImport.run(key);
+    dropBackup.run(key);
+    log(key, adminId, "reset", { delta: -saved.total, note });
+    return saved;
+  });
+  const snapshotRows = db.prepare(
+    `SELECT id, at, admin_id AS adminId, kind, note, people, total, restored_at AS restoredAt
+    FROM chat_points_snapshots WHERE guild_id=? ORDER BY id DESC`,
+  );
+  // canAdd: bảng điểm hiện tại chỉ gồm điểm có được sau lần reset này, nên cộng thêm vào
+  // bản lưu không tính trùng ai.
+  function snapshots(guildId) {
+    const key = String(guildId);
+    const importedAt = importRow.get(key)?.at || 0;
+    return snapshotRows.all(key).map((row, index) => ({
+      ...row,
+      canAdd:
+        !index &&
+        row.kind === "reset" &&
+        !row.restoredAt &&
+        importedAt < row.at,
+    }));
+  }
+  function snapshot(guildId, id) {
+    const info = snapshots(guildId).find((row) => row.id === Number(id));
+    if (!info)
+      throw Object.assign(fail("Không tìm thấy bản lưu."), { httpStatus: 404 });
+    const { data } = db
+      .prepare("SELECT data FROM chat_points_snapshots WHERE id=?")
+      .get(info.id);
+    const saved = JSON.parse(gunzipSync(data).toString("utf8"));
+    saved.rows.sort(
+      (a, b) => b.total - a.total || a.userId.localeCompare(b.userId),
+    );
+    return { ...info, ...saved };
+  }
+  // add: cộng thêm điểm có được từ lúc reset; không thì trả về đúng như bản lưu.
+  const restore = db.transaction((guildId, id, { add, note }, adminId) => {
+    const key = String(guildId);
+    const at = now();
+    const saved = snapshot(key, id);
+    if (add && !saved.canAdd)
+      throw fail(
+        "Bảng điểm đã thay đổi từ lúc bạn mở hộp này nên không cộng gộp được. Tải lại trang rồi thử lại.",
+      );
+    const current = allRows.all(key);
+    const before = summaryRow.get(key);
+    // Bảng đang trống thì không có gì cần lưu lại.
+    if (before.people) takeSnapshot(key, adminId, "restore", note);
+    const mine = new Map(current.map((row) => [row.userId, row]));
+    deleteRows.run(key);
+    for (const row of saved.rows) {
+      const extra = mine.get(row.userId);
+      mine.delete(row.userId);
+      const sum = (name) => row[name] + (add && extra ? extra[name] : 0);
+      // Phần đã cộng hôm nay lấy theo hiện tại để không vượt trần voice.
+      const { voiceDay, voiceToday, lastDay } = extra?.lastDay ? extra : row;
+      insertRow.run({
+        guildId: key,
+        userId: row.userId,
+        total: Math.min(LIMITS.total, sum("total")),
+        earned: sum("earned"),
+        imported: row.imported,
+        voice: sum("voice"),
+        voiceDay,
+        voiceToday,
+        lastDay,
+        at,
+      });
+    }
+    if (add)
+      for (const row of mine.values())
+        insertRow.run({ ...row, guildId: key, at });
+    else keepToday(key, mine.values(), at);
+    dropImport.run(key);
+    dropBackup.run(key);
+    if (saved.lastImport) {
+      const { at: when, people, total } = saved.lastImport;
+      putImport.run(key, when, people, total);
+    }
+    // Hoàn tác lần nhập sẽ xóa cả phần vừa cộng gộp, nhưng đó cũng là cách nó vốn hoạt động.
+    if (saved.backup)
+      db.prepare("INSERT INTO chat_points_backup VALUES(?,?,?)").run(
+        key,
+        saved.backup.at,
+        saved.backup.data,
+      );
+    db.prepare("UPDATE chat_points_snapshots SET restored_at=? WHERE id=?").run(
+      at,
+      saved.id,
+    );
+    const after = summaryRow.get(key);
+    log(key, adminId, "restore", { delta: after.total - before.total, note });
+    return {
+      id: saved.id,
+      at: saved.at,
+      people: after.people,
+      total: after.total,
+    };
+  });
+
   // Số điểm cộng mỗi ngày, ngày không có gì là 0. Chỉ có từ khi bot bắt đầu ghi.
   function daily(guildId, days) {
     const key = String(guildId);
@@ -533,6 +709,10 @@ function createChatPointsStore(db, { now = Date.now } = {}) {
     }),
     importRows,
     undoImport,
+    reset,
+    restore,
+    snapshots,
+    snapshot,
     backupAt: (guildId) => getBackup.get(String(guildId))?.at || null,
     rows: (guildId) => allRows.all(String(guildId)),
     extraOf,

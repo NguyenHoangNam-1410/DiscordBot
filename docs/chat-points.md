@@ -24,4 +24,13 @@ Thành viên chat được cộng điểm, xem hạng bằng `/diemchat xem` và
 
 Đọc chỉ lấy số liệu; bản đọc giữ trong RAM 15 phút và lần nhập dùng đúng bản đã xem trước. Mỗi lần nhập thay điểm chat trong bot bằng điểm Tatsu; điểm voice và phần admin cộng/trừ được giữ nếu bật tùy chọn (mặc định bật). Bảng điểm ngay trước lần nhập gần nhất được lưu để **Hoàn tác lần nhập**. Không nhập lại sau khi Tatsu đã tắt: ai có điểm mới ở bot sẽ mất phần đó, trang có cảnh báo số người bị giảm.
 
-Mã: `src/chatPoints/`, `src/commands/diemchat.js`, `src/webGames/public/admin/chatpoints*.js`. Bảng: `chat_points`, `chat_points_imports`, `chat_points_daily`, `chat_points_log`, `chat_points_backup`. Bot không lưu nội dung tin. Test: `scripts/test-chat-points.js`.
+## Reset và khôi phục
+
+Tab **Thành viên**, thẻ **Reset và khôi phục**. Reset đưa mọi điểm của server về 0 (chat, voice, Tatsu, phần admin cộng/trừ), bắt buộc nhập lý do. Bot không gỡ role đã nhận. Biểu đồ điểm mỗi ngày và lịch sử điều chỉnh vẫn giữ; người đã chạm trần voice hôm nay không được cộng lại từ đầu.
+
+- Ngay trước khi reset, bot lưu cả bảng điểm vào `chat_points_snapshots` (nén gzip, không tự xóa) cùng thời gian, người làm và lý do. Reset và bản lưu nằm trong một transaction.
+- Xem bản lưu: so 10 người đầu với điểm hiện tại, tải CSV đủ danh sách.
+- Khôi phục cần lý do và cũng lưu bảng điểm hiện tại trước, nên đảo lại được. Với lần reset gần nhất chưa khôi phục, mặc định cộng thêm điểm có được sau khi reset; các trường hợp khác trả về đúng như bản lưu để không tính trùng.
+- Bản lưu gồm cả lần nhập Tatsu và bản **Hoàn tác lần nhập**; reset gỡ cả hai, khôi phục trả lại. Không reset hay khôi phục được khi đang đồng bộ role.
+
+Mã: `src/chatPoints/`, `src/commands/diemchat.js`, `src/webGames/public/admin/chatpoints*.js`. Bảng: `chat_points`, `chat_points_imports`, `chat_points_daily`, `chat_points_log`, `chat_points_backup`, `chat_points_snapshots`. Bot không lưu nội dung tin. Test: `scripts/test-chat-points.js`.

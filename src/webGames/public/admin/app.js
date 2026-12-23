@@ -1380,6 +1380,7 @@
         "chatpoints",
         "chatpoints-members",
         "chatpoints-tatsu",
+        "chatpoints-reset",
       ],
       () =>
         window.AdminChatPoints({

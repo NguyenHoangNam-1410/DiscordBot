@@ -32,6 +32,7 @@ const SCRIPTS = [
   "chatpoints",
   "chatpoints-members",
   "chatpoints-tatsu",
+  "chatpoints-reset",
   "giveaway",
   "booster",
   "gameconfig",
@@ -516,6 +517,45 @@ function createAdminConsole({
       );
       return true;
     }
+    const snapshotRoute = route.match(
+      /^\/chat-points\/snapshots(?:\/(\d{1,9})(?:\/(csv|restore))?)?$/,
+    );
+    if (snapshotRoute) {
+      const [, id, action] = snapshotRoute;
+      if (req.method === "GET" && action !== "restore") {
+        const { guildId } = await session(req, cookieValue);
+        if (action === "csv") {
+          const file = await backend.exportPointSnapshot(guildId, id);
+          res.writeHead(200, {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${file.name}"`,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          });
+          res.end(file.data);
+          return true;
+        }
+        json(
+          res,
+          200,
+          id
+            ? await backend.getPointSnapshot(guildId, id)
+            : await backend.listPointSnapshots(guildId),
+        );
+        return true;
+      }
+      if (req.method === "POST" && action === "restore") {
+        const { guildId, userId } = await session(req, cookieValue);
+        const input = await body(req, MAX_BODY);
+        const result = backend.restoreChatPoints(guildId, id, input, userId);
+        logger?.info(
+          { guildId, userId, snapshotId: Number(id) },
+          "admin restored chat points",
+        );
+        json(res, 200, { result });
+        return true;
+      }
+    }
     const pointsView = route.match(
       /^\/chat-points(?:\/(members|history|stats|jobs)(?:\/(\d{17,20}))?)?$/,
     );
@@ -542,7 +582,7 @@ function createAdminConsole({
       return true;
     }
     const pointsRoute = route.match(
-      /^\/chat-points(?:\/(adjust|clear-voice|tatsu\/(?:read|import|undo)|roles\/(?:scan|start|stop|(\d{17,20}))))?$/,
+      /^\/chat-points(?:\/(adjust|reset|clear-voice|tatsu\/(?:read|import|undo)|roles\/(?:scan|start|stop|(\d{17,20}))))?$/,
     );
     if (pointsRoute && req.method === "POST") {
       const { guildId, userId } = await session(req, cookieValue);
@@ -552,6 +592,7 @@ function createAdminConsole({
       const result = await {
         config: () => backend.setChatPoints(guildId, input, userId),
         adjust: () => backend.adjustChatPoints(guildId, input, userId),
+        reset: () => backend.resetChatPoints(guildId, input, userId),
         "clear-voice": () => backend.clearVoicePoints(guildId, userId),
         "tatsu/read": () => backend.readTatsuPoints(guildId),
         "tatsu/import": () => backend.importTatsuPoints(guildId, input, userId),

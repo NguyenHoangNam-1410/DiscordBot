@@ -1,5 +1,18 @@
 [
   {
+    "id": "1607e9cf-1ec7-469d-9e5e-9e53cd00f6e9",
+    "updatedAt": "2026-12-23T02:41:26.218Z",
+    "auditedAt": "2026-12-23T02:41:26.218Z",
+    "title": "Reset và khôi phục điểm chat cả server",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang quản trị có nút Reset điểm cả server ở Điểm chat, tab Thành viên: đưa điểm của mọi người về 0, bắt buộc nhập lý do. Role đã nhận vẫn giữ.",
+      "Trước mỗi lần reset, bot lưu lại toàn bộ bảng điểm cùng thời gian, người làm và lý do. Quản trị viên xem lại, tải CSV để đối soát hoặc khôi phục được.",
+      "Khi khôi phục có thể giữ thêm phần điểm thành viên có được sau lần reset."
+    ]
+  },
+  {
     "id": "66d0af22-2f7b-4841-9905-47dce31dc770",
     "updatedAt": "2026-12-23T02:23:40.427Z",
     "auditedAt": "2026-12-23T02:23:40.427Z",

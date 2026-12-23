@@ -3948,6 +3948,15 @@ select.st-select {
 .cp-note {
   overflow-wrap: anywhere;
 }
+.cp-snapshot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.cp-snapshot-dialog {
+  width: min(600px, calc(100% - 24px));
+}
 .cp-delta {
   margin-left: auto;
   font-weight: 700;
