@@ -1,5 +1,17 @@
 [
   {
+    "id": "66d0af22-2f7b-4841-9905-47dce31dc770",
+    "updatedAt": "2026-12-23T02:23:40.427Z",
+    "auditedAt": "2026-12-23T02:23:40.427Z",
+    "title": "Bảng xếp hạng emoji và sticker dạng ảnh",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "/thongke emoji và /thongke sticker hiện bảng ảnh dễ đọc như /diemchat top, có hình, tên và số lượt dùng.",
+      "Thêm nút chuyển trang để xem hết danh sách, thay vì chỉ 15 mục đầu."
+    ]
+  },
+  {
     "id": "9e52791d-a3bd-483a-89c4-957edcff7f02",
     "updatedAt": "2026-12-23T02:16:06.833Z",
     "auditedAt": "2026-12-23T02:16:06.833Z",

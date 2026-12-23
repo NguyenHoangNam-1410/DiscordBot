@@ -36,6 +36,7 @@ const gachaCommand = require("./commands/gacha");
 const useCommand = require("./commands/use");
 const leaderboardCommand = require("./commands/xephang");
 const chatPointsCommand = require("./commands/diemchat");
+const statsCommand = require("./commands/thongke");
 const helpCommand = require("./commands/trogiup");
 const rulesCommand = require("./commands/luat");
 const gameCommand = require("./commands/game");
@@ -265,8 +266,18 @@ const ROUTES = Object.freeze([
   },
   {
     kind: "modal",
+    prefix: "thongke:",
+    handle: (interaction) => statsCommand.handleButton(interaction),
+  },
+  {
+    kind: "modal",
     prefix: "diemchat:",
     handle: (interaction) => chatPointsCommand.handleButton(interaction),
+  },
+  {
+    kind: "button",
+    prefix: "thongke:",
+    handle: (interaction) => statsCommand.handleButton(interaction),
   },
   {
     kind: "button",
