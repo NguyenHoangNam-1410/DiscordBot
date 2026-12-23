@@ -1,5 +1,16 @@
 [
   {
+    "id": "4f84ca64-e8b4-4066-94c8-2bc2ee002c6d",
+    "updatedAt": "2026-12-23T09:20:24.128Z",
+    "auditedAt": "2026-12-23T09:20:24.128Z",
+    "title": "Tỷ lệ emoji và sticker dạng biểu đồ vòng",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Thống kê emoji và sticker trên admin web hiện tỷ lệ theo kiểu và theo nguồn bằng biểu đồ vòng"
+    ]
+  },
+  {
     "id": "57826e94-d571-461d-9e76-22c960b37c4e",
     "updatedAt": "2026-12-23T08:40:33.591Z",
     "auditedAt": "2026-12-23T08:40:33.591Z",
