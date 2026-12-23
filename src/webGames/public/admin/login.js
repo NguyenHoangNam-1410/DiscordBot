@@ -79,42 +79,16 @@ window.AdminLogin = (kit) => {
       $("session-info").textContent = view.name;
       status("");
       const list = el("div", "login-guilds");
-      for (const guild of view.guilds) {
-        const button = el("button", "ghost login-guild");
-        button.type = "button";
-        const icon = el("span", "login-icon");
-        if (guild.icon) {
-          const image = el("img");
-          image.src = guild.icon;
-          image.alt = "";
-          image.width = 32;
-          image.height = 32;
-          icon.append(image);
-        } else icon.textContent = guild.name.slice(0, 1).toUpperCase();
-        const text = el("span", "login-guild-name", guild.name);
-        const role = el(
-          "span",
-          "muted",
-          guild.scope === "full" ? "Quản trị" : "Chỉ Giveaway",
-        );
-        button.append(icon, text, role);
-        button.addEventListener("click", async () => {
-          for (const other of list.querySelectorAll("button"))
-            other.disabled = true;
-          try {
+      for (const guild of view.guilds)
+        list.append(
+          kit.guildButton(guild, async () => {
             await api("/oauth/select", {
               method: "POST",
               body: JSON.stringify({ guildId: guild.guildId }),
             });
             location.replace("/admin/");
-          } catch (error) {
-            status(error.message, "error");
-            for (const other of list.querySelectorAll("button"))
-              other.disabled = false;
-          }
-        });
-        list.append(button);
-      }
+          }),
+        );
       frame(
         "Chọn server để quản trị",
         el(

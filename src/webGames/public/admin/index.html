@@ -23,7 +23,22 @@
           <h1 id="guild-name">Quản trị server</h1>
           <p class="muted" id="session-info">Đang kết nối…</p>
         </div>
+        <button
+          type="button"
+          class="guild-switch"
+          id="guild-switch"
+          popovertarget="guild-menu"
+          aria-label="Đổi server"
+          hidden
+        ></button>
       </div>
+      <div
+        class="guild-menu"
+        id="guild-menu"
+        popover
+        role="group"
+        aria-label="Chọn server"
+      ></div>
       <div class="account" id="account" hidden></div>
       <div
         class="loadbar"

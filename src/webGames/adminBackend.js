@@ -74,26 +74,30 @@ function createAdminBackend(
       ),
     );
   }
-  // Các server mà người này (đã xác thực qua Discord OAuth) được vào trang quản trị:
-  // chỉ xét server có cả bot và người dùng, rồi kiểm tra đúng quyền như lúc dùng link /admin web.
-  async function discordAccess(userId, guildIds) {
-    const list = [];
-    for (const guild of client.guilds.cache.values()) {
-      if (!guildIds.has(guild.id)) continue;
+  // Các server có bot mà người này được vào trang quản trị, kiểm tra đúng quyền như lúc dùng
+  // link /admin web. guildIds: chỉ xét các server này (danh sách từ Discord OAuth); bỏ trống là mọi server.
+  async function discordAccess(userId, guildIds = null) {
+    const check = async (guild) => {
       let scope = null;
       try {
         if (await isAdmin(guild.id, userId)) scope = "full";
         else if (await canGiveaway(guild.id, userId)) scope = "giveaway";
       } catch {}
-      if (scope)
-        list.push({
+      return (
+        scope && {
           guildId: guild.id,
           name: guild.name,
           icon: guild.iconURL?.({ extension: "png", size: 64 }) || null,
           scope,
-        });
-    }
-    return list.sort((a, b) => a.name.localeCompare(b.name));
+        }
+      );
+    };
+    const list = await Promise.all(
+      [...client.guilds.cache.values()]
+        .filter((guild) => !guildIds || guildIds.has(guild.id))
+        .map(check),
+    );
+    return list.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   }
   // Quản lý giveaway: nhóm admin hoặc role được cấp quyền "giveaway".
   async function canGiveaway(guildId, userId) {

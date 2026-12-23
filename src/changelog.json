@@ -1,5 +1,17 @@
 [
   {
+    "id": "412be756-b195-4707-b85f-e65218599d46",
+    "updatedAt": "2026-12-23T03:52:10.142Z",
+    "auditedAt": "2026-12-23T03:52:10.142Z",
+    "title": "Đổi server ngay trong admin web",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Có quyền ở nhiều server thì bấm vào tên server ở góc trái để đổi, không cần đăng nhập lại",
+      "Tab còn mở server cũ sẽ báo tải lại trang, tránh lưu nhầm sang server khác"
+    ]
+  },
+  {
     "id": "8fb89f26-1008-400d-a93b-53c09c557964",
     "updatedAt": "2026-12-23T03:43:36.097Z",
     "auditedAt": "2026-12-23T03:43:36.097Z",
