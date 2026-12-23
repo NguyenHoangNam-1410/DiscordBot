@@ -13,6 +13,8 @@ const { createAdminBackend } = require("../src/webGames/adminBackend");
 const { createAdminConsole } = require("../src/webGames/adminConsole");
 const { createWebServer } = require("../src/webGames/http");
 
+const PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const GUILD = "100000000000000001";
 const ADMIN = "200000000000000001";
 const U1 = "200000000000000011";
@@ -270,6 +272,31 @@ async function testManage(w) {
   );
   assert.match(calls[1][1], new RegExp(`reactions/tim:${TIM}$`));
   assert.equal(calls[2][1], "💚");
+
+  // Banner: thêm, giữ nguyên khi sửa mục khác, thay hết ảnh cũ trên tin, rồi gỡ.
+  assert.equal(edited.panel.banner, null);
+  const image = Buffer.from(PNG, "base64");
+  const put = async (extra) =>
+    (await service.save(guild, { ...base, items, ...extra }, panel.id)).panel;
+  const shown = () => messages.get(panel.messageId).payload;
+  let withBanner = await put({ banner: PNG });
+  assert.equal(withBanner.banner.type, "png");
+  assert.ok(service.store.banner(panel.id).data.equals(image));
+  assert.equal(shown().embeds[0].image.url, "attachment://banner.png");
+  assert.deepEqual(shown().attachments, []);
+  const { hash } = withBanner.banner;
+  withBanner = await put({ title: "Tên mới" });
+  assert.equal(withBanner.banner.hash, hash);
+  assert.ok(shown().files[0].attachment.equals(image));
+  assert.equal(
+    createReactionRoleStore(db).byMessage(panel.messageId).banner.hash,
+    hash,
+  );
+  await assert.rejects(put({ banner: "AAAA" }), /PNG, JPG/);
+  assert.equal((await put({ banner: null })).banner, null);
+  assert.equal(service.store.banner(panel.id), null);
+  assert.equal(shown().files, undefined);
+  assert.equal(shown().embeds[0].image, undefined);
 
   // Emoji Discord không nhận: vẫn lưu, báo cảnh báo.
   const broken = await service.save(

@@ -22,7 +22,11 @@ function parseColor(value, fallback) {
 }
 
 // Kênh đăng hợp lệ và bot đủ quyền gửi; trả về { channel, can(flag) }.
-function postChannel(guild, channelId, { db, embed = false } = {}) {
+function postChannel(
+  guild,
+  channelId,
+  { db, embed = false, file = false } = {},
+) {
   const channel = guild.channels.cache.get(String(channelId || ""));
   if (!channel) throw fail("Hãy chọn kênh đăng.");
   const kind = blocks
@@ -41,6 +45,10 @@ function postChannel(guild, channelId, { db, embed = false } = {}) {
     throw fail("Bot không có quyền gửi tin ở kênh này.");
   if (embed && !can(PermissionFlagsBits.EmbedLinks))
     throw fail("Bot thiếu quyền Embed Links ở kênh này.");
+  if (file && !can(PermissionFlagsBits.AttachFiles))
+    throw fail(
+      "Bot thiếu quyền Attach Files ở kênh này nên chưa gửi được ảnh.",
+    );
   return { channel, can };
 }
 

@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { gzipSync } = require("node:zlib");
 const { createHash, randomBytes } = require("node:crypto");
+const { MAX_BODY: BANNER_BODY, MIME } = require("../announce/banner");
 const oauthApi = require("./discordOAuth");
 
 const TICKET_MS = 5 * 60_000;
@@ -507,7 +508,7 @@ function createAdminConsole({
     }
     if (route === "/announce" && req.method === "POST") {
       const current = await session(req, cookieValue);
-      const input = await body(req, MAX_BODY);
+      const input = await body(req, BANNER_BODY);
       json(
         res,
         200,
@@ -589,13 +590,26 @@ function createAdminConsole({
       json(res, 200, backend.getReactionRoles(current.guildId));
       return true;
     }
+    const bannerRoute = route.match(/^\/reaction-roles\/(\d{1,9})\/banner$/);
+    if (bannerRoute && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      const banner = backend.reactionRoleBanner(guildId, bannerRoute[1]);
+      if (!banner) throw fail(404, "Bảng này không có ảnh.");
+      res.writeHead(200, {
+        "Content-Type": MIME[banner.type],
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(banner.data);
+      return true;
+    }
     const panelRoute = route.match(
       /^\/reaction-roles(?:\/(\d{1,9})(\/delete)?)?$/,
     );
     if (panelRoute && req.method === "POST") {
       const current = await session(req, cookieValue);
       const [, id = null, removing] = panelRoute;
-      const input = await body(req, MAX_BODY);
+      const input = await body(req, BANNER_BODY);
       const result = removing
         ? await backend.removeReactionRole(current.guildId, id, current.userId)
         : await backend.saveReactionRole(

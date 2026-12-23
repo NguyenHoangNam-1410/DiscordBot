@@ -10,6 +10,12 @@ const {
   parseColor,
   postChannel,
 } = require("../announce/post");
+const {
+  MAX_BYTES,
+  parseBanner,
+  bannerFile,
+  bannerImage,
+} = require("../announce/banner");
 const { selfAssignProblem } = require("../services/roleSafety");
 const {
   UNICODE_EMOJI,
@@ -23,6 +29,7 @@ const LIMITS = Object.freeze({
   description: 2000,
   items: 20, // Discord cho tối đa 20 emoji khác nhau trên một tin
   panels: 50,
+  banner: MAX_BYTES,
 });
 const DEFAULT_COLOR = 0x5865f2;
 const MODES = ["multi", "single"];
@@ -31,7 +38,8 @@ const UNKNOWN_CHANNEL = 10003;
 const UNKNOWN_MESSAGE = 10008;
 const IGNORE_MS = 30_000;
 
-function render(panel) {
+// panel.banner cần có data. edit: thay hết tệp đính kèm cũ của tin.
+function render(panel, { edit = false } = {}) {
   const lines = panel.items
     .map((item) => `${item.emoji} → <@&${item.roleId}>`)
     .join("\n");
@@ -47,8 +55,11 @@ function render(panel) {
               ? "Bấm emoji để nhận role · chỉ giữ 1 role"
               : "Bấm emoji để nhận role · bấm lại để bỏ",
         },
+        ...(panel.banner ? { image: bannerImage(panel.banner) } : {}),
       },
     ],
+    ...(panel.banner ? { files: [bannerFile(panel.banner)] } : {}),
+    ...(edit ? { attachments: [] } : {}),
     allowedMentions: { parse: [] },
   };
 }
@@ -151,6 +162,13 @@ function createReactionRoles({
       if (!old && store.list(guild.id).length >= LIMITS.panels)
         throw fail(`Mỗi server tối đa ${LIMITS.panels} bảng.`);
       const panel = { ...normalize(guild, input), guildId: guild.id };
+      // Không gửi mục banner = giữ ảnh đang có; null = gỡ ảnh.
+      panel.banner =
+        input.banner === undefined
+          ? old?.banner
+            ? store.banner(old.id)
+            : null
+          : parseBanner(input.banner);
       if (
         !guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles)
       )
@@ -160,7 +178,10 @@ function createReactionRoles({
       let message = null;
       if (old?.messageId && channel) {
         try {
-          message = await channel.messages.edit(old.messageId, render(panel));
+          message = await channel.messages.edit(
+            old.messageId,
+            render(panel, { edit: true }),
+          );
         } catch (error) {
           if (!gone(error)) throw discordError(error);
           store.messageGone(old.messageId);
@@ -168,7 +189,11 @@ function createReactionRoles({
       }
       const edited = Boolean(message);
       if (!message) {
-        const target = postChannel(guild, input.channelId, { db, embed: true });
+        const target = postChannel(guild, input.channelId, {
+          db,
+          embed: true,
+          file: Boolean(panel.banner),
+        });
         channel = target.channel;
         if (
           !target.can(PermissionFlagsBits.AddReactions) ||

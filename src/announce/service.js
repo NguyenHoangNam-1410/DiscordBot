@@ -4,12 +4,14 @@
 // không có trên tin đăng.
 const { PermissionFlagsBits } = require("discord.js");
 const { fail, prepareText, parseColor, postChannel } = require("./post");
+const { MAX_BYTES, parseBanner, bannerFile, bannerImage } = require("./banner");
 
 const LIMITS = Object.freeze({
   title: 256,
   message: 2000, // tính cả dòng ping
   dialog: 4096,
   roles: 10,
+  banner: MAX_BYTES,
 });
 const DEFAULT_COLOR = 0x5865f2;
 const COOLDOWN_MS = 5000;
@@ -28,9 +30,11 @@ function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
     const ping = PINGS.includes(input.ping) ? input.ping : null;
     if (!style || !ping) throw fail("Dữ liệu thông báo không hợp lệ.");
 
+    const banner = parseBanner(input.banner);
     const { channel, can } = postChannel(guild, input.channelId, {
       db,
       embed: style === "dialog",
+      file: Boolean(banner),
     });
 
     let pingText = "";
@@ -73,7 +77,8 @@ function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
       style === "dialog"
         ? prepareText(guild, input.title).replace(/\s*\n\s*/g, " ")
         : "";
-    if (!text && !title) throw fail("Hãy nhập nội dung thông báo.");
+    if (!text && !title && !banner)
+      throw fail("Hãy nhập nội dung thông báo hoặc chọn ảnh banner.");
     let payload;
     if (style === "dialog") {
       if (title.length > LIMITS.title)
@@ -84,6 +89,7 @@ function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
       const embed = { color };
       if (title) embed.title = title;
       if (text) embed.description = text;
+      if (banner) embed.image = bannerImage(banner);
       payload = { embeds: [embed], allowedMentions };
       if (pingText) payload.content = pingText;
     } else {
@@ -94,7 +100,8 @@ function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
         );
       payload = { content, allowedMentions };
     }
-    return { channel, style, pingText, title, text, payload };
+    if (banner) payload.files = [bannerFile(banner)];
+    return { channel, style, pingText, title, text, banner, payload };
   }
 
   async function send(guild, input, userId) {
@@ -127,6 +134,7 @@ function createAnnounceService({ db, logger = null, now = Date.now } = {}) {
           ping: post.pingText,
           title: post.title,
           text: post.text,
+          banner: Boolean(post.banner),
         }),
       );
     } catch (error) {

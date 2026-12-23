@@ -119,9 +119,17 @@
       body = await response.json();
     } catch {}
     if (!response.ok)
-      throw Object.assign(new Error(body.error || "Có lỗi máy chủ."), {
-        status: response.status,
-      });
+      throw Object.assign(
+        new Error(
+          body.error ||
+            (response.status === 413
+              ? "Dữ liệu quá nặng so với giới hạn của máy chủ web. Hãy dùng ảnh nhỏ hơn."
+              : "Có lỗi máy chủ."),
+        ),
+        {
+          status: response.status,
+        },
+      );
     return body;
   }
 

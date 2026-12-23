@@ -12,6 +12,9 @@ const { createAdminBackend } = require("../src/webGames/adminBackend");
 const { createAdminConsole } = require("../src/webGames/adminConsole");
 const { createWebServer } = require("../src/webGames/http");
 
+const { MAX_BYTES } = require("../src/announce/banner");
+const PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const GUILD = "100000000000000001";
 const ADMIN = "200000000000000001";
 const CH = {
@@ -129,6 +132,20 @@ async function testService() {
   assert.equal(sent[2].payload.content, "@here\nXin chào");
   assert.deepEqual(sent[2].payload.allowedMentions.parse, ["everyone"]);
 
+  // Banner: nằm trong khung hoặc là ảnh đính kèm; gửi chỉ có ảnh cũng được.
+  await go({ style: "dialog", content: "", banner: PNG });
+  let withImage = sent.at(-1).payload;
+  assert.deepEqual(withImage.embeds[0].image, {
+    url: "attachment://banner.png",
+  });
+  assert.equal(withImage.files[0].name, "banner.png");
+  assert.ok(withImage.files[0].attachment.equals(Buffer.from(PNG, "base64")));
+  assert.equal(events.at(-1).banner, true);
+  await go({ content: "", banner: PNG });
+  withImage = sent.at(-1).payload;
+  assert.equal(withImage.embeds, undefined);
+  assert.equal(withImage.files.length, 1);
+
   const count = sent.length;
   const rejects = (extra, pattern) => assert.rejects(go(extra), pattern);
   await rejects({ content: "  " }, /nhập nội dung/);
@@ -140,6 +157,17 @@ async function testService() {
   await rejects({ ping: "roles", pingRoles: [] }, /chọn role/);
   await rejects({ ping: "roles", pingRoles: [GUILD] }, /không còn/);
   await rejects({ ping: "all" }, /không hợp lệ/);
+  await rejects({ banner: "không phải base64" }, /không hợp lệ/);
+  await rejects(
+    { banner: Buffer.from("<svg onload=x>").toString("base64") },
+    /PNG, JPG/,
+  );
+  await rejects(
+    { banner: Buffer.alloc(MAX_BYTES + 1).toString("base64") },
+    /tối đa 3 MB/,
+  );
+  denied.add(PermissionFlagsBits.AttachFiles);
+  await rejects({ banner: PNG }, /Attach Files/);
   denied.add(PermissionFlagsBits.MentionEveryone);
   await rejects({ ping: "everyone" }, /thiếu quyền/);
   await rejects({ ping: "roles", pingRoles: [R.silent] }, /Kín/);
@@ -237,6 +265,19 @@ async function testWebAndLog() {
     assert.equal(channelId, CH.log);
     assert.match(embed.fields[0].value, new RegExp(ADMIN));
     assert.match(JSON.stringify(embed), /500000000000000001/);
+    assert.ok(!JSON.stringify(embed).includes("Banner"));
+    // Ảnh nặng gần giới hạn vẫn lọt; quá giới hạn thì báo lỗi rõ. Vừa đăng nên chỉ bị chặn vì gửi dồn.
+    const big = Buffer.alloc(MAX_BYTES);
+    Buffer.from(PNG, "base64").copy(big);
+    assert.equal(
+      (
+        await post({
+          content: "ề".repeat(2000),
+          banner: big.toString("base64"),
+        })
+      ).status,
+      429,
+    );
   } finally {
     await web.stop?.();
     web.server.close();

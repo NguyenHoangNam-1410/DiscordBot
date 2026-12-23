@@ -155,6 +155,131 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
       : [tools];
   }
 
+  // ---- Banner --------------------------------------------------------------------
+  // Ảnh tĩnh được thu nhỏ và nén ngay trên trình duyệt (cũng bỏ luôn vị trí chụp trong ảnh);
+  // GIF gửi nguyên bản để giữ chuyển động.
+  const BANNER_WIDTH = 1600;
+  const BANNER_TARGET = 700 * 1024;
+  const blobOf = (canvas, type, quality) =>
+    new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+  const base64Of = (blob) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = () => reject(new Error("Không đọc được ảnh."));
+      reader.readAsDataURL(blob);
+    });
+  function drawn(bitmap, width) {
+    const canvas = el("canvas", "an-banner");
+    canvas.width = Math.min(bitmap.width, width);
+    canvas.height = Math.max(
+      1,
+      Math.round((bitmap.height * canvas.width) / bitmap.width),
+    );
+    canvas
+      .getContext("2d")
+      .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+  async function readBanner(file, maxBytes) {
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+    } catch {
+      throw new Error("Không mở được ảnh. Dùng PNG, JPG, WebP hoặc GIF.");
+    }
+    try {
+      if (file.type === "image/gif") {
+        if (file.size > maxBytes)
+          throw new Error(
+            `GIF tối đa ${maxBytes / 1024 / 1024} MB. Hãy dùng file nhỏ hơn.`,
+          );
+        return { data: await base64Of(file), view: drawn(bitmap, 800) };
+      }
+      let blob = null;
+      for (const width of [BANNER_WIDTH, 1200, 800]) {
+        const canvas = drawn(bitmap, width);
+        for (const quality of [0.92, 0.8, 0.65]) {
+          blob = await blobOf(canvas, "image/webp", quality);
+          // Trình duyệt không tạo được WebP thì trả PNG: dùng JPG nếu PNG quá nặng.
+          if (blob && blob.type !== "image/webp" && blob.size > BANNER_TARGET)
+            blob = await blobOf(canvas, "image/jpeg", quality);
+          if (blob && blob.size <= BANNER_TARGET)
+            return { data: await base64Of(blob), view: canvas };
+        }
+      }
+      throw new Error("Không nén được ảnh này. Hãy dùng ảnh khác.");
+    } finally {
+      bitmap.close();
+    }
+  }
+  // Một ô banner. key() đổi khi ảnh đổi (để biết có sửa chưa); payload(): undefined = giữ ảnh đang có.
+  function bannerInput({ maxBytes, onChange, onError }) {
+    let state = { key: "", data: null, view: null };
+    let count = 0;
+    let reading = 0;
+    const put = (next) => {
+      reading = ++count;
+      state = next;
+    };
+    async function pick(file) {
+      const mine = (reading = ++count);
+      try {
+        const { data, view } = await readBanner(file, maxBytes());
+        if (mine !== reading) return;
+        put({ key: "new" + mine, data, view });
+        onChange();
+      } catch (error) {
+        if (mine === reading) onError(error);
+      }
+    }
+    return {
+      key: () => state.key,
+      payload: () => (state.key === "saved" ? undefined : state.data),
+      view: () => state.view,
+      clear: () => put({ key: "", data: null, view: null }),
+      saved(url) {
+        const view = el("img", "an-banner");
+        view.alt = "Banner";
+        view.src = url;
+        put({ key: "saved", data: null, view });
+      },
+      field(disabled) {
+        const input = el("input", "an-file");
+        input.type = "file";
+        input.accept = "image/png,image/jpeg,image/webp,image/gif";
+        input.disabled = disabled;
+        input.setAttribute("aria-label", "Chọn ảnh banner");
+        input.addEventListener("change", () => {
+          if (input.files[0]) pick(input.files[0]);
+          input.value = "";
+        });
+        const choose = el("label", "an-upload" + (disabled ? " off" : ""), [
+          icon("image"),
+          state.key ? "Đổi ảnh" : "Chọn ảnh",
+        ]);
+        choose.append(input);
+        const row = el("div", "an-banner-tools");
+        row.append(choose);
+        if (state.key) {
+          const remove = el("button", "ghost small", "Gỡ ảnh");
+          remove.type = "button";
+          remove.disabled = disabled;
+          remove.addEventListener("click", () => {
+            put({ key: "", data: null, view: null });
+            onChange();
+          });
+          row.append(remove);
+        }
+        return field(
+          "Banner (không bắt buộc)",
+          row,
+          `Nên dùng ảnh ngang, rộng từ 800px. Ảnh lớn được tự nén; GIF giữ nguyên, tối đa ${maxBytes() / 1024 / 1024} MB.`,
+        );
+      },
+    };
+  }
+
   // ---- Xem trước ---------------------------------------------------------------
   function text({ roles, channels, emojis }) {
     const roleById = (id) => roles.find((role) => role.id === id);
@@ -232,6 +357,7 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
     radios,
     channelField,
     insertTools,
+    bannerInput,
     text,
   };
 };

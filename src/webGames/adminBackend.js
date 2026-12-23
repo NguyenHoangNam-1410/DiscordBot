@@ -872,6 +872,7 @@ function createAdminBackend(
         color: "#" + panel.color.toString(16).padStart(6, "0"),
         mode: panel.mode,
         items: panel.items,
+        banner: panel.banner?.hash || null,
         live: Boolean(
           panel.messageId && guild.channels.cache.has(panel.channelId),
         ),
@@ -885,6 +886,10 @@ function createAdminBackend(
       id,
     );
     return { ...getReactionRoles(guildId), savedId: panel.id, warnings };
+  }
+  function reactionRoleBanner(guildId, id) {
+    const { store } = reactionRoleService();
+    return store.get(guildOf(guildId).id, id) ? store.banner(id) : null;
   }
   async function removeReactionRole(guildId, id) {
     await reactionRoleService().remove(guildOf(guildId), id);
@@ -1370,6 +1375,7 @@ function createAdminBackend(
     clearVoicePoints,
     getReactionRoles,
     saveReactionRole,
+    reactionRoleBanner,
     removeReactionRole,
     sendAnnounce,
     getBooster,

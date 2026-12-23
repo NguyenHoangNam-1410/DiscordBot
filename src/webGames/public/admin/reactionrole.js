@@ -18,9 +18,16 @@ window.AdminReactionRole = (kit) => {
   let area = null;
   let activeRow = 0; // dòng nhận emoji khi bấm bảng emoji server
 
+  const banner = compose.bannerInput({
+    maxBytes: () => data.limits.banner,
+    onChange: () => draft && render(),
+    onError: (error) => status(error.message, "error"),
+  });
+
   const roleById = (id) => data.roles.find((role) => role.id === id);
   const channelById = (id) => data.channels.find((item) => item.id === id);
-  const dirty = () => Boolean(draft) && JSON.stringify(draft) !== savedJson;
+  const snapshot = () => JSON.stringify([draft, banner.key()]);
+  const dirty = () => Boolean(draft) && snapshot() !== savedJson;
   const text = () => compose.text(data);
 
   function open(panel) {
@@ -33,7 +40,12 @@ window.AdminReactionRole = (kit) => {
       mode: panel?.mode || "multi",
       items: panel ? panel.items.map((item) => ({ ...item })) : [row()],
     };
-    savedJson = JSON.stringify(draft);
+    if (panel?.banner)
+      banner.saved(
+        `/api/admin/reaction-roles/${panel.id}/banner?v=${panel.banner}`,
+      );
+    else banner.clear();
+    savedJson = snapshot();
     activeRow = 0;
     render();
     scrollTo(0, 0);
@@ -41,6 +53,7 @@ window.AdminReactionRole = (kit) => {
   const row = () => ({ emoji: "", roleId: null });
   function close() {
     current = draft = null;
+    banner.clear();
     render();
   }
 
@@ -116,6 +129,7 @@ window.AdminReactionRole = (kit) => {
       }
       embed.append(lines);
     }
+    if (banner.view()) embed.append(banner.view());
     embed.append(
       el(
         "div",
@@ -289,6 +303,7 @@ window.AdminReactionRole = (kit) => {
         counted(area, data.limits.description, "description"),
         ...compose.insertTools("rr-ref", data, () => area),
       ]),
+      banner.field(busy),
       field("Màu viền", color),
       field(
         "Mỗi người được chọn",
@@ -344,7 +359,8 @@ window.AdminReactionRole = (kit) => {
   function submit() {
     if (busy || !ready()) return;
     const had = current;
-    run("/reaction-roles" + (had.id ? "/" + had.id : ""), draft, (view) => {
+    const payload = { ...draft, banner: banner.payload() };
+    run("/reaction-roles" + (had.id ? "/" + had.id : ""), payload, (view) => {
       open(view.panels.find((panel) => panel.id === view.savedId));
       if (view.warnings.length) status(view.warnings.join(" "), "error");
       else
