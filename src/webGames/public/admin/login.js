@@ -19,7 +19,7 @@ window.AdminLogin = (kit) => {
     link.href = "/api/admin/oauth/start";
     // Đăng nhập xong quay lại đúng mục đang mở.
     link.addEventListener("click", () =>
-      sessionStorage.setItem("admin-next", location.pathname),
+      sessionStorage.setItem("admin-next", location.pathname + location.search),
     );
     return link;
   }

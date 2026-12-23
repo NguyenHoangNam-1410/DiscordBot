@@ -183,6 +183,7 @@ async function testWeb(backend) {
       "/admin/stats/members",
       "/admin/giveaway/12",
       "/admin/chat-points/members",
+      "/admin/stats/emoji?type=sticker&q=a",
     ])
       assert.equal(await (await fetch(origin + path)).text(), html, path);
     for (const path of [

@@ -47,6 +47,28 @@ window.AdminBooster = (kit) => {
   const list = { query: "", sort: "longest", role: "", limit: LIST_SIZE };
   const log = { type: "", rows: null, more: false, ticket: 0 };
   let configView = "notice";
+  const link = kit.urlState("booster");
+  const BASE = {
+    range: "30",
+    q: "",
+    sort: "longest",
+    role: "",
+    log: "",
+    config: "notice",
+  };
+  const saveUrl = (replace) =>
+    link.write(
+      {
+        range: days,
+        q: list.query.trim(),
+        sort: list.sort,
+        role: list.role,
+        log: log.type,
+        config: configView,
+      },
+      BASE,
+      replace,
+    );
   let draft = null;
   let savedJson = "";
   let busy = false;
@@ -424,6 +446,7 @@ window.AdminBooster = (kit) => {
     tools.append(
       chips("Khoảng thời gian", RANGES, days, (value) => {
         days = value;
+        saveUrl();
         load();
       }),
     );
@@ -605,6 +628,7 @@ window.AdminBooster = (kit) => {
     };
     search.addEventListener("input", () => {
       list.query = search.value;
+      saveUrl(true);
       draw();
     });
     tools.append(
@@ -614,6 +638,7 @@ window.AdminBooster = (kit) => {
         list.sort,
         (value) => {
           list.sort = value;
+          saveUrl();
           draw();
         },
         "longest",
@@ -628,6 +653,7 @@ window.AdminBooster = (kit) => {
         list.role,
         (value) => {
           list.role = value;
+          saveUrl();
           draw();
         },
       ),
@@ -807,6 +833,7 @@ window.AdminBooster = (kit) => {
     box.append(
       chips("Loại sự kiện", EVENT_FILTERS, log.type, (type) => {
         log.type = type;
+        saveUrl();
         loadEvents();
       }),
       eventList(),
@@ -987,6 +1014,7 @@ window.AdminBooster = (kit) => {
     CONFIG_VIEWS.forEach(([key, label], index) => {
       const pick = (next) => {
         configView = next;
+        saveUrl();
         renderConfig();
         $(`bo-tab-${next}`).focus();
       };
@@ -1283,8 +1311,26 @@ window.AdminBooster = (kit) => {
 
   return {
     async show() {
-      if (!data) await load();
-      else render();
+      const asked = link.read(BASE, {
+        range: RANGES,
+        sort: SORTS,
+        role: /^(yes|no)$/,
+        log: EVENT_FILTERS,
+        config: CONFIG_VIEWS,
+      });
+      const before = { days, type: log.type };
+      if (asked) {
+        days = asked.range;
+        list.query = asked.q;
+        list.sort = asked.sort;
+        list.role = asked.role;
+        log.type = asked.log;
+        configView = asked.config;
+      }
+      saveUrl(true);
+      if (!data || days !== before.days) return load();
+      render();
+      if (log.type !== before.type) await loadEvents();
     },
     dirty,
     reset() {

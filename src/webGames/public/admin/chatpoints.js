@@ -52,6 +52,19 @@ window.AdminChatPoints = (kit) => {
   let busy = false;
   let stats = null;
   let statDays = 30;
+  const link = kit.urlState("points");
+  const BASE = { range: "30", q: "", page: "1" };
+  // Mỗi tab chỉ ghi bộ lọc của mình lên URL.
+  const saveUrl = (replace) =>
+    link.write(
+      view === "overview"
+        ? { range: String(statDays) }
+        : view === "members"
+          ? members.query()
+          : {},
+      BASE,
+      replace,
+    );
   let fixedChannel = false; // đang chọn "Kênh chỉ định" cho tin lên mốc
 
   const number = (value) => Number(value).toLocaleString("vi-VN");
@@ -228,6 +241,7 @@ window.AdminChatPoints = (kit) => {
     for (const days of [7, 30, 90]) {
       const pick = button(`${days} ngày`, "chip", () => {
         statDays = days;
+        saveUrl();
         loadStats();
       });
       pick.classList.toggle("active", days === statDays);
@@ -1025,6 +1039,7 @@ window.AdminChatPoints = (kit) => {
     run,
     reload,
     openView,
+    saveUrl,
     changed,
     roleById: (id) => roleById(id),
     data: () => data,
@@ -1046,6 +1061,7 @@ window.AdminChatPoints = (kit) => {
     if (moved) status(""); // thông báo của tab trước
     view = next;
     kit.setPath(view, replace);
+    saveUrl(true);
     render();
     if (view === "overview" && (moved || !stats)) loadStats();
     if (view === "members") members.load();
@@ -1150,6 +1166,12 @@ window.AdminChatPoints = (kit) => {
   return {
     async show(sub) {
       if (VIEWS.some(([key]) => key === sub)) view = sub;
+      const asked = link.read(BASE, {
+        range: /^(7|30|90)$/,
+        page: /^[1-9]\d{0,4}$/,
+      });
+      if (asked && view === "overview") statDays = Number(asked.range);
+      if (asked && view === "members") members.setQuery(asked);
       // Đang sửa dở thì giữ nguyên, không tải đè.
       if (!data || !dirty()) {
         const next = await api("/chat-points");

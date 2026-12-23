@@ -1300,10 +1300,52 @@
     const name = Object.keys(PAGES).find((key) => PAGES[key].path === path);
     return { name: name || "home", sub };
   }
-  function setPath(path, replace = false) {
+  // Cùng mục thì giữ nguyên bộ lọc sau dấu "?"; keepQuery: mở từ link nên mang theo bộ lọc.
+  function setPath(path, replace = false, keepQuery = false) {
     if (location.pathname === path) return;
-    history[replace ? "replaceState" : "pushState"](null, "", path);
+    history[replace ? "replaceState" : "pushState"](
+      null,
+      "",
+      path + (keepQuery ? location.search : ""),
+    );
   }
+  // Bộ lọc, ô tìm và tab con nằm trên URL để gửi link, tải lại, Quay lại/Tiến tới được.
+  let fromUrl = false; // đang mở bằng URL (gõ, tải lại, Quay lại), không phải bấm menu
+  const urlState = (name) => ({
+    // Giá trị trên URL, thiếu hoặc sai thì dùng mặc định. null: mở từ menu, giữ bộ lọc đang có.
+    // rules: danh sách [mã, nhãn] được phép hoặc biểu thức chính quy.
+    read(defaults, rules = {}) {
+      if (!fromUrl) return null;
+      const params = new URLSearchParams(location.search);
+      const result = {};
+      for (const [key, fallback] of Object.entries(defaults)) {
+        const value = params.get(key)?.slice(0, 100);
+        const rule = rules[key];
+        const fits =
+          value &&
+          (!rule ||
+            (Array.isArray(rule)
+              ? rule.some(([option]) => option === value)
+              : rule.test(value)));
+        result[key] = fits ? value : fallback;
+      }
+      return result;
+    },
+    // Chỉ ghi giá trị khác mặc định. replace: không thêm bước Quay lại (đang gõ, mở trang).
+    write(values, defaults, replace = false) {
+      if ((tab === "stats" ? statsView : tab) !== name) return;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(values))
+        if (value && value !== defaults[key]) params.set(key, value);
+      const search = params.size ? "?" + params : "";
+      if (search === location.search) return;
+      history[replace ? "replaceState" : "pushState"](
+        null,
+        "",
+        location.pathname + search,
+      );
+    },
+  });
   function setTitle() {
     document.title = [PAGES[tab].label, guildName || "Quản trị"].join(" · ");
   }
@@ -1441,6 +1483,7 @@
     roleChip,
     setGuild,
     guildButton,
+    urlState,
   };
   let statsUi = null;
   let compose = null;
@@ -1547,7 +1590,11 @@
     const frame = nav.getBoundingClientRect();
     nav.scrollLeft += box.left + box.width / 2 - (frame.left + frame.width / 2);
   }
-  async function showTab(name, { sub = null, replace = false } = {}) {
+  async function showTab(
+    name,
+    { sub = null, replace = false, url = false } = {},
+  ) {
+    fromUrl = url;
     if (limited) name = "giveaway";
     if (name === "stats") sub = STATS_VIEWS.includes(sub) ? sub : statsView;
     else if (
@@ -1559,7 +1606,8 @@
     if (name !== tab && $("snackbar").classList.contains("error")) status("");
     tab = name;
     if (name === "stats") statsView = sub;
-    setPath(pathOf(name, sub), replace);
+    setPath(pathOf(name, sub), replace, url);
+    if (name === "channels") openChannelFilter();
     setTitle();
     for (const link of document.querySelectorAll("[data-tab]")) {
       const active = link.dataset.tab === name;
@@ -1726,7 +1774,8 @@
     const ticket = hash.get("ticket");
     const loginError = hash.get("error");
     const picking = hash.has("pick");
-    if (location.hash) history.replaceState(null, "", location.pathname);
+    if (location.hash)
+      history.replaceState(null, "", location.pathname + location.search);
     if (picking) {
       $("session-info").textContent = "Chọn server";
       await use("login")
@@ -1771,18 +1820,47 @@
       return;
     }
     const home = !ticket && location.pathname === "/admin/";
-    const { name, sub } = pageAt((home && next) || location.pathname);
-    await showTab(name, { sub, replace: true });
+    if (home && next?.startsWith("/admin/"))
+      history.replaceState(null, "", next);
+    const { name, sub } = pageAt(location.pathname);
+    await showTab(name, { sub, replace: true, url: true });
     // Chỉ là tiện ích thêm: không lấy được danh sách thì trang vẫn dùng bình thường.
     loadGuilds().catch(() => {});
   }
 
-  $("search").addEventListener("input", render);
+  const channelUrl = urlState("channels");
+  const CHANNEL_FILTER = { q: "", show: "all" };
+  const saveChannelFilter = (replace) =>
+    channelUrl.write(
+      { q: $("search").value.trim(), show: filter },
+      CHANNEL_FILTER,
+      replace,
+    );
+  function markChannelFilter() {
+    for (const chip of document.querySelectorAll("[data-filter]"))
+      chip.classList.toggle("active", chip.dataset.filter === filter);
+  }
+  function openChannelFilter() {
+    const asked = channelUrl.read(CHANNEL_FILTER, {
+      show: /^(all|blocked|allowed)$/,
+    });
+    if (asked) {
+      filter = asked.show;
+      $("search").value = asked.q;
+      markChannelFilter();
+      render();
+    }
+    saveChannelFilter(true);
+  }
+  $("search").addEventListener("input", () => {
+    saveChannelFilter(true);
+    render();
+  });
   for (const chip of document.querySelectorAll("[data-filter]"))
     chip.addEventListener("click", () => {
       filter = chip.dataset.filter;
-      for (const other of document.querySelectorAll("[data-filter]"))
-        other.classList.toggle("active", other === chip);
+      markChannelFilter();
+      saveChannelFilter();
       render();
     });
   $("reset").addEventListener("click", () => {
@@ -1817,7 +1895,7 @@
   window.addEventListener("popstate", () => {
     if ($("tabs").hidden) return;
     const { name, sub } = pageAt(location.pathname);
-    showTab(name, { sub, replace: true });
+    showTab(name, { sub, replace: true, url: true });
   });
   const statsTabs = [...document.querySelectorAll("[data-stats-view]")];
   statsTabs.forEach((button, index) => {

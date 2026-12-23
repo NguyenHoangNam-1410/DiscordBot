@@ -17,6 +17,7 @@ window.AdminActivity = (kit) => {
   ];
   let data = null;
   const fresh = () => ({ range: "30d", metric: "chat", channel: "" });
+  const link = kit.urlState("activity");
   let query = fresh();
   let loading = 0;
 
@@ -34,6 +35,7 @@ window.AdminActivity = (kit) => {
   function set(patch) {
     query = { ...query, ...patch };
     if (patch.range) ui.shareRange(patch.range);
+    link.write(query, fresh());
     load();
   }
   function filters() {
@@ -358,11 +360,15 @@ window.AdminActivity = (kit) => {
 
   return {
     async show() {
-      const range = ui.pickRange(RANGES, query.range);
-      if (!data || range !== query.range) {
-        query = { ...query, range };
-        await load();
-      } else render();
+      const next = ui.openQuery(link, query, fresh(), {
+        range: RANGES,
+        metric: METRICS,
+        channel: /^\d{17,20}$/,
+      });
+      const same = JSON.stringify(next) === JSON.stringify(query);
+      query = next;
+      if (data && same) render();
+      else await load();
     },
     reset() {
       data = null;

@@ -1,5 +1,16 @@
 [
   {
+    "id": "62aae5df-3b43-4ed8-9bfe-3292837a08e0",
+    "updatedAt": "2026-12-23T09:27:36.171Z",
+    "auditedAt": "2026-12-23T09:27:36.171Z",
+    "title": "Bộ lọc trên admin web nằm trong URL",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Bộ lọc, ô tìm và tab con trên admin web được ghi vào địa chỉ trang: gửi link, tải lại hoặc bấm Quay lại đều giữ đúng những gì đang xem"
+    ]
+  },
+  {
     "id": "4f84ca64-e8b4-4066-94c8-2bc2ee002c6d",
     "updatedAt": "2026-12-23T09:20:24.128Z",
     "auditedAt": "2026-12-23T09:20:24.128Z",

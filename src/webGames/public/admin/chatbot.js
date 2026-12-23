@@ -12,6 +12,7 @@ window.AdminChatbot = (kit) => {
     ["all", "Toàn bộ"],
   ];
   const fresh = () => ({ range: "30d", model: "", user: "" });
+  const link = kit.urlState("chatbot");
   let query = fresh();
   let data = null;
   let loading = 0;
@@ -28,6 +29,7 @@ window.AdminChatbot = (kit) => {
   function set(patch) {
     query = { ...query, ...patch };
     if (patch.range) ui.shareRange(patch.range);
+    link.write(query, fresh());
     load();
   }
 
@@ -325,11 +327,14 @@ window.AdminChatbot = (kit) => {
 
   return {
     async show() {
-      const range = ui.pickRange(RANGES, query.range);
-      if (!data || range !== query.range) {
-        query = { ...query, range };
-        await load();
-      } else render();
+      const next = ui.openQuery(link, query, fresh(), {
+        range: RANGES,
+        user: /^\d{17,20}$/,
+      });
+      const same = JSON.stringify(next) === JSON.stringify(query);
+      query = next;
+      if (data && same) render();
+      else await load();
     },
     reset() {
       data = null;
