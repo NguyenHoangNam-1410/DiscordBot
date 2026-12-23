@@ -203,17 +203,17 @@ window.AdminChatPoints = (kit) => {
     if (milestones.length) {
       const below = summary.people - milestones[0].reached;
       nodes.push(
-        ui.barsCard(
+        ui.ringCard(
           "Thành viên theo mốc",
           "Mỗi người tính ở mốc cao nhất đã đạt.",
           [
-            { label: "Chưa tới mốc", count: below },
+            { label: "Chưa tới mốc", count: below, rest: true },
             ...milestones.map((row) => ({
               label: roleById(row.roleId)?.name || "Role đã xóa",
               count: row.here,
             })),
           ],
-          "k-message",
+          "người",
         ),
       );
     }

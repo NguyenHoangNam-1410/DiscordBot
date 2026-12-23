@@ -416,6 +416,98 @@ window.AdminStatsUi = ({ $, el }) => {
     return box;
   }
 
+  // ---- Biểu đồ vòng cho các bậc có thứ tự ----------------------------------------
+  // items: [{label, count, rest?}] từ bậc thấp tới cao, càng cao màu càng đậm; rest: phần chưa vào bậc nào (xám).
+  function ringCard(title, note, items, unit) {
+    const box = card(title, note);
+    const total = items.reduce((sum, item) => sum + item.count, 0);
+    if (!total) {
+      box.append(empty());
+      return box;
+    }
+    const SIZE = 180;
+    const R = 76;
+    const GAP = 1.6; // độ, khoảng hở giữa hai phần
+    const MIN = 3; // độ, để bậc chỉ có vài người vẫn thấy được
+    const shown = items.filter((item) => item.count > 0);
+    const raw = shown.map((item) => (item.count / total) * 360);
+    const small = raw.filter((angle) => angle < MIN);
+    const lack = MIN * small.length - small.reduce((sum, a) => sum + a, 0);
+    const large = 360 - small.reduce((sum, a) => sum + a, 0);
+    const angles = raw.map((a) => (a < MIN ? MIN : a - (lack * a) / large));
+
+    const root = svg("svg", {
+      class: "st-ring",
+      viewBox: `0 0 ${SIZE} ${SIZE}`,
+      role: "img",
+      "aria-label": `${title}: ${items.map((item) => `${item.label} ${number(item.count)} ${unit}`).join(", ")}`,
+    });
+    const list = el("ul", "st-ring-list");
+    const steps = items.filter((item) => !item.rest);
+    const paint = (node, item) => {
+      if (item.rest) return node.classList.add("k-rest");
+      node.classList.add("k-step");
+      const at = steps.indexOf(item);
+      const share = steps.length > 1 ? at / (steps.length - 1) : 1;
+      node.style.setProperty("--step", share * 100 + "%");
+    };
+    const point = (angle) => {
+      const rad = ((angle - 90) * Math.PI) / 180;
+      return `${(SIZE / 2 + R * Math.cos(rad)).toFixed(2)} ${(SIZE / 2 + R * Math.sin(rad)).toFixed(2)}`;
+    };
+    let from = 0;
+    for (const item of items) {
+      const row = el("li", item.count ? "" : "st-ring-none");
+      const swatch = el("span", "st-swatch");
+      paint(swatch, item);
+      row.append(
+        swatch,
+        el("span", "st-ring-label", item.label),
+        el("span", "st-ring-value", `${number(item.count)} ${unit}`),
+      );
+      list.append(row);
+      if (!item.count) continue;
+      const angle = angles[shown.indexOf(item)];
+      const arc =
+        shown.length === 1
+          ? svg("circle", { cx: SIZE / 2, cy: SIZE / 2, r: R })
+          : svg("path", {
+              d: `M ${point(from + GAP / 2)} A ${R} ${R} 0 ${angle - GAP > 180 ? 1 : 0} 1 ${point(from + angle - GAP / 2)}`,
+            });
+      from += angle;
+      arc.classList.add("st-ring-arc");
+      paint(arc, item);
+      root.append(arc);
+      // Rê vào vòng hoặc vào dòng đều làm nổi đúng cặp phần – dòng.
+      const focus = (on) => {
+        arc.classList.toggle("on", on);
+        row.classList.toggle("on", on);
+        root.classList.toggle("focus", on);
+      };
+      for (const node of [arc, row]) {
+        node.addEventListener("mousemove", (event) => {
+          focus(true);
+          showTip(event, [
+            [item.label, true],
+            [`${number(item.count)} ${unit} · ${percent(item.count / total)}`],
+          ]);
+        });
+        node.addEventListener("mouseleave", () => {
+          focus(false);
+          hideTip();
+        });
+      }
+    }
+    const middle = el("div", "st-ring-middle");
+    middle.append(el("strong", "", number(total)), el("span", "muted", unit));
+    const figure = el("div", "st-ring-figure");
+    figure.append(root, middle);
+    const wrap = el("div", "st-ring-wrap");
+    wrap.append(figure, list);
+    box.append(wrap);
+    return box;
+  }
+
   // ---- Thanh lọc ---------------------------------------------------------------
   // Dropdown có nhãn; giá trị khác mặc định được tô nổi để dễ thấy.
   function selectField(label, options, value, onPick, fallback = "") {
@@ -537,6 +629,7 @@ window.AdminStatsUi = ({ $, el }) => {
     lineChart,
     heatmap,
     barsCard,
+    ringCard,
     avatar,
     empty,
     selectField,
