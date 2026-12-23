@@ -329,6 +329,8 @@ async function testEvents() {
     ),
     "unboost",
   );
+  const [ended] = store.events(GUILD, { types: ["unboost"] });
+  assert.equal(ended.sinceAt, NOW, "ghi lúc bắt đầu boost");
   assert.match(w.sent.channel.at(-1).content, /đã ngừng boost/);
   assert.equal(
     await service.onMemberUpdate(
@@ -854,6 +856,31 @@ async function testWeb() {
   } finally {
     await new Promise((resolve) => web.server.close(resolve));
   }
+}
+
+// Database cũ chưa có cột since_at: tự thêm, dòng cũ suy ra từ lần bắt đầu boost bot đã thấy.
+{
+  const old = new (require("better-sqlite3"))(":memory:");
+  old.exec(`CREATE TABLE game_settings (guild_id TEXT, setting_key TEXT, setting_value TEXT,
+      updated_by TEXT, updated_at INTEGER, PRIMARY KEY (guild_id, setting_key));
+    CREATE TABLE booster_events (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL,
+      user_id TEXT, type TEXT NOT NULL, source TEXT NOT NULL, at INTEGER NOT NULL);
+    INSERT INTO booster_events (guild_id,user_id,type,source,at) VALUES
+      ('g','a','boost','member',100),('g','a','boost','system',150),('g','a','unboost','member',900),
+      ('g','b','boost','system',200),('g','b','unboost','member',950);`);
+  createBoosterStore(old);
+  const store = createBoosterStore(old);
+  assert.deepEqual(
+    store
+      .events("g", { types: ["unboost"] })
+      .map((row) => [row.userId, row.sinceAt]),
+    [
+      ["b", null],
+      ["a", 100],
+    ],
+  );
+  assert.equal(store.events("g", { types: ["boost"] })[0].sinceAt, null);
+  old.close();
 }
 
 (async () => {

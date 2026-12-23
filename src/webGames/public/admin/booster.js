@@ -780,6 +780,16 @@ window.AdminBooster = (kit) => {
       );
       if (event.userId) name.title = "ID: " + event.userId;
       text.append(name, " " + (EVENTS[event.type] || event.type));
+      if (event.sinceAt) {
+        const span = Math.floor((event.at - event.sinceAt) / 86_400_000);
+        const total = el(
+          "span",
+          "muted",
+          ` · đã boost ${span > 0 ? `${number(span)} ngày` : "chưa tới 1 ngày"}`,
+        );
+        total.title = "Boost từ " + date(event.sinceAt);
+        text.append(total);
+      }
       row.append(
         avatar(event.person || {}),
         text,
