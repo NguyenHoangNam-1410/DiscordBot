@@ -224,6 +224,90 @@ async function main() {
       "cookie chọn dùng một lần",
     );
 
+    // Đang đăng nhập thì đổi server được, không cần đăng nhập lại.
+    const { guilds } = await (
+      await get("/api/admin/guilds", { Cookie: chosen })
+    ).json();
+    assert.deepEqual(
+      guilds.map((g) => g.name),
+      ["Alpha", "Beta", "Gamma"],
+    );
+    const before = await (
+      await get("/api/admin/session", { Cookie: chosen })
+    ).json();
+    assert.equal(before.guildId, G2);
+    assert.equal((await get("/api/admin/guilds")).status, 401);
+    assert.equal(
+      (await post("/api/admin/guilds/switch", { guildId: "9" }, chosen)).status,
+      403,
+      "server không có bot",
+    );
+    response = await post("/api/admin/guilds/switch", { guildId: G1 }, chosen);
+    assert.equal(response.status, 200);
+    const switched = cookieOf(response, "web_admin_session");
+    const after = await (
+      await get("/api/admin/session", { Cookie: switched })
+    ).json();
+    assert.equal(after.guildId, G1);
+    assert.equal(after.expiresAt, before.expiresAt, "không gia hạn phiên");
+    assert.equal(
+      (await get("/api/admin/channels", { Cookie: chosen })).status,
+      401,
+      "phiên cũ bị hủy",
+    );
+    // Tab khác còn mở server cũ: không đọc/ghi nhầm sang server mới.
+    for (const [opened, status] of [
+      [G2, 409],
+      [G1, 200],
+    ])
+      assert.equal(
+        (
+          await get("/api/admin/channels", {
+            Cookie: switched,
+            "X-Admin-Guild": opened,
+          })
+        ).status,
+        status,
+      );
+    // Người dùng thường: chỉ thấy và chỉ đổi được sang server mình có quyền.
+    const allowedIn = new Map([
+      [G1, true],
+      [G2, true],
+    ]);
+    const memberOf = (id) => ({
+      id: OUTSIDER,
+      user: { id: OUTSIDER },
+      guild: client.guilds.cache.get(id),
+      permissions: { has: () => allowedIn.get(id) },
+      roles: { cache: new Map() },
+    });
+    for (const id of [G1, G2])
+      client.guilds.cache.get(id).members.fetch = async (user) =>
+        String(user) === OUTSIDER ? memberOf(id) : null;
+    const link = web.issueAdminTicket(G1, OUTSIDER).split("#ticket=")[1];
+    const member = cookieOf(
+      await post("/api/admin/login", { ticket: link }, ""),
+      "web_admin_session",
+    );
+    assert.deepEqual(
+      (
+        await (await get("/api/admin/guilds", { Cookie: member })).json()
+      ).guilds.map((g) => g.guildId),
+      [G2, G1],
+    );
+    assert.equal(
+      (await post("/api/admin/guilds/switch", { guildId: G3 }, member)).status,
+      403,
+    );
+    allowedIn.set(G2, false);
+    assert.equal(
+      (await post("/api/admin/guilds/switch", { guildId: G2 }, member)).status,
+      403,
+      "vừa bị gỡ quyền",
+    );
+    for (const id of [G1, G2])
+      client.guilds.cache.get(id).members.fetch = async () => null;
+
     // Từ chối đúng cách.
     response = await loginWith("code-owner-1", { stateOverride: "forged" });
     assert.equal(response.headers.get("location"), "/admin/#error=oauth-state");

@@ -158,17 +158,23 @@ function createAdminConsole({
     res.setHeader("Set-Cookie", cookies);
   }
   // Tạo phiên đăng nhập; dùng chung cho link /admin web và đăng nhập Discord.
-  function startSession(res, guildId, userId, extraCookies = []) {
+  function startSession(
+    res,
+    guildId,
+    userId,
+    extraCookies = [],
+    expires = now() + SESSION_MS,
+  ) {
     prune();
     if (sessions.size >= 1000) throw fail(503, "Máy chủ đang bận.");
     const sid = token();
     sessions.set(sid, {
       guildId: String(guildId),
       userId: String(userId),
-      expires: now() + SESSION_MS,
+      expires,
     });
     setCookies(res, [
-      `${COOKIE}=${sid}; ${cookieAttrs(SESSION_MS / 1000)}`,
+      `${COOKIE}=${sid}; ${cookieAttrs(Math.ceil((expires - now()) / 1000))}`,
       ...extraCookies,
     ]);
   }
@@ -321,6 +327,13 @@ function createAdminConsole({
         "Phiên quản trị đã hết hạn. Đăng nhập bằng Discord hoặc dùng lệnh /admin web để lấy link mới.",
       );
     }
+    // Các tab dùng chung cookie: tab còn mở server cũ không được đọc/ghi nhầm sang server mới.
+    const opened = req.headers["x-admin-guild"];
+    if (opened && opened !== value.guildId)
+      throw fail(
+        409,
+        "Bạn đã đổi sang server khác ở tab khác. Hãy tải lại trang.",
+      );
     await requireAccess(value.guildId, value.userId, scope);
     return { sid, ...value };
   }
@@ -378,6 +391,7 @@ function createAdminConsole({
       json(res, 200, {
         scope: full ? "full" : "giveaway",
         userId: current.userId,
+        guildId: current.guildId,
         // Chỉ để hiện tên và avatar: không lấy được thì vẫn vào trang bình thường.
         user:
           (await backend
@@ -386,6 +400,28 @@ function createAdminConsole({
         guild: backend.guildInfo?.(current.guildId),
         expiresAt: current.expires,
       });
+      return true;
+    }
+    // Danh sách server để đổi nhanh khi đang đăng nhập.
+    if (route === "/guilds" && req.method === "GET") {
+      const { userId } = await session(req, cookieValue, "giveaway");
+      json(res, 200, { guilds: await backend.discordAccess(userId) });
+      return true;
+    }
+    if (route === "/guilds/switch" && req.method === "POST") {
+      const current = await session(req, cookieValue, "giveaway");
+      const input = await body(req, MAX_BODY);
+      const guildId = String(input?.guildId || "");
+      await requireAccess(guildId, current.userId, "giveaway");
+      // Phiên mới thay vì sửa phiên cũ: request đang chạy vẫn thuộc đúng server cũ.
+      // Giữ nguyên hạn, đổi server không gia hạn đăng nhập.
+      startSession(res, guildId, current.userId, [], current.expires);
+      sessions.delete(current.sid);
+      logger?.info(
+        { from: current.guildId, to: guildId, userId: current.userId },
+        "admin switched guild",
+      );
+      json(res, 200, { ok: true });
       return true;
     }
     if (route === "/health" && req.method === "GET") {

@@ -126,6 +126,8 @@
   // Chờ 150 ms mới hiện để không nhấp nháy với yêu cầu nhanh.
   let loadingJobs = 0;
   let loadingTimer = null;
+  let guildId = null;
+  let leaving = false;
   async function withLoading(job) {
     if (!loadingJobs++)
       loadingTimer = setTimeout(() => ($("loadbar").hidden = false), 150);
@@ -142,7 +144,11 @@
   async function request(path, options = {}) {
     const response = await fetch("/api/admin" + path, {
       credentials: "same-origin",
-      headers: options.body ? { "Content-Type": "application/json" } : {},
+      headers: {
+        ...(options.body && { "Content-Type": "application/json" }),
+        // Máy chủ từ chối nếu tab khác đã đổi sang server khác.
+        ...(guildId && { "X-Admin-Guild": guildId }),
+      },
       ...options,
     });
     let body = {};
@@ -1306,6 +1312,67 @@
     $("guild-name").textContent = guild.name;
     setTitle();
   }
+  // Một dòng server trong danh sách chọn; dùng chung cho lúc đăng nhập và lúc đổi server.
+  function guildButton(guild, onPick) {
+    const button = el("button", "ghost login-guild");
+    button.type = "button";
+    const face = el("span", "login-icon");
+    if (guild.icon) {
+      const image = el("img");
+      image.src = guild.icon;
+      image.alt = "";
+      face.append(image);
+    } else face.textContent = [...guild.name][0]?.toUpperCase() || "?";
+    button.append(face, el("span", "login-guild-name", guild.name));
+    if (guild.scope !== "full")
+      button.append(el("span", "muted", "Chỉ Giveaway"));
+    button.addEventListener("click", async () => {
+      const all = button.parentElement.querySelectorAll("button");
+      for (const other of all) other.disabled = true;
+      try {
+        await onPick(guild);
+      } catch (error) {
+        status(error.message, "error");
+      }
+      for (const other of all) other.disabled = false;
+    });
+    return button;
+  }
+  // Có quyền ở nhiều server: bấm vào tên server để đổi. Một server thì không hiện gì thêm.
+  async function loadGuilds() {
+    const { guilds } = await request("/guilds");
+    if (guilds.length < 2) return;
+    const menu = $("guild-menu");
+    menu.replaceChildren(
+      ...guilds.map((guild) => {
+        const current = guild.guildId === guildId;
+        const button = guildButton(guild, () => switchGuild(guild, menu));
+        if (current) {
+          button.setAttribute("aria-current", "true");
+          button.append(icon("check"));
+        }
+        return button;
+      }),
+    );
+    $("guild-switch").replaceChildren(icon("chevron-down"));
+    $("guild-switch").hidden = false;
+  }
+  async function switchGuild(guild, menu) {
+    menu.hidePopover();
+    if (guild.guildId === guildId) return;
+    if (
+      unsaved() &&
+      !confirm(`Chuyển sang ${guild.name} và bỏ các thay đổi chưa lưu?`)
+    )
+      return;
+    await api("/guilds/switch", {
+      method: "POST",
+      body: JSON.stringify({ guildId: guild.guildId }),
+    });
+    // Tải lại cả trang để không sót dữ liệu của server cũ; giữ mục đang mở.
+    leaving = true;
+    location.assign(pathOf(tab));
+  }
   // Avatar server; không có hoặc tải lỗi thì giữ biểu tượng mặc định.
   function showIcon(url) {
     if (!url) return;
@@ -1373,6 +1440,7 @@
     rolePicker,
     roleChip,
     setGuild,
+    guildButton,
   };
   let statsUi = null;
   let compose = null;
@@ -1676,6 +1744,7 @@
         });
       const session = await api("/session");
       expiresAt = session.expiresAt || expiresAt;
+      guildId = session.guildId;
       limited = session.scope === "giveaway";
       // Chỉ có quyền giveaway: ẩn các mục quản trị khác.
       for (const link of document.querySelectorAll("[data-tab]"))
@@ -1704,6 +1773,8 @@
     const home = !ticket && location.pathname === "/admin/";
     const { name, sub } = pageAt((home && next) || location.pathname);
     await showTab(name, { sub, replace: true });
+    // Chỉ là tiện ích thêm: không lấy được danh sách thì trang vẫn dùng bình thường.
+    loadGuilds().catch(() => {});
   }
 
   $("search").addEventListener("input", render);
@@ -1789,6 +1860,8 @@
     $("tabs").hidden = true;
     $("savebar").hidden = true;
     $("account").hidden = true;
+    $("guild-switch").hidden = true;
+    guildId = null;
     $("session-info").textContent = "Đã đăng xuất";
     status(
       "Đã đăng xuất. Đăng nhập bằng Discord hoặc dùng /admin web để mở lại.",
@@ -1798,7 +1871,7 @@
       .catch(() => {});
   });
   window.addEventListener("beforeunload", (event) => {
-    if (unsaved()) event.preventDefault();
+    if (!leaving && unsaved()) event.preventDefault();
   });
   setInterval(tickSession, 30_000);
   withLoading(start);

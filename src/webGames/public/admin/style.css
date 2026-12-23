@@ -265,10 +265,70 @@ button:disabled {
   }
 }
 .brand {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-12);
   min-width: 0;
+}
+.brand > div {
+  min-width: 0;
+}
+/* Vùng bấm phủ cả avatar và tên server. */
+.guild-switch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.guild-switch[hidden] {
+  display: none;
+}
+.guild-switch::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: var(--radius-sm);
+}
+.guild-switch:hover::after {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.guild-switch:focus-visible {
+  outline: none;
+}
+.guild-switch:focus-visible::after {
+  box-shadow: var(--ring);
+}
+.guild-menu {
+  position: fixed;
+  inset: calc(var(--header-h) + 4px) auto auto 12px;
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+.guild-menu .login-guild {
+  display: flex;
+  align-items: center;
+  border-color: transparent;
+}
+.guild-menu .login-guild[aria-current] {
+  background: var(--accent-soft);
+}
+.guild-menu .ui-icon {
+  margin-left: auto;
 }
 .logo {
   display: grid;
@@ -3664,6 +3724,8 @@ select.st-select {
   height: 100%;
 }
 .login-guild-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
   overflow: hidden;
