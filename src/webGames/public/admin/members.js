@@ -12,7 +12,7 @@ window.AdminMembers = (kit) => {
     hideTip,
     card,
     percent,
-    barsCard,
+    ringCard,
   } = ui;
   const RANGES = [
     ["7d", "7 ngày"],
@@ -310,6 +310,31 @@ window.AdminMembers = (kit) => {
       content: data ? [...notices(), tiles(), charts()] : [],
     });
   }
+  const CAUSE_COLORS = { self: "k-unicode", kick: "k-static", ban: "k-ban" };
+  function rings() {
+    const row = el("div", "st-rings");
+    row.append(
+      ringCard(
+        "Người rời đi như thế nào",
+        "Kick/ban nhận diện qua nhật ký kiểm tra; không có quyền xem thì tính là tự rời.",
+        data.causes.map((item) => ({ ...item, cls: CAUSE_COLORS[item.key] })),
+        "người",
+      ),
+      ringCard(
+        "Tuổi tài khoản lúc vào",
+        "Không tính bot. Nhiều tài khoản mới tạo là dấu hiệu đáng ngờ.",
+        data.accountAge,
+        "người",
+      ),
+      ringCard(
+        "Người rời đã ở lại bao lâu",
+        "Không tính bot. Rời quá nhanh sau khi vào thường là spam hoặc raid.",
+        data.tenure,
+        "người",
+      ),
+    );
+    return row;
+  }
   function charts() {
     const grid = el("div", "st-grid");
     grid.append(
@@ -329,24 +354,7 @@ window.AdminMembers = (kit) => {
           ["k-static", "Rời"],
         ],
       ),
-      barsCard(
-        "Người rời đã ở lại bao lâu",
-        "Không tính bot. Rời quá nhanh sau khi vào thường là spam hoặc raid.",
-        data.tenure,
-        "k-static",
-      ),
-      barsCard(
-        "Tuổi tài khoản lúc vào",
-        "Không tính bot. Nhiều tài khoản mới tạo là dấu hiệu đáng ngờ.",
-        data.accountAge,
-        "k-unicode",
-      ),
-      barsCard(
-        "Người rời đi như thế nào",
-        "Kick/ban nhận diện qua nhật ký kiểm tra; không có quyền xem thì tính là tự rời.",
-        data.causes,
-        "k-static",
-      ),
+      rings(),
     );
     return grid;
   }

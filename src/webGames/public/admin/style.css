@@ -2037,6 +2037,7 @@ a.home-row:hover .home-text {
 /* ---- Thống kê emoji & sticker ---------------------------------------- */
 :root {
   --k-unicode: #257de0;
+  --k-ban: #b3123f;
   --step-low: #86b6ef;
   --step-high: #0d366b;
   --k-static: #f47230;
@@ -2045,6 +2046,7 @@ a.home-row:hover .home-text {
 @media (prefers-color-scheme: dark) {
   :root {
     --k-unicode: #338ced;
+    --k-ban: #c2255c;
     --step-low: #184f95;
     --step-high: #cde2fb;
     --k-static: #e76624;
@@ -2377,6 +2379,9 @@ select.st-select {
 .k-step {
   --k: color-mix(in oklab, var(--step-high) var(--step), var(--step-low));
 }
+.k-ban {
+  --k: var(--k-ban);
+}
 .k-rest {
   --k: var(--line-strong);
 }
@@ -2448,6 +2453,23 @@ select.st-select {
 }
 .st-ring-none {
   color: var(--muted);
+}
+/* Nhiều vòng cạnh nhau: thẻ hẹp nên danh sách nằm dưới vòng. */
+.st-rings {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-12);
+}
+.st-rings .st-ring-wrap {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.st-rings .st-ring-list {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 @media (max-width: 600px) {
   .st-ring-figure {

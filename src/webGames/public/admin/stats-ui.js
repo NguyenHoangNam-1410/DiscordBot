@@ -416,8 +416,9 @@ window.AdminStatsUi = ({ $, el }) => {
     return box;
   }
 
-  // ---- Biểu đồ vòng cho các bậc có thứ tự ----------------------------------------
-  // items: [{label, count, rest?}] từ bậc thấp tới cao, càng cao màu càng đậm; rest: phần chưa vào bậc nào (xám).
+  // ---- Biểu đồ vòng --------------------------------------------------------------
+  // items: [{label, count, cls?, rest?}]. Mặc định là các bậc từ thấp tới cao, càng cao màu càng đậm;
+  // cls: màu riêng khi các phần không có thứ tự; rest: phần chưa vào bậc nào (xám).
   function ringCard(title, note, items, unit) {
     const box = card(title, note);
     const total = items.reduce((sum, item) => sum + item.count, 0);
@@ -445,7 +446,8 @@ window.AdminStatsUi = ({ $, el }) => {
     const list = el("ul", "st-ring-list");
     const steps = items.filter((item) => !item.rest);
     const paint = (node, item) => {
-      if (item.rest) return node.classList.add("k-rest");
+      if (item.cls || item.rest)
+        return node.classList.add(item.cls || "k-rest");
       node.classList.add("k-step");
       const at = steps.indexOf(item);
       const share = steps.length > 1 ? at / (steps.length - 1) : 1;
