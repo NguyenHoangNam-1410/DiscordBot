@@ -153,14 +153,18 @@
         </button>
       </nav>
 
-      <main>
-        <section
-          class="notice"
-          id="status"
-          role="status"
-          aria-live="polite"
-        ></section>
+      <div class="snackbar" id="snackbar">
+        <div id="status" role="status" aria-live="polite"></div>
+        <button
+          type="button"
+          class="icon-btn"
+          id="snackbar-close"
+          aria-label="Tắt thông báo"
+          hidden
+        ></button>
+      </div>
 
+      <main>
         <section class="st-card login" id="login-panel" hidden></section>
 
         <section id="home-panel" hidden>
