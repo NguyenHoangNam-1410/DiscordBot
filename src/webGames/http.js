@@ -21,6 +21,8 @@ function createWebServer({
   now = Date.now,
   webhooks = [],
   admin = null,
+  // Hàm trả về link icon của bot (hoặc null) cho /favicon.ico.
+  icon = null,
 }) {
   const webhookRoutes = new Map(
     webhooks.map((hook) => [hook.path, hook.handle]),
@@ -247,6 +249,22 @@ function createWebServer({
       "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self' https://cdn.discordapp.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
     );
     const url = new URL(req.url, "http://localhost");
+    // Mọi trang đều dùng icon này: trình duyệt tự hỏi /favicon.ico khi trang không khai báo icon.
+    if (
+      ["GET", "HEAD"].includes(req.method) &&
+      url.pathname === "/favicon.ico"
+    ) {
+      const target = await icon?.();
+      if (!target) {
+        res.writeHead(404);
+        return res.end();
+      }
+      res.writeHead(302, {
+        Location: target,
+        "Cache-Control": "public, max-age=3600",
+      });
+      return res.end();
+    }
     if (["GET", "HEAD"].includes(req.method) && url.pathname === "/api/bgm") {
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       return res.end(
