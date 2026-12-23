@@ -4,6 +4,7 @@ const { createWebServer } = require("./http");
 const { readConfig } = require("./config");
 const { roomReference } = require("./roomLinks");
 const { createAdminConsole } = require("./adminConsole");
+const { createBotIcon } = require("./botIcon");
 const { createAdminBackend } = require("./adminBackend");
 
 function createRuntime({ games, legacyGame = null, webhooks = [] }) {
@@ -122,6 +123,7 @@ function createRuntime({ games, legacyGame = null, webhooks = [] }) {
         config,
         logger,
         webhooks,
+        icon: createBotIcon(client),
         admin: createAdminConsole({
           config,
           logger,

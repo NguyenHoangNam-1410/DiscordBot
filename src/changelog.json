@@ -1,5 +1,16 @@
 [
   {
+    "id": "c2120de6-fc56-461e-9a7a-7f95dad49ad3",
+    "updatedAt": "2026-12-23T04:54:24.007Z",
+    "auditedAt": "2026-12-23T04:54:24.007Z",
+    "title": "Icon bot trên tab trình duyệt",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Các trang web của bot (game, admin web) dùng icon của bot làm icon tab"
+    ]
+  },
+  {
     "id": "412be756-b195-4707-b85f-e65218599d46",
     "updatedAt": "2026-12-23T03:52:10.142Z",
     "auditedAt": "2026-12-23T03:52:10.142Z",
