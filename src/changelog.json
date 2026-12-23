@@ -1,5 +1,17 @@
 [
   {
+    "id": "9e52791d-a3bd-483a-89c4-957edcff7f02",
+    "updatedAt": "2026-12-23T02:16:06.833Z",
+    "auditedAt": "2026-12-23T02:16:06.833Z",
+    "title": "Thêm lệnh /calc",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Tính toán, giải phương trình và hệ phương trình, đạo hàm, tích phân, giới hạn, tổng theo cú pháp Wolfram.",
+      "Kết quả gửi thẳng vào chat, số viết kiểu Việt Nam như 1.234.567,89."
+    ]
+  },
+  {
     "id": "0c3e0f54-3d4c-44f4-a03c-bbabe54c50e2",
     "updatedAt": "2026-12-23T00:58:22.932Z",
     "auditedAt": "2026-12-23T00:58:22.932Z",
