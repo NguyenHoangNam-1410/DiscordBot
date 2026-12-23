@@ -81,15 +81,46 @@
     });
   }
   setupTips();
+  setupSnackbar();
+  // Thông báo nổi dưới thanh trên cùng, không đẩy nội dung. Tin báo xong tự tắt; lỗi ở lại tới
+  // khi người dùng tắt, có tin mới hoặc sang mục khác.
+  const SNACK_MS = 5_000;
+  const SNACK_CHAR_MS = 70; // tin dài thì để lâu hơn cho kịp đọc
+  let snackTimer = null;
+  let snackMs = 0;
+  function waitSnack() {
+    clearTimeout(snackTimer);
+    const held = $("snackbar").matches(":hover, :focus-within");
+    if (snackMs && !held) snackTimer = setTimeout(() => status(""), snackMs);
+  }
   function status(text, kind = "") {
-    const box = $("status");
-    box.replaceChildren();
+    const bar = $("snackbar");
+    $("status").replaceChildren(
+      ...(text && kind
+        ? [icon(kind === "ok" ? "circle-check" : "triangle-alert")]
+        : []),
+      ...(text ? [el("span", "", text)] : []),
+    );
+    $("snackbar-close").hidden = !text;
+    bar.className = "snackbar";
     if (text) {
-      if (kind)
-        box.append(icon(kind === "ok" ? "circle-check" : "triangle-alert"));
-      box.append(el("span", "", text));
+      void bar.offsetWidth; // tin mới thay tin cũ thì chạy lại hiệu ứng
+      bar.classList.add("open", ...(kind ? [kind] : []));
     }
-    box.className = "notice" + (kind ? " " + kind : "");
+    snackMs =
+      text && kind === "ok"
+        ? Math.max(SNACK_MS, text.length * SNACK_CHAR_MS)
+        : 0;
+    waitSnack();
+  }
+  function setupSnackbar() {
+    const close = $("snackbar-close");
+    close.append(icon("x"));
+    close.addEventListener("click", () => status(""));
+    // Đang rê chuột hoặc focus vào thì chưa tắt.
+    for (const type of ["mouseenter", "mouseleave", "focusin"])
+      $("snackbar").addEventListener(type, waitSnack);
+    $("snackbar").addEventListener("focusout", () => setTimeout(waitSnack));
   }
   // Vệt chạy ngang dưới thanh trên cùng khi còn việc đang tải hoặc đang lưu.
   // Chờ 150 ms mới hiện để không nhấp nháy với yêu cầu nhanh.
@@ -1443,6 +1474,8 @@
       (name !== "giveaway" || !/^\d+$/.test(sub || ""))
     )
       sub = null;
+    // Lỗi của mục trước không theo sang mục mới.
+    if (name !== tab && $("snackbar").classList.contains("error")) status("");
     tab = name;
     if (name === "stats") statsView = sub;
     setPath(pathOf(name, sub), replace);
@@ -1551,7 +1584,7 @@
             body: JSON.stringify({ config: amDraft }),
           }),
         );
-        status("Đã lưu automod. Áp dụng ngay.", "ok");
+        status("Đã lưu thành công", "ok");
         return;
       }
       if (tab === "logs") {
@@ -1561,7 +1594,7 @@
             body: JSON.stringify({ config: logDraft }),
           }),
         );
-        status("Đã lưu cấu hình nhật ký. Áp dụng ngay.", "ok");
+        status("Đã lưu thành công", "ok");
         return;
       }
       if (tab === "mod") {
@@ -1571,7 +1604,7 @@
             body: JSON.stringify({ muteRoleId: modDraft }),
           }),
         );
-        status("Đã lưu cấu hình kiểm duyệt.", "ok");
+        status("Đã lưu thành công", "ok");
         return;
       }
       if (tab === "perms") {
@@ -1589,7 +1622,7 @@
             body: JSON.stringify({ grants }),
           }),
         );
-        status("Đã lưu phân quyền. Áp dụng ngay cho mọi lệnh.", "ok");
+        status("Đã lưu thành công", "ok");
         return;
       }
       const view = await api("/channels", {
@@ -1597,7 +1630,7 @@
         body: JSON.stringify({ blocked: [...draft] }),
       });
       load(view);
-      status("Đã lưu. Bot áp dụng ngay, không cần khởi động lại.", "ok");
+      status("Đã lưu thành công", "ok");
     } catch (error) {
       status(error.message, "error");
     } finally {

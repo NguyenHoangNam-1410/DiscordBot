@@ -287,7 +287,7 @@ window.AdminPointsMembers = (ctx) => {
       const sync = button("Gắn role cho đúng mốc", "ghost small", async () => {
         const ok = await ctx.run("/roles/" + member.userId, {});
         if (ok) status(`Đã cập nhật role của ${nameOf(member)}.`, "ok");
-        else drawer?.close(); // lỗi hiện ở đầu trang, dưới ngăn này
+        else drawer?.close(); // thông báo lỗi nằm dưới ngăn này
         await fillDrawer();
       });
       sync.classList.add("cp-pick");

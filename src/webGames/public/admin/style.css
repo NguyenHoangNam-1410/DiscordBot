@@ -329,30 +329,50 @@ main {
   margin: 0 auto;
   padding: var(--space-20) var(--space-16);
 }
-.notice {
+/* Thông báo nổi ở giữa phía trên. Khung luôn có mặt để trình đọc màn hình đọc được tin mới. */
+.snackbar {
+  position: fixed;
+  top: calc(var(--header-h) + var(--space-12));
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: max-content;
+  max-width: min(560px, calc(100% - 24px));
+  transform: translateX(-50%);
+}
+.snackbar.open {
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  animation: snackbar-in 200ms var(--ease);
+}
+.snackbar.error {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  background: var(--danger-soft);
+}
+.snackbar.ok {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  background: var(--ok-soft);
+}
+@keyframes snackbar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+#status {
   display: flex;
   align-items: center;
   gap: var(--space-10);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: var(--radius);
-  padding: var(--space-14) var(--space-16);
-  margin-bottom: var(--space-16);
-  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.notice.error {
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
-  border-left-color: var(--danger);
-  background: var(--danger-soft);
-}
-.notice.ok {
-  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
-  border-left-color: var(--ok);
-  background: var(--ok-soft);
-}
-.notice:empty {
-  display: none;
+#snackbar-close {
+  flex: none;
 }
 .intro {
   margin-bottom: var(--space-16);
@@ -826,16 +846,17 @@ span + .ui-icon {
 .ghost .ui-icon + span,
 .ghost span + .ui-icon,
 .gc-tabs .ui-icon + span,
-.notice .ui-icon + span {
+#status .ui-icon + span {
   margin-left: 0;
 }
-.notice .ui-icon {
+#status .ui-icon {
+  flex: none;
   font-size: var(--fs-lg);
 }
-.notice.ok .ui-icon {
+.snackbar.ok #status .ui-icon {
   color: var(--ok);
 }
-.notice.error .ui-icon {
+.snackbar.error #status .ui-icon {
   color: var(--danger);
 }
 .icon .ui-icon,

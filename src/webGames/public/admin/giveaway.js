@@ -164,7 +164,7 @@ window.AdminGiveaway = (kit) => {
           body: JSON.stringify({ config: configDraft }),
         });
         configDraft = null;
-        status("Đã lưu cấu hình giveaway.", "ok");
+        status("Đã lưu thành công", "ok");
         renderList();
       } catch (error) {
         status(error.message, "error");
@@ -938,7 +938,7 @@ window.AdminGiveaway = (kit) => {
         body: JSON.stringify({ giveaway: payload() }),
       });
       setCurrent(view);
-      if (!quiet) status("Đã lưu giveaway.", "ok");
+      if (!quiet) status("Đã lưu thành công", "ok");
       return true;
     } catch (error) {
       status(error.message, "error");

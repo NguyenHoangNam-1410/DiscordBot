@@ -1,5 +1,28 @@
 [
   {
+    "id": "01ff7a8d-3601-4c8d-a1ab-cdbd92ca8a2a",
+    "updatedAt": "2026-12-23T03:05:51.719Z",
+    "auditedAt": "2026-12-23T03:05:51.719Z",
+    "title": "Rút gọn thông báo lưu ở trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Mọi mục trong trang quản trị nay báo ngắn gọn \"Đã lưu thành công\" sau khi lưu."
+    ]
+  },
+  {
+    "id": "ec37abd4-ac2a-433b-88a4-90b51df5a447",
+    "updatedAt": "2026-12-23T03:03:51.723Z",
+    "auditedAt": "2026-12-23T03:03:51.723Z",
+    "title": "Thông báo trang quản trị gọn hơn",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Thông báo lưu và báo lỗi ở trang quản trị nay nổi ở giữa phía trên, có nút tắt và không còn đẩy nội dung trang xuống.",
+      "Thông báo lưu xong tự tắt sau ít giây; thông báo lỗi ở lại tới khi bạn tắt hoặc sang mục khác."
+    ]
+  },
+  {
     "id": "1607e9cf-1ec7-469d-9e5e-9e53cd00f6e9",
     "updatedAt": "2026-12-23T02:41:26.218Z",
     "auditedAt": "2026-12-23T02:41:26.218Z",
