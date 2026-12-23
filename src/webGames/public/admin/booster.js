@@ -1183,7 +1183,7 @@ window.AdminBooster = (kit) => {
         body: JSON.stringify({ config: draft }),
       });
       apply(view);
-      status("Đã lưu cấu hình Booster.", "ok");
+      status("Đã lưu thành công", "ok");
     } catch (error) {
       status(error.message, "error");
     } finally {

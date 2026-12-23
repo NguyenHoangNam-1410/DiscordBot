@@ -1584,7 +1584,7 @@
             body: JSON.stringify({ config: amDraft }),
           }),
         );
-        status("Đã lưu automod. Áp dụng ngay.", "ok");
+        status("Đã lưu thành công", "ok");
         return;
       }
       if (tab === "logs") {
@@ -1594,7 +1594,7 @@
             body: JSON.stringify({ config: logDraft }),
           }),
         );
-        status("Đã lưu cấu hình nhật ký. Áp dụng ngay.", "ok");
+        status("Đã lưu thành công", "ok");
         return;
       }
       if (tab === "mod") {
@@ -1604,7 +1604,7 @@
             body: JSON.stringify({ muteRoleId: modDraft }),
           }),
         );
-        status("Đã lưu cấu hình kiểm duyệt.", "ok");
+        status("Đã lưu thành công", "ok");
         return;
       }
       if (tab === "perms") {
@@ -1622,7 +1622,7 @@
             body: JSON.stringify({ grants }),
           }),
         );
-        status("Đã lưu phân quyền. Áp dụng ngay cho mọi lệnh.", "ok");
+        status("Đã lưu thành công", "ok");
         return;
       }
       const view = await api("/channels", {
@@ -1630,7 +1630,7 @@
         body: JSON.stringify({ blocked: [...draft] }),
       });
       load(view);
-      status("Đã lưu. Bot áp dụng ngay, không cần khởi động lại.", "ok");
+      status("Đã lưu thành công", "ok");
     } catch (error) {
       status(error.message, "error");
     } finally {

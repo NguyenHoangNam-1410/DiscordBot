@@ -1001,7 +1001,7 @@ window.AdminChatPoints = (kit) => {
     }
     run("", draft, (next) => {
       take(next);
-      status("Đã lưu cấu hình điểm chat.", "ok");
+      status("Đã lưu thành công", "ok");
     });
   }
   function undo() {

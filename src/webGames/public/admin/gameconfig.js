@@ -1342,10 +1342,7 @@ window.AdminGameConfig = (kit) => {
             body: JSON.stringify({ embed }),
           }),
         );
-      status(
-        `Đã lưu${group ? ` tab ${VIEW_LABEL[group]}` : " cấu hình"}. Áp dụng ngay.`,
-        "ok",
-      );
+      status("Đã lưu thành công", "ok");
     } catch (error) {
       status(error.message, "error");
     } finally {
