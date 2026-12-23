@@ -6,6 +6,7 @@ const COMMAND_FILES = Object.freeze([
   "bet",
   "changelog",
   "embed",
+  "calc",
   "healthcheck",
   "oracle",
   "caro",

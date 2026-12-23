@@ -16,6 +16,7 @@ Bot đếm emoji/sticker người dùng trong server từ khi tính năng đư�
 - `/thongke emoji [khoang] [kieu] [nguon] [sapxep] [nguoidung] [emoji]`
 - `/thongke sticker [khoang] [kieu] [sapxep] [nguoidung] [sticker]`
 - Khoảng: Hôm nay, 7/30/90 ngày, Toàn bộ. `sapxep: Ít nhất` gồm cả emoji/sticker của server chưa ai dùng.
+- Kết quả là ảnh bảng xếp hạng 10 mục mỗi trang, giống `/diemchat top`: phần nền tô màu là lượt dùng so với mục cao nhất. Nút chuyển trang chỉ người mở bảng bấm được. Không vẽ được ảnh thì hiện danh sách chữ.
 - Ai được dùng lệnh: trang quản trị → Phân quyền → Lệnh tự chọn (`/thongke`).
 - Trang quản trị (`/admin web`) → **Thống kê → Emoji & sticker**: biểu đồ theo ngày/tuần/tháng tách Unicode/tĩnh/động, tỷ lệ theo kiểu và nguồn, xếp hạng có tìm kiếm, người dùng nhiều nhất, chọn khoảng ngày tùy ý; bấm một emoji hoặc một người để xem chi tiết.
 
@@ -23,4 +24,4 @@ Bot đếm emoji/sticker người dùng trong server từ khi tính năng đư�
 
 - Intent mới (không đặc quyền): `GuildMessageReactions`, `GuildExpressions`; partial `Reaction`, `User`.
 - Bảng: `emoji_usage` (đếm theo ngày/người/nguồn), `emoji_catalog` (tên, kiểu), `emoji_reaction_marks` (dấu reaction để trừ khi gỡ, tự xóa sau 30 ngày).
-- Mã: `src/emojiStats/`, `src/commands/thongke.js`, `src/webGames/public/admin/stats.js`. Test: `scripts/test-emoji-stats.js`.
+- Mã: `src/emojiStats/`, `src/commands/thongke.js`, khung vẽ chung `src/services/rankBoardImage.js`, `src/webGames/public/admin/stats.js`. Test: `scripts/test-emoji-stats.js`.

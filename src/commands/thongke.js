@@ -5,6 +5,13 @@
 const {
   SlashCommandBuilder,
   EmbedBuilder,
+  AttachmentBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
   MessageFlags,
   InteractionContextType,
 } = require("discord.js");
@@ -16,6 +23,11 @@ const {
 } = require("../emojiStats/service");
 
 const {
+  renderEmojiBoard,
+  nameOf,
+  isOutside,
+} = require("../emojiStats/boardImage");
+const {
   memberStats,
   RANGES: MEMBER_RANGES,
 } = require("../memberStats/service");
@@ -25,7 +37,9 @@ const {
   RANGES: ACTIVITY_RANGES,
 } = require("../activityStats/service");
 
-const LIST_SIZE = 15;
+const PAGE_SIZE = 10;
+const MAX_ITEMS = 1000;
+const IMAGE = "xep-hang.png";
 const COLOR = 0x5865f2;
 const number = (value) => Number(value || 0).toLocaleString("vi-VN");
 const formatDay = (day) => (day ? day.split("-").reverse().join("/") : "—");
@@ -62,14 +76,6 @@ const kindChoices = (withUnicode) =>
     .filter(([value]) => withUnicode || value !== "unicode")
     .map(([value, name]) => ({ name, value }));
 
-function sourceText(item) {
-  if (item.type === "sticker") return "";
-  const parts = [];
-  if (item.messages) parts.push(`💬 ${number(item.messages)}`);
-  if (item.reactions) parts.push(`👆 ${number(item.reactions)}`);
-  return parts.length ? ` · ${parts.join(" ")}` : "";
-}
-
 function header(report, title) {
   const bits = [report.range.label];
   if (report.kind) bits.push(KIND_LABELS[report.kind]);
@@ -83,7 +89,104 @@ function footer(report) {
   return `${since} · Không tính bot · Biểu đồ: /admin web → Thống kê`;
 }
 
-function listEmbed(report, service, member) {
+// Bộ lọc nằm trong mã nút để chuyển trang không cần nhớ gì trong RAM.
+const SOURCE_CODES = { message: "m", reaction: "r" };
+const pack = (o) =>
+  [
+    o.type === "sticker" ? "s" : "e",
+    o.range,
+    o.kind?.[0] || "",
+    SOURCE_CODES[o.source] || "",
+    o.order === "least" ? "l" : "m",
+    o.userId || "",
+  ].join(":");
+function unpack([type, range, kind, source, order, userId]) {
+  return {
+    type: type === "s" ? "sticker" : "emoji",
+    range,
+    kind: Object.keys(KIND_LABELS).find((k) => k[0] === kind) || null,
+    source:
+      Object.keys(SOURCE_CODES).find((k) => SOURCE_CODES[k] === source) || null,
+    order: order === "l" ? "least" : "most",
+    userId: userId || null,
+  };
+}
+
+async function listPage(report, service, options, ownerId, wanted) {
+  const { items } = report;
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, wanted));
+  const first = (page - 1) * PAGE_SIZE + 1;
+  const rows = items.slice(first - 1, first - 1 + PAGE_SIZE);
+  const embed = listEmbed(
+    report,
+    options.userId ? `<@${options.userId}>` : null,
+  );
+  const files = [];
+  if (rows.length)
+    try {
+      const image = await renderEmojiBoard(rows, {
+        first,
+        max: Math.max(...items.map((item) => item.uses)),
+        medals: report.order !== "least",
+        // Nhiều trang thì giữ nguyên khổ ảnh để tin không nhảy khi chuyển trang.
+        slots: pages > 1 ? PAGE_SIZE : rows.length,
+      });
+      files.push(
+        new AttachmentBuilder(image, {
+          name: IMAGE,
+          // Cho trình đọc màn hình.
+          description: rows
+            .map(
+              (item, i) =>
+                `#${first + i} ${nameOf(item)}: ${number(item.uses)}`,
+            )
+            .join("; ")
+            .slice(0, 1024),
+        }),
+      );
+      embed.setImage(`attachment://${IMAGE}`);
+    } catch {
+      // Không vẽ được ảnh thì hiện danh sách chữ.
+      const list = rows.map(
+        (item, i) =>
+          `#${first + i} ${service.display(item)} **${number(item.uses)}**${isOutside(item) ? " · ngoài server" : ""}`,
+      );
+      embed.setDescription(
+        `${embed.data.description}\n\n${list.join("\n")}`.slice(0, 4096),
+      );
+    }
+  const filter = pack(options);
+  const button = (action, label, target, style = ButtonStyle.Secondary) =>
+    new ButtonBuilder()
+      .setCustomId(`thongke:${ownerId}:${action}:${target}:${filter}`)
+      .setLabel(label)
+      .setStyle(style);
+  return {
+    embeds: [embed],
+    files,
+    attachments: [], // bỏ ảnh của trang trước khi chuyển trang
+    components:
+      pages > 1
+        ? [
+            new ActionRowBuilder().addComponents(
+              // Vòng tròn như /diemchat top.
+              button("prev", "‹ Trước", page === 1 ? pages : page - 1),
+              button(
+                "jump",
+                `Trang ${page}/${pages}`,
+                pages,
+                ButtonStyle.Primary,
+              ),
+              button("next", "Sau ›", page === pages ? 1 : page + 1),
+            ),
+          ]
+        : [],
+    allowedMentions: { parse: [] },
+  };
+}
+
+function listEmbed(report, member) {
   const what = report.type === "sticker" ? "sticker" : "emoji";
   const title =
     (report.order === "least" ? "📉 " : "📈 ") +
@@ -93,12 +196,6 @@ function listEmbed(report, service, member) {
     .setColor(COLOR)
     .setTitle(header(report, title))
     .setFooter({ text: footer(report) });
-  const items = report.items.slice(0, LIST_SIZE);
-  const max = Math.max(...report.items.map((item) => item.uses), 0);
-  const lines = items.map(
-    (item, index) =>
-      `\`${String(index + 1).padStart(2)}\` ${service.display(item)} ${bar(item.uses, max)} **${number(item.uses)}**${sourceText(item)}${item.server || item.key.startsWith("u:") ? "" : " · ngoài server"}`,
-  );
   const intro = [];
   if (member) intro.push(`Của ${member}`);
   const t = report.totals;
@@ -119,12 +216,11 @@ function listEmbed(report, service, member) {
     );
   embed.setDescription(
     [
-      intro.join("\n"),
-      "",
-      lines.join("\n") || `_Chưa có ${what} nào được dùng trong khoảng này._`,
-    ]
-      .join("\n")
-      .slice(0, 4096),
+      ...intro,
+      ...(report.items.length
+        ? []
+        : ["", `_Chưa có ${what} nào được dùng trong khoảng này._`]),
+    ].join("\n"),
   );
   if (!member && report.users.length)
     embed.addFields({
@@ -449,16 +545,20 @@ module.exports = {
           flags: MessageFlags.Ephemeral,
         });
     }
+    const options = {
+      type,
+      range: interaction.options.getString("khoang") || "30d",
+      kind: interaction.options.getString("kieu"),
+      source: interaction.options.getString("nguon"),
+      order: interaction.options.getString("sapxep") || "most",
+      userId: user?.id || null,
+    };
     let report;
     try {
       report = service.report(interaction.guild, {
-        type,
-        range: interaction.options.getString("khoang") || "30d",
-        kind: interaction.options.getString("kieu"),
-        source: interaction.options.getString("nguon"),
-        order: interaction.options.getString("sapxep") || "most",
-        userId: user?.id || null,
+        ...options,
         key,
+        limit: MAX_ITEMS,
       });
     } catch (error) {
       if (error.code !== "INVALID") throw error;
@@ -474,12 +574,62 @@ module.exports = {
         flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] },
       });
-    const embed = key
-      ? detailEmbed(report, service, member)
-      : listEmbed(report, service, member);
-    return interaction.reply({
-      embeds: [embed],
-      allowedMentions: { parse: [] },
+    if (key)
+      return interaction.reply({
+        embeds: [detailEmbed(report, service, member)],
+        allowedMentions: { parse: [] },
+      });
+    await interaction.deferReply();
+    return interaction.editReply(
+      await listPage(report, service, options, interaction.user.id, 1),
+    );
+  },
+  // Nút chuyển trang và ô nhập số trang của /thongke emoji|sticker.
+  async handleButton(interaction, { service = emojiStats() } = {}) {
+    const [, ownerId, action, target, ...filter] =
+      interaction.customId.split(":");
+    if (!interaction.guild) return;
+    if (interaction.user.id !== ownerId)
+      return interaction.reply({
+        content:
+          "Chỉ người mở bảng này mới chuyển trang được. Dùng `/thongke` để mở bảng của bạn.",
+        flags: MessageFlags.Ephemeral,
+      });
+    if (action === "jump")
+      return interaction.showModal(
+        new ModalBuilder()
+          .setCustomId(
+            ["thongke", ownerId, "page", target, ...filter].join(":"),
+          )
+          .setTitle("Chuyển trang")
+          .addComponents(
+            new ActionRowBuilder().addComponents(
+              new TextInputBuilder()
+                .setCustomId("page")
+                .setLabel(`Số trang (1 tới ${target})`)
+                .setStyle(TextInputStyle.Short)
+                .setMaxLength(6)
+                .setRequired(true),
+            ),
+          ),
+      );
+    let page = Number(target) || 1;
+    if (action === "page") {
+      page = Number(interaction.fields.getTextInputValue("page").trim());
+      if (!Number.isInteger(page) || page < 1)
+        return interaction.reply({
+          content: `Nhập số trang từ 1 tới ${target}.`,
+          flags: MessageFlags.Ephemeral,
+        });
+    }
+    await interaction.deferUpdate();
+    const options = unpack(filter);
+    const report = service.report(interaction.guild, {
+      ...options,
+      limit: MAX_ITEMS,
     });
+    return interaction.editReply(
+      await listPage(report, service, options, ownerId, page),
+    );
   },
 };

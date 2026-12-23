@@ -396,6 +396,8 @@ async function testCommand({ service, guild }) {
       getUser: (name) => options[name] ?? null,
     },
     reply: async (payload) => replies.push(payload),
+    deferReply: async () => {},
+    editReply: async (payload) => replies.push(payload),
   });
   await thongke.execute(interaction("emoji", { khoang: "30d" }), { service });
   let embed = replies.at(-1).embeds[0].toJSON();
@@ -429,7 +431,78 @@ async function testCommand({ service, guild }) {
   await thongke.execute(interaction("sticker", { khoang: "all" }), { service });
   embed = replies.at(-1).embeds[0].toJSON();
   assert.match(embed.title, /Sticker dùng nhiều nhất/);
-  assert.match(embed.description, /🏷️ Hi/);
+  assert.equal(embed.image.url, "attachment://xep-hang.png");
+  assert.match(replies.at(-1).files[0].description, /#1 Hi: /);
+  assert.deepEqual(replies.at(-1).components, []);
+
+  // Nhiều hơn 10 mục: chuyển trang vòng tròn, giữ nguyên bộ lọc.
+  for (let i = 0; i < 25; i++)
+    guild.emojis.cache.set(String(510000000000000000n + BigInt(i)), {
+      id: String(510000000000000000n + BigInt(i)),
+      name: `them_${i}`,
+      animated: false,
+    });
+  await thongke.execute(
+    interaction("emoji", { khoang: "7d", kieu: "static", nguon: "message" }),
+    { service },
+  );
+  const buttons = () =>
+    replies
+      .at(-1)
+      .components[0].toJSON()
+      .components.map((b) => ({
+        id: b.custom_id,
+        label: b.label,
+      }));
+  const click = (customId, extra = {}) =>
+    thongke.handleButton(
+      {
+        guild,
+        customId,
+        user: { id: A },
+        reply: async (payload) => replies.push(payload),
+        deferUpdate: async () => {},
+        editReply: async (payload) => replies.push(payload),
+        showModal: async (modal) => replies.push(modal.toJSON()),
+        ...extra,
+      },
+      { service },
+    );
+  const [prev, jump, next] = buttons();
+  assert.match(jump.label, /^Trang 1\/3$/);
+  assert.ok([prev, jump, next].every(({ id }) => id.length <= 100));
+  await click(prev.id);
+  assert.equal(buttons()[1].label, "Trang 3/3");
+  embed = replies.at(-1).embeds[0].toJSON();
+  assert.match(embed.title, /7 ngày · Tĩnh · Trong tin nhắn/);
+  assert.match(replies.at(-1).files[0].description, /^#21 /);
+  assert.deepEqual(replies.at(-1).attachments, []);
+  await click(buttons()[2].id);
+  assert.equal(buttons()[1].label, "Trang 1/3");
+  await click(buttons()[1].id);
+  const modal = replies.at(-1).custom_id;
+  const typed = (value) => ({ fields: { getTextInputValue: () => value } });
+  await click(modal, typed("2"));
+  assert.equal(buttons()[1].label, "Trang 2/3");
+  await click(modal, typed("abc"));
+  assert.match(replies.at(-1).content, /từ 1 tới 3/);
+  await click(next.id, { user: { id: B } });
+  assert.match(replies.at(-1).content, /Chỉ người mở/);
+  // Mã nút dài nhất vẫn trong giới hạn 100 ký tự của Discord.
+  await thongke.execute(
+    interaction("emoji", {
+      khoang: "today",
+      sapxep: "least",
+      nguoidung: { id: B },
+    }),
+    { service },
+  );
+  assert.ok(
+    `thongke:${"9".repeat(20)}:jump:100:e:today:u:r:l:${"9".repeat(20)}`
+      .length <= 100,
+  );
+  for (let i = 0; i < 25; i++)
+    guild.emojis.cache.delete(String(510000000000000000n + BigInt(i)));
 
   await thongke.execute({ ...interaction("emoji"), guild: null }, { service });
   assert.match(replies.at(-1).content, /chỉ dùng trong server/);
