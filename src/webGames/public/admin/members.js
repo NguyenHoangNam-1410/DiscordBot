@@ -306,6 +306,7 @@ window.AdminMembers = (kit) => {
       about:
         "Tổng thành viên, người vào/rời mỗi ngày và cơ cấu người rời. Giờ Việt Nam; không lưu mã người dùng.",
       since: data ? data.since : undefined,
+      range: data?.range,
       bar: filters(),
       content: data ? [...notices(), tiles(), charts()] : [],
     });

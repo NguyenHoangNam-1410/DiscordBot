@@ -3203,6 +3203,33 @@ select.st-select {
 .ac-heat-total {
   text-align: right;
 }
+.ac-heat-axis {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.ac-heat-none {
+  grid-column: 2 / span 24;
+  padding: 0 var(--space-8);
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+.ac-heat-missing .ac-heat-label {
+  color: var(--muted);
+}
+.st-svg .ac-unknown {
+  fill: var(--muted);
+  fill-opacity: 0.08;
+}
+.st-partial {
+  padding: var(--space-2) var(--space-8);
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-size: var(--fs-sm);
+}
 .ac-cell {
   height: 20px;
   border-radius: 3px;

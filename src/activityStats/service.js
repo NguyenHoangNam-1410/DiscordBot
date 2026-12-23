@@ -228,6 +228,9 @@ function createActivityService({
         voiceMinutes: minutes(row.voiceMs),
       });
     }
+    // Trung bình chỉ tính từ ngày bot bắt đầu ghi, không chia cho những ngày chưa có số liệu.
+    const since = store.firstDay(id);
+    const recorded = since ? series.filter((row) => row.day >= since) : series;
     const activeDays = series.filter((row) => row.users > 0);
     const total = store.totals(id, from, today, channelId);
     const unique = store.distinctUsers(id, from, today, channelId);
@@ -278,11 +281,12 @@ function createActivityService({
       metric,
       metricLabel: METRIC_LABELS[metric],
       channel: channelId ? channelInfo(guild, String(channelId)) : null,
-      since: store.firstDay(id),
+      since,
       today: series.at(-1)?.users || 0,
-      avgDaily: series.length
+      avgDaily: recorded.length
         ? Math.round(
-            (series.reduce((sum, row) => sum + row.users, 0) / series.length) *
+            (recorded.reduce((sum, row) => sum + row.users, 0) /
+              recorded.length) *
               10,
           ) / 10
         : 0,

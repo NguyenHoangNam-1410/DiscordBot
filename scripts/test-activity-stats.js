@@ -132,6 +132,8 @@ async function testTracking() {
   assert.equal(report.unique.react, 1);
   assert.equal(report.unique.voice, 1);
   assert.equal(report.wau, 3);
+  assert.equal(report.since, "2026-12-19");
+  assert.equal(report.avgDaily, 3, "chỉ chia cho ngày có số liệu");
   assert.equal(report.series.length, 7);
   assert.equal(report.series.at(-1).messages, 5);
   assert.equal(report.top.chat[0].userId, A);
