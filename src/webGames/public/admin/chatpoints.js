@@ -103,7 +103,11 @@ window.AdminChatPoints = (kit) => {
   const table = (heads, className = "") => {
     const box = el("table", `gc-table ${className}`.trim());
     const line = el("tr");
-    for (const [text, cls = ""] of heads) line.append(el("th", cls, text));
+    for (const [text, cls = ""] of heads) {
+      const cell = el("th", cls, text);
+      if (!text) cell.setAttribute("aria-label", "Thao tác");
+      line.append(cell);
+    }
     const thead = el("thead");
     thead.append(line);
     const rows = el("tbody");

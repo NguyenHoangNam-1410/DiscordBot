@@ -347,7 +347,11 @@ window.AdminStatsUi = ({ $, el }) => {
   // lines: [{label, title, values: number[24], total?}]
   function heatmap(lines, unitText, cls) {
     const peak = Math.max(1, ...lines.flatMap((line) => line.values));
+    // Cuộn ngang trên màn hình hẹp, nên phải focus được bằng bàn phím.
     const wrap = el("div", "ac-heat-wrap");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", "Bản đồ nhiệt theo giờ");
     const grid = el("div", "ac-heat " + cls);
     const head = el("div", "ac-heat-row ac-heat-head");
     head.append(el("span", "ac-heat-label"));

@@ -739,11 +739,10 @@
       );
     if (value.action === "mute" && !am.muteRole)
       box.append(
-        el(
-          "p",
-          "log-note",
-          "Chưa cấu hình role mute (mục Kiểm duyệt): bot sẽ dùng timeout của Discord.",
-        ),
+        el("p", "log-note", [
+          "Chưa có role mute nên bot sẽ dùng timeout của Discord. ",
+          inlineLink("mod", "Chọn role mute"),
+        ]),
       );
     return box;
   }
@@ -1338,6 +1337,12 @@
     return link;
   }
 
+  function inlineLink(name, text) {
+    const link = pageLink(name, null, "text-link");
+    link.textContent = text;
+    return link;
+  }
+
   const scripts = new Map();
   function script(name) {
     if (!scripts.has(name))
@@ -1398,7 +1403,7 @@
     ],
     announce: [
       ["compose", "announce"],
-      () => window.AdminAnnounce(withCompose()),
+      () => window.AdminAnnounce({ ...withCompose(), pageLink }),
     ],
     rr: [
       ["compose", "reactionrole"],
@@ -1466,6 +1471,14 @@
   };
 
   // sub: số giveaway hoặc trang thống kê. replace: không thêm vào lịch sử trình duyệt.
+  // Màn hình hẹp: menu là một hàng cuộn ngang, đưa mục đang mở vào giữa.
+  function showNavItem(link) {
+    const nav = $("tabs");
+    if (nav.scrollWidth <= nav.clientWidth) return;
+    const box = link.getBoundingClientRect();
+    const frame = nav.getBoundingClientRect();
+    nav.scrollLeft += box.left + box.width / 2 - (frame.left + frame.width / 2);
+  }
   async function showTab(name, { sub = null, replace = false } = {}) {
     if (limited) name = "giveaway";
     if (name === "stats") sub = STATS_VIEWS.includes(sub) ? sub : statsView;
@@ -1483,8 +1496,10 @@
     for (const link of document.querySelectorAll("[data-tab]")) {
       const active = link.dataset.tab === name;
       link.classList.toggle("active", active);
-      if (active) link.setAttribute("aria-current", "page");
-      else link.removeAttribute("aria-current");
+      if (active) {
+        link.setAttribute("aria-current", "page");
+        showNavItem(link);
+      } else link.removeAttribute("aria-current");
     }
     for (const [key, page] of Object.entries(PAGES))
       $(page.panel).hidden = key !== name;
@@ -1673,10 +1688,16 @@
       showAccount(session);
       status("");
     } catch (error) {
-      $("session-info").textContent = "Chưa đăng nhập";
+      // Máy chủ bận hoặc mất mạng: phiên có thể vẫn còn, cho thử lại thay vì bắt đăng nhập.
+      const signedOut = [401, 403].includes(error.status);
+      $("session-info").textContent = signedOut
+        ? "Chưa đăng nhập"
+        : "Chưa kết nối được";
       status(error.message, "error");
       await use("login")
-        .then((login) => login.show(loginError))
+        .then((login) =>
+          signedOut ? login.show(loginError) : login.retry(error.message),
+        )
         .catch(() => {});
       return;
     }

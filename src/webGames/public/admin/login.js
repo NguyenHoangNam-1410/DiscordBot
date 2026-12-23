@@ -38,7 +38,17 @@ window.AdminLogin = (kit) => {
         enabled = Boolean((await api("/oauth/config")).enabled);
       } catch {}
       if (reason && MESSAGES[reason]) status(MESSAGES[reason], "error");
-      if (!enabled) return;
+      if (!enabled) {
+        frame(
+          "Đăng nhập quản trị",
+          el(
+            "p",
+            "muted",
+            "Dùng lệnh /admin web trong Discord để lấy link đăng nhập. Mỗi link dùng một lần.",
+          ),
+        );
+        return;
+      }
       if (!reason) status("");
       frame(
         "Đăng nhập quản trị",
@@ -49,6 +59,14 @@ window.AdminLogin = (kit) => {
         ),
         discordButton(),
       );
+    },
+    // Không tải được trang vì lý do khác ngoài đăng nhập.
+    retry(message) {
+      status("");
+      const again = el("button", "primary", "Thử lại");
+      again.type = "button";
+      again.addEventListener("click", () => location.reload());
+      frame("Chưa tải được trang", el("p", "muted", message), again);
     },
     async pick() {
       let view;

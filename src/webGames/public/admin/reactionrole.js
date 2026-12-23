@@ -74,7 +74,13 @@ window.AdminReactionRole = (kit) => {
     );
     const items = el("div", "ga-list");
     if (!data.panels.length)
-      items.append(el("p", "muted", "Chưa có bảng nào."));
+      items.append(
+        el(
+          "p",
+          "st-card empty",
+          "Chưa có bảng nào. Bấm Tạo bảng để đăng bảng đầu tiên.",
+        ),
+      );
     for (const panel of data.panels) {
       const item = el("button", "ga-row");
       item.type = "button";
