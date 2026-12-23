@@ -2461,6 +2461,10 @@ select.st-select {
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: var(--space-12);
 }
+/* Nằm cạnh thẻ khác trong lưới thay vì chiếm cả hàng. */
+.st-rings-cell {
+  grid-column: auto;
+}
 .st-rings .st-ring-wrap {
   flex-direction: column;
   flex-wrap: nowrap;
@@ -2478,29 +2482,6 @@ select.st-select {
   .st-ring-list {
     max-width: none;
   }
-}
-.st-share + .st-share {
-  margin-top: var(--space-14);
-}
-.st-share-title {
-  margin: 0 0 var(--space-6);
-  font-size: var(--fs-md);
-}
-.st-share-track {
-  display: flex;
-  gap: var(--space-2);
-  height: 14px;
-}
-.st-share-seg {
-  flex: 1 1 0;
-  min-width: 3px;
-  background: var(--k);
-  border-radius: 4px;
-}
-.st-share-empty {
-  flex: 1;
-  background: var(--panel-2);
-  border-radius: 4px;
 }
 .st-tip {
   position: fixed;

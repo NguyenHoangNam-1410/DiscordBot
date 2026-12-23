@@ -4,7 +4,7 @@
 window.AdminStats = (kit) => {
   const icon = window.AdminIcon;
   const { $, el, api, status, ui } = kit;
-  const { number, showTip, hideTip, card, selectField, columnChart } = ui;
+  const { number, hideTip, card, selectField, columnChart } = ui;
   const day = ui.fullDay;
   const KINDS = [
     ["unicode", "Unicode"],
@@ -90,44 +90,6 @@ window.AdminStats = (kit) => {
   }
   function itemLabel(item) {
     return item.key.startsWith("u:") ? item.name : `:${item.name}:`;
-  }
-
-  // ---- Thanh tỷ lệ (100%) --------------------------------------------------
-  function shareBar(title, parts) {
-    const total = parts.reduce((sum, part) => sum + part.value, 0);
-    const box = el("div", "st-share");
-    box.append(el("p", "st-share-title", title));
-    const track = el("div", "st-share-track");
-    const legend = el("div", "st-legend");
-    for (const part of parts) {
-      if (total && part.value) {
-        const seg = el("div", "st-share-seg k-" + part.kind);
-        seg.style.flexGrow = String(part.value);
-        seg.addEventListener("mousemove", (event) =>
-          showTip(event, [
-            [part.label, part.kind, true],
-            [
-              `${number(part.value)} lượt · ${Math.round((part.value / total) * 100)}%`,
-            ],
-          ]),
-        );
-        seg.addEventListener("mouseleave", hideTip);
-        track.append(seg);
-      }
-      const item = el("span", "st-legend-item");
-      item.append(
-        el("span", "st-swatch k-" + part.kind),
-        el(
-          "span",
-          "",
-          `${part.label} ${number(part.value)}${total ? ` (${Math.round((part.value / total) * 100)}%)` : ""}`,
-        ),
-      );
-      legend.append(item);
-    }
-    if (!total) track.append(el("div", "st-share-empty"));
-    box.append(track, legend);
-    return box;
   }
 
   // ---- Khung chính ----------------------------------------------------------
@@ -297,31 +259,45 @@ window.AdminStats = (kit) => {
     box.dataset.chart = "time";
     return box;
   }
-  function shareCard() {
+  // Vòng tỷ lệ theo kiểu và theo nguồn; đã lọc còn một phần thì không vẽ vì luôn là 100%.
+  function shareRings() {
     const t = data.totals;
-    const box = card("Tỷ lệ");
-    box.append(
-      shareBar(
-        "Theo kiểu",
-        kindsForChart().map(([kind, label]) => ({
-          kind,
-          label,
-          value: t.byKind[kind],
-        })),
-      ),
-    );
-    if (data.type === "emoji" && !q.source)
-      box.append(
-        shareBar("Theo nguồn", [
-          {
-            kind: "message",
-            label: "Trong tin nhắn",
-            value: t.bySource.message,
-          },
-          { kind: "reaction", label: "Reaction", value: t.bySource.reaction },
-        ]),
+    const row = el("div", "st-rings st-rings-cell");
+    const kinds = kindsForChart();
+    if (kinds.length > 1)
+      row.append(
+        ui.ringCard(
+          "Tỷ lệ theo kiểu",
+          "",
+          kinds.map(([kind, label]) => ({
+            label,
+            count: t.byKind[kind],
+            cls: "k-" + kind,
+          })),
+          "lượt",
+        ),
       );
-    return box;
+    if (data.type === "emoji" && !q.source)
+      row.append(
+        ui.ringCard(
+          "Tỷ lệ theo nguồn",
+          "",
+          [
+            {
+              label: "Trong tin nhắn",
+              count: t.bySource.message,
+              cls: "k-message",
+            },
+            {
+              label: "Reaction",
+              count: t.bySource.reaction,
+              cls: "k-reaction",
+            },
+          ],
+          "lượt",
+        ),
+      );
+    return row.childElementCount ? row : null;
   }
   function rankingCard() {
     const what = data.type === "sticker" ? "sticker" : "emoji";
@@ -485,12 +461,13 @@ window.AdminStats = (kit) => {
     const content = [];
     if (data) {
       content.push(q.key && data.detail ? detailCard() : tiles());
+      const rings = q.key ? null : shareRings();
       const grid = el(
         "div",
-        "st-grid" + (q.key || q.user ? " st-grid-one" : ""),
+        "st-grid" + (!rings || q.user ? " st-grid-one" : ""),
       );
       grid.append(timeCard());
-      if (!q.key) grid.append(shareCard());
+      if (rings) grid.append(rings);
       if (!q.user) grid.append(usersCard());
       content.push(grid, rankingCard());
     }
