@@ -187,16 +187,17 @@ function createWebServer({
       throw Object.assign(new Error("Yêu cầu JSON không hợp lệ."), {
         httpStatus: 415,
       });
-    let text = "",
-      length = 0;
+    // Ghép byte rồi mới giải mã: chữ có dấu có thể bị cắt giữa hai gói.
+    const chunks = [];
+    let length = 0;
     for await (const chunk of req) {
       length += chunk.length;
       if (length > maxBody)
         throw Object.assign(new Error("Yêu cầu quá lớn."), { httpStatus: 413 });
-      text += chunk.toString("utf8");
+      chunks.push(chunk);
     }
     try {
-      const result = JSON.parse(text);
+      const result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       if (!result || Array.isArray(result) || typeof result !== "object")
         throw Error();
       return result;

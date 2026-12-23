@@ -1,5 +1,17 @@
 [
   {
+    "id": "0c3e0f54-3d4c-44f4-a03c-bbabe54c50e2",
+    "updatedAt": "2026-12-23T00:58:22.932Z",
+    "auditedAt": "2026-12-23T00:58:22.932Z",
+    "title": "Thêm ảnh banner cho Thông báo và Reaction role",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Tải ảnh PNG, JPG, WebP hoặc GIF lên làm banner, xem trước trên trang quản trị rồi đăng cùng tin.",
+      "Reaction role đã đăng có thể thêm, đổi hoặc gỡ banner ngay trên tin cũ."
+    ]
+  },
+  {
     "id": "14bd5cf0-e199-4f1a-b8a0-81f67a859c14",
     "updatedAt": "2026-12-22T17:10:08.176Z",
     "auditedAt": "2026-12-22T17:10:08.176Z",

@@ -28,9 +28,16 @@ window.AdminAnnounce = (kit) => {
   let busy = false;
   let area = null; // ô nội dung đang hiện, để chèn role/kênh/emoji tại con trỏ
 
+  const banner = compose.bannerInput({
+    maxBytes: () => data.limits.banner,
+    onChange: () => data && render(),
+    onError: (error) => status(error.message, "error"),
+  });
+
   const roleById = (id) => data.roles.find((role) => role.id === id);
   const channelById = (id) => data.channels.find((item) => item.id === id);
-  const dirty = () => Boolean(draft.title.trim() || draft.content.trim());
+  const dirty = () =>
+    Boolean(draft.title.trim() || draft.content.trim() || banner.key());
   const pingText = () =>
     draft.ping === "roles"
       ? draft.pingRoles.map((id) => `<@&${id}>`).join(" ")
@@ -55,6 +62,7 @@ window.AdminAnnounce = (kit) => {
     }
     if (draft.style === "message") {
       if (draft.content.trim()) box.append(text().rich(draft.content));
+      if (banner.view()) box.append(banner.view());
       return box;
     }
     const embed = el("div", "ga-embed");
@@ -65,6 +73,7 @@ window.AdminAnnounce = (kit) => {
       embed.append(title);
     }
     if (draft.content.trim()) embed.append(text().rich(draft.content));
+    if (banner.view()) embed.append(banner.view());
     box.append(embed);
     return box;
   }
@@ -77,6 +86,7 @@ window.AdminAnnounce = (kit) => {
     Boolean(
       draft.channelId &&
       (draft.content.trim() ||
+        banner.key() ||
         (draft.style === "dialog" && draft.title.trim())) &&
       (draft.ping !== "roles" || draft.pingRoles.length),
     );
@@ -188,7 +198,7 @@ window.AdminAnnounce = (kit) => {
         field("Màu viền", color),
       );
     }
-    box.append(contentField());
+    box.append(contentField(), banner.field(busy));
     const send = el("button", "primary", "Đăng thông báo");
     send.type = "button";
     send.id = "announce-send";
@@ -220,9 +230,10 @@ window.AdminAnnounce = (kit) => {
     try {
       const result = await api("/announce", {
         method: "POST",
-        body: JSON.stringify(draft),
+        body: JSON.stringify({ ...draft, banner: banner.payload() }),
       });
       draft = { ...draft, title: "", content: "" };
+      banner.clear();
       status(
         `Đã đăng vào #${channel?.name || ""}.` +
           (result.logged ? "" : " Mod log đang tắt nên chưa ghi người gửi."),
@@ -280,6 +291,7 @@ window.AdminAnnounce = (kit) => {
     reset() {
       data = null;
       draft = fresh();
+      banner.clear();
     },
   };
 };

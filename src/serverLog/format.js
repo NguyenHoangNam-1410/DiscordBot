@@ -317,6 +317,7 @@ function modAction({ action, target, moderator, reason, expiresAt }, at) {
 function announcement(event, at) {
   const { guildId, channelId, messageId, sender, style, ping, title, text } =
     event;
+  const body = [title, text].filter(Boolean).join("\n");
   return embed({
     color: COLOR.info,
     user: sender,
@@ -332,8 +333,9 @@ function announcement(event, at) {
       { name: "Ping", value: ping || "Không" },
       {
         name: "Nội dung",
-        value: cut([title, text].filter(Boolean).join("\n"), 1000),
+        value: cut(body, 1000) || "Chỉ có ảnh",
       },
+      ...(event.banner ? [{ name: "Banner", value: "Có ảnh kèm theo" }] : []),
       {
         name: "Tin",
         value: `[Mở tin](https://discord.com/channels/${guildId}/${channelId}/${messageId})`,

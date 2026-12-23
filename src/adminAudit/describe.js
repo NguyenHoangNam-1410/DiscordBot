@@ -297,6 +297,7 @@ function panelRows(guild, panel) {
     ["title", "Tiêu đề", panel.title],
     ["description", "Nội dung", panel.description],
     ["channel", "Kênh", channel(panel.channelId)],
+    ["banner", "Banner", panel.banner ? `Ảnh ${panel.banner.hash}` : null],
     ["color", "Màu", "#" + Number(panel.color).toString(16).padStart(6, "0")],
     [
       "mode",

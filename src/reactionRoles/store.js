@@ -19,7 +19,16 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
     );
     CREATE INDEX IF NOT EXISTS idx_reaction_role_guild
       ON reaction_role_panels(guild_id, id);
+    CREATE TABLE IF NOT EXISTS reaction_role_banners (
+      panel_id INTEGER PRIMARY KEY,
+      type TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      data BLOB NOT NULL
+    );
   `);
+  // Chỉ kèm loại và mã ảnh; dữ liệu ảnh đọc riêng bằng banner() để không nằm trong bộ nhớ.
+  const SELECT = `SELECT p.*, b.type AS banner_type, b.hash AS banner_hash
+    FROM reaction_role_panels p LEFT JOIN reaction_role_banners b ON b.panel_id=p.id`;
   const view = (row) =>
     row && {
       id: row.id,
@@ -31,18 +40,21 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
       color: row.color,
       mode: row.mode,
       items: JSON.parse(row.items),
+      banner: row.banner_hash
+        ? { type: row.banner_type, hash: row.banner_hash }
+        : null,
       updatedAt: row.updated_at,
     };
   // Reaction trên mọi tin đều đi qua đây nên tra bằng bộ nhớ, không đọc database.
   const byMessage = new Map();
   for (const row of db
-    .prepare("SELECT * FROM reaction_role_panels WHERE message_id IS NOT NULL")
+    .prepare(`${SELECT} WHERE p.message_id IS NOT NULL`)
     .all())
     byMessage.set(row.message_id, view(row));
   const get = (guildId, id) =>
     view(
       db
-        .prepare("SELECT * FROM reaction_role_panels WHERE guild_id=? AND id=?")
+        .prepare(`${SELECT} WHERE p.guild_id=? AND p.id=?`)
         .get(String(guildId), Number(id)),
     ) || null;
 
@@ -51,12 +63,17 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
     byMessage: (messageId) => byMessage.get(String(messageId)) || null,
     list: (guildId) =>
       db
-        .prepare(
-          "SELECT * FROM reaction_role_panels WHERE guild_id=? ORDER BY id DESC",
-        )
+        .prepare(`${SELECT} WHERE p.guild_id=? ORDER BY p.id DESC`)
         .all(String(guildId))
         .map(view),
-    save(panel) {
+    banner: (id) =>
+      db
+        .prepare(
+          "SELECT type,hash,data FROM reaction_role_banners WHERE panel_id=?",
+        )
+        .get(Number(id)) || null,
+    // panel.banner: {type, hash, data} = ảnh hiện tại của bảng; null = không có ảnh.
+    save: db.transaction((panel) => {
       const values = [
         panel.channelId,
         panel.messageId,
@@ -85,10 +102,15 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
             )
             .run(...values, panel.guildId, now()).lastInsertRowid,
         );
+      db.prepare("DELETE FROM reaction_role_banners WHERE panel_id=?").run(id);
+      if (panel.banner)
+        db.prepare(
+          "INSERT INTO reaction_role_banners(panel_id,type,hash,data) VALUES(?,?,?,?)",
+        ).run(id, panel.banner.type, panel.banner.hash, panel.banner.data);
       const saved = get(panel.guildId, id);
       if (saved?.messageId) byMessage.set(saved.messageId, saved);
       return saved;
-    },
+    }),
     remove(guildId, id) {
       const old = get(guildId, id);
       if (!old) return false;
@@ -96,6 +118,9 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
       db.prepare(
         "DELETE FROM reaction_role_panels WHERE guild_id=? AND id=?",
       ).run(String(guildId), Number(id));
+      db.prepare("DELETE FROM reaction_role_banners WHERE panel_id=?").run(
+        Number(id),
+      );
       return true;
     },
     // Tin (hoặc cả kênh) bị xóa trên Discord: giữ bảng để đăng lại.

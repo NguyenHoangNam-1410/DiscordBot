@@ -121,6 +121,7 @@ function withAudit(
             ],
             ["title", "Tiêu đề", input.style === "dialog" ? input.title : null],
             ["content", "Nội dung", input.content],
+            ["banner", "Banner", input.banner ? "Có ảnh" : null],
             ["url", "Link tin", result.url],
           ],
         ),

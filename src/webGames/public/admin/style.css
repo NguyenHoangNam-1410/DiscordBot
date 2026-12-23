@@ -1666,6 +1666,53 @@ span + .ui-icon {
 .ga-text .am-words.an-content {
   min-height: 200px;
 }
+.an-banner {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: 4px;
+}
+.an-text + .an-banner {
+  margin-top: var(--space-8);
+}
+.an-banner-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+/* Nút chọn file: ô file thật nằm ẩn phủ lên nhãn, vẫn dùng được bằng bàn phím. */
+.an-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: 36px;
+  padding: var(--space-6) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+.an-upload:hover {
+  border-color: var(--accent);
+}
+.an-upload:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.an-upload.off {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.an-file {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
 .an-color {
   width: 56px;
   height: 36px;
