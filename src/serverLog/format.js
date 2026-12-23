@@ -145,12 +145,27 @@ function messageDeleted(row, at) {
   return value;
 }
 // ---- Diff sửa tin: gạch chân phần bị bỏ (Trước) và phần thêm vào (Sau), giống Dyno ----
+// Emoji server, mention, giờ và lệnh slash: tách hay thêm \ vào giữa thì Discord hiện mã thô.
+const TOKEN =
+  /(<a?:\w+:\d+>|<(?:@[!&]?|#)\d+>|<t:-?\d+(?::\w)?>|<\/[^:<>\n]+:\d+>)/;
+const segmenter = new Intl.Segmenter("vi", { granularity: "grapheme" });
+// split với nhóm bắt: phần tử lẻ là mã Discord, giữ nguyên khối.
 const graphemes = (text) =>
-  [...new Intl.Segmenter("vi", { granularity: "grapheme" }).segment(text)].map(
-    (part) => part.segment,
-  );
+  text
+    .split(TOKEN)
+    .flatMap((part, index) =>
+      index % 2
+        ? [part]
+        : [...segmenter.segment(part)].map((item) => item.segment),
+    );
 const escapeMd = (text) =>
-  text.replace(/[\\*_~`|]/g, "\\$&").replace(/^([#>-])/gm, "\\$1");
+  text
+    .split(TOKEN)
+    .map((part, index) =>
+      index % 2 ? part : part.replace(/[\\*_~`|]/g, "\\$&"),
+    )
+    .join("")
+    .replace(/^([#>-])/gm, "\\$1");
 // Ký tự với tin ngắn; tin dài thì so theo từ để bảng LCS không quá lớn.
 function tokens(before, after) {
   const a = graphemes(before),

@@ -1,5 +1,16 @@
 [
   {
+    "id": "73ec7bfe-9b59-414b-af7d-93fbe15c95e8",
+    "updatedAt": "2026-12-23T03:15:02.605Z",
+    "auditedAt": "2026-12-23T03:15:02.605Z",
+    "title": "Nhật ký sửa tin hiện đúng emoji",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Nhật ký tin nhắn bị sửa nay hiện đúng emoji server có dấu gạch dưới trong tên, thay vì hiện mã chữ. Emoji và mention cũng không còn bị tách ra khi so nội dung trước và sau."
+    ]
+  },
+  {
     "id": "01ff7a8d-3601-4c8d-a1ab-cdbd92ca8a2a",
     "updatedAt": "2026-12-23T03:05:51.719Z",
     "auditedAt": "2026-12-23T03:05:51.719Z",
