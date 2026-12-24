@@ -3690,6 +3690,18 @@ select.st-select {
   justify-content: flex-end;
   margin-top: var(--space-16);
 }
+.ask-dialog {
+  width: min(420px, calc(100% - 24px));
+}
+.ask-dialog h3 {
+  overflow-wrap: anywhere;
+}
+.ask-note {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
 .gc-review-head {
   display: flex;
   align-items: center;

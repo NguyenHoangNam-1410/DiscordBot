@@ -5,7 +5,7 @@
 // window.AdminPointsTatsu(ctx).
 window.AdminPointsTatsu = (ctx) => {
   const icon = window.AdminIcon;
-  const { $, el, api, status, ui, roleChip, button, number, time } = ctx;
+  const { $, el, api, status, ask, ui, roleChip, button, number, time } = ctx;
   const POLL_MS = 1_500;
   const VIEWS = ["tatsu", "rewards"];
   let jobs = null;
@@ -181,16 +181,19 @@ window.AdminPointsTatsu = (ctx) => {
       button(
         "Nhập điểm",
         "primary",
-        () => {
+        async () => {
           const next = snapshot.preview[keep ? "keep" : "plain"];
           if (
-            !confirm(
-              `Nhập điểm của ${number(snapshot.people)} người từ Tatsu?` +
-                (next.lower
-                  ? ` ${number(next.lower)} người sẽ mất tổng cộng ${number(next.lost)} điểm.`
-                  : "") +
-                " Có thể hoàn tác sau khi nhập.",
-            )
+            !(await ask(
+              `Nhập điểm của ${number(snapshot.people)} người từ Tatsu?`,
+              {
+                note:
+                  (next.lower
+                    ? `${number(next.lower)} người sẽ mất tổng cộng ${number(next.lost)} điểm. `
+                    : "") + "Có thể hoàn tác sau khi nhập.",
+                ok: "Nhập điểm",
+              },
+            ))
           )
             return;
           action(
@@ -207,15 +210,17 @@ window.AdminPointsTatsu = (ctx) => {
     );
     if (undo)
       actions.append(
-        button("Hoàn tác lần nhập", "ghost", () => {
+        button("Hoàn tác lần nhập", "ghost", async () => {
           if (
-            !confirm(
-              `Trả bảng điểm về như trước lần nhập ${time(undo.at)}?` +
-                " Mọi điểm thay đổi từ lúc đó sẽ mất" +
+            !(await ask("Hoàn tác lần nhập từ Tatsu?", {
+              note:
+                `Bảng điểm trở về như trước lần nhập ${time(undo.at)}. Mọi điểm thay đổi từ lúc đó sẽ mất` +
                 (undo.earned
                   ? `, gồm ${number(undo.earned)} điểm chat bot đã cộng.`
                   : "."),
-            )
+              ok: "Hoàn tác",
+              danger: true,
+            }))
           )
             return;
           action("/tatsu/undo", {}, async ({ result }) => {
@@ -429,12 +434,13 @@ window.AdminPointsTatsu = (ctx) => {
         button(
           `Đồng bộ ${number(scan.people)} người`,
           "primary",
-          () => {
+          async () => {
             const seconds = scan.add + scan.remove;
             if (
-              !confirm(
-                `Cập nhật role của ${number(scan.people)} người? Mất ít nhất khoảng ${Math.max(1, Math.ceil(seconds / 60))} phút, bot vẫn hoạt động bình thường và có thể dừng bất cứ lúc nào.`,
-              )
+              !(await ask(`Cập nhật role của ${number(scan.people)} người?`, {
+                note: `Mất ít nhất khoảng ${Math.max(1, Math.ceil(seconds / 60))} phút. Bot vẫn hoạt động bình thường và có thể dừng bất cứ lúc nào.`,
+                ok: "Đồng bộ",
+              }))
             )
               return;
             scan = null;
