@@ -22,10 +22,12 @@ Không dùng Presence intent. Dữ liệu gom theo **giờ (giờ Việt Nam) ×
 
 ## Giới hạn
 
-- Chỉ có số liệu từ lúc bật tính năng.
+- Chỉ có số liệu từ lúc bật tính năng. Riêng tổng tin nhắn mỗi ngày có thể lấy lại bằng nút **Lấy số tin cũ** (tối đa 180 ngày, khoảng một giây mỗi ngày): số gần đúng từ API tìm kiếm của Discord, cho cả server, không có người, kênh hay giờ. Bot cần quyền Đọc lịch sử tin nhắn và chỉ đếm được kênh bot xem được.
 - Lúc bot offline sẽ lỡ tin và reaction; voice của người đang ở phòng được tính lại từ lúc bot khởi động.
 - "Hoạt động" nghĩa là có chat, react hoặc ngồi voice; chưa tính người chỉ đọc tin.
 
 ## Bảng
+
+`activity_past_messages` (guild_id, day, messages): tổng tin lấy từ Discord cho ngày trước khi bot ghi.
 
 `activity_hourly` (guild_id, day, hour, channel_id, user_id, messages, reactions, voice_ms).

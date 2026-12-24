@@ -229,6 +229,113 @@ window.AdminActivity = (kit) => {
     return box;
   }
 
+  // ---- Tin nhắn mỗi ngày -------------------------------------------------------------
+  let poll = null;
+  async function fetchPast() {
+    try {
+      data.history = await api("/stats/activity/history", {
+        method: "POST",
+        body: "{}",
+      });
+    } catch (error) {
+      status(error.message, "error");
+    }
+    drawMessages();
+  }
+  function drawMessages() {
+    $("activity-messages")?.replaceWith(messagesCard());
+  }
+  // Đang lấy số cũ: hỏi lại tiến độ, chỉ vẽ lại thẻ này để không giật cả trang.
+  function follow() {
+    clearTimeout(poll);
+    if (!data?.history?.running) return;
+    poll = setTimeout(async () => {
+      if ($("activity-body").hidden || $("stats-panel").hidden) return;
+      const ticket = loading;
+      try {
+        const view = await api("/stats/activity?" + requestParams());
+        if (ticket !== loading) return;
+        data = view;
+        drawMessages();
+      } catch {
+        follow(); // mất mạng tạm thời: lần sau hỏi lại
+      }
+    }, 4000);
+  }
+  function messagesCard() {
+    const { history } = data;
+    const old = data.series.some((row) => row.pastMessages !== null);
+    const box = card(
+      "Tin nhắn mỗi ngày",
+      old
+        ? "Cột “Lấy từ Discord” là số gần đúng của những ngày trước khi bot bắt đầu ghi."
+        : "Không tính bot. Giờ Việt Nam.",
+    );
+    box.id = "activity-messages";
+    box.dataset.chart = "time";
+    const kinds = [
+      ["message", "Bot đếm"],
+      ...(old ? [["past", "Lấy từ Discord"]] : []),
+    ];
+    if (old)
+      box.append(ui.legend(kinds.map(([k, label]) => ["k-" + k, label])));
+    const host = el("div", "st-chart");
+    box.append(host);
+    box.redraw = () =>
+      ui.columnChart(
+        host,
+        {
+          bucket: "day",
+          points: data.series.map((row) => ({
+            from: row.day,
+            message: row.messages,
+            past: row.pastMessages,
+            total: row.messages + (row.pastMessages || 0),
+          })),
+        },
+        kinds,
+        {
+          label: "Số tin nhắn mỗi ngày",
+          lines: (point) =>
+            !point.message && point.past === null && point.from < data.since
+              ? [["Chưa có số liệu"]]
+              : [],
+        },
+      );
+    requestAnimationFrame(box.redraw);
+    if (!data.channel) {
+      const line = el("div", "ac-past");
+      if (history.running)
+        line.append(
+          el(
+            "span",
+            "muted",
+            `Đang lấy số tin cũ: ${number(history.done)}/${number(history.total)} ngày`,
+          ),
+        );
+      else if (history.missing) {
+        const button = el("button", "ghost small", "Lấy số tin cũ");
+        button.type = "button";
+        button.addEventListener("click", () => {
+          button.disabled = true;
+          fetchPast();
+        });
+        line.append(
+          button,
+          el(
+            "span",
+            "muted",
+            history.error ||
+              `Lấy tổng tin của ${number(history.missing)} ngày trước khi bot ghi.`,
+          ),
+        );
+      }
+      if (line.childElementCount) box.append(line);
+    }
+    follow();
+    return box;
+  }
+
   // ---- Bản đồ nhiệt ------------------------------------------------------------------
   const heatmap = (lines) =>
     ui.heatmap(lines, metricInfo()[3], metricInfo()[2]);
@@ -315,7 +422,7 @@ window.AdminActivity = (kit) => {
   }
   function charts() {
     const grid = el("div", "st-grid");
-    grid.append(usersCard(), channelHeat(), weekHeat());
+    grid.append(usersCard(), messagesCard(), channelHeat(), weekHeat());
     const people = el("div", "ac-people");
     people.append(
       usersList("Chat nhiều nhất", "chat", (u) => `${number(u.messages)} tin`),
@@ -332,15 +439,18 @@ window.AdminActivity = (kit) => {
     );
     return [grid, people];
   }
+  function requestParams() {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query))
+      if (value) params.set(key, value);
+    return params;
+  }
   async function load() {
     const ticket = ++loading;
     const body = $("activity-body");
     body.classList.add("st-loading");
     try {
-      const params = new URLSearchParams();
-      for (const [key, value] of Object.entries(query))
-        if (value) params.set(key, value);
-      const view = await api("/stats/activity?" + params);
+      const view = await api("/stats/activity?" + requestParams());
       if (ticket !== loading) return;
       data = view;
       kit.setGuild?.(data.guild);
@@ -371,6 +481,7 @@ window.AdminActivity = (kit) => {
       else await load();
     },
     reset() {
+      clearTimeout(poll);
       data = null;
       query = fresh();
       hideTip();

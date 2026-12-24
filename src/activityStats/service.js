@@ -12,6 +12,7 @@ const {
   RETENTION_DAYS,
   HOUR_MS,
 } = require("./store");
+const { createMessageHistory } = require("./history");
 
 const RANGES = Object.freeze({
   "7d": { label: "7 ngày", days: 7 },
@@ -48,6 +49,12 @@ function createActivityService({
       { err: error?.message || String(error), what },
       "activity stats failed",
     );
+
+  const history = createMessageHistory({
+    store,
+    now,
+    onError: (error) => warn("message history", error),
+  });
 
   function bump(guildId, channelId, userId, at, field, amount = 1) {
     const day = vnDay(at);
@@ -186,6 +193,7 @@ function createActivityService({
     clearInterval(flushTimer);
     clearInterval(pruneTimer);
     flushTimer = pruneTimer = null;
+    history.stop();
     flush();
   }
 
@@ -214,6 +222,14 @@ function createActivityService({
     const rows = new Map(
       store.daily(id, from, today, channelId).map((row) => [row.day, row]),
     );
+    // Số tin lấy từ Discord chỉ có cho cả server, nên bỏ khi đang lọc một kênh.
+    const past = new Map(
+      channelId
+        ? []
+        : store
+            .pastMessages(id, from, today)
+            .map((row) => [row.day, row.messages]),
+    );
     const series = [];
     for (let day = from; day <= today; day = addDays(day, 1)) {
       const row = rows.get(day) || {};
@@ -224,6 +240,7 @@ function createActivityService({
         reactUsers: row.reactUsers || 0,
         voiceUsers: row.voiceUsers || 0,
         messages: row.messages || 0,
+        pastMessages: rows.has(day) ? null : (past.get(day) ?? null),
         reactions: row.reactions || 0,
         voiceMinutes: minutes(row.voiceMs),
       });
@@ -305,6 +322,7 @@ function createActivityService({
         voiceMinutes: minutes(total.voiceMs),
       },
       series,
+      history: history.view(guild),
       top,
       channels,
       week,
@@ -315,6 +333,7 @@ function createActivityService({
 
   return {
     store,
+    history,
     attach,
     stop,
     flush,

@@ -786,6 +786,16 @@ function createAdminConsole({
       json(res, 200, await backend.getActivityStats(current.guildId, query));
       return true;
     }
+    if (route === "/stats/activity/history" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const result = await backend.fetchPastMessages(current.guildId);
+      logger?.info(
+        { guildId: current.guildId, userId: current.userId },
+        "admin fetched past messages",
+      );
+      json(res, 200, result);
+      return true;
+    }
     if (route === "/stats/chatbot" && req.method === "GET") {
       const current = await session(req, cookieValue);
       const query = {};

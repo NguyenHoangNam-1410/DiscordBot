@@ -2061,6 +2061,9 @@ a.home-row:hover .home-text {
 .k-reaction {
   --k: var(--k-static);
 }
+.k-past {
+  --k: var(--step-low);
+}
 .k-animated {
   --k: var(--k-animated);
 }
@@ -3183,6 +3186,14 @@ select.st-select {
 }
 .ac-heat-total {
   text-align: right;
+}
+.ac-past {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+  margin-top: var(--space-8);
+  font-size: var(--fs-md);
 }
 .ac-heat-axis {
   color: var(--muted);

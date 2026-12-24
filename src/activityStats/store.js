@@ -31,6 +31,12 @@ function createActivityStore(db, { now = Date.now } = {}) {
       voice_ms INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (guild_id, day, hour, channel_id, user_id)
     ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS activity_past_messages (
+      guild_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      messages INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, day)
+    ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS idx_activity_user ON activity_hourly(guild_id, user_id, day);
   `);
   const upsert = db.prepare(`
@@ -169,7 +175,24 @@ function createActivityStore(db, { now = Date.now } = {}) {
       )
       .all(String(guildId), from, to);
   }
+  // Tổng tin mỗi ngày lấy từ Discord cho những ngày bot chưa ghi (xem history.js).
+  function savePastMessages(guildId, day, messages) {
+    db.prepare(
+      `INSERT INTO activity_past_messages (guild_id, day, messages) VALUES (?, ?, ?)
+      ON CONFLICT(guild_id, day) DO UPDATE SET messages=excluded.messages`,
+    ).run(String(guildId), day, messages);
+  }
+  function pastMessages(guildId, from, to) {
+    return db
+      .prepare(
+        "SELECT day, messages FROM activity_past_messages WHERE guild_id=? AND day>=? AND day<=? ORDER BY day",
+      )
+      .all(String(guildId), from, to);
+  }
   function prune(at = now()) {
+    db.prepare("DELETE FROM activity_past_messages WHERE day<?").run(
+      addDays(vnDay(at), -RETENTION_DAYS),
+    );
     return db
       .prepare("DELETE FROM activity_hourly WHERE day<?")
       .run(addDays(vnDay(at), -RETENTION_DAYS)).changes;
@@ -185,6 +208,8 @@ function createActivityStore(db, { now = Date.now } = {}) {
     weekHours,
     channelsSeen,
     firstDay,
+    savePastMessages,
+    pastMessages,
     prune,
   };
 }

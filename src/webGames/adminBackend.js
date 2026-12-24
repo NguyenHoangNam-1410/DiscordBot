@@ -723,6 +723,13 @@ function createAdminBackend(
       };
     return { ...report, people };
   }
+  // Chạy nền; trang Hoạt động hỏi lại để xem tiến độ.
+  function fetchPastMessages(guildId) {
+    const guild = guildOf(guildId);
+    const { history } = activityService();
+    history.start(guild);
+    return history.view(guild);
+  }
   // Thống kê chatbot (câu hỏi, token, chi phí, lỗi) cho tab Chatbot.
   async function getChatbotStats(guildId, query = {}) {
     const guild = guildOf(guildId);
@@ -1487,6 +1494,7 @@ function createAdminBackend(
     getMemberStats,
     getChatbotStats,
     getActivityStats,
+    fetchPastMessages,
     canGiveaway,
     listGiveaways,
     getGiveaway,

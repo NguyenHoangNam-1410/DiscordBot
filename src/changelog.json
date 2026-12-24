@@ -1,5 +1,17 @@
 [
   {
+    "id": "e00fcbd3-9035-4c92-a17d-740669f11ff9",
+    "updatedAt": "2026-12-24T01:49:10.034Z",
+    "auditedAt": "2026-12-24T01:49:10.034Z",
+    "title": "Lấy lại số tin nhắn cũ cho Thống kê",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang Thống kê hoạt động có thêm biểu đồ tin nhắn mỗi ngày",
+      "Admin bấm Lấy số tin cũ để lấp số tin của những ngày trước khi bot bắt đầu ghi (số gần đúng, tối đa 180 ngày)"
+    ]
+  },
+  {
     "id": "541f3a08-eadb-4f3f-88ff-5933f491a498",
     "updatedAt": "2026-12-24T01:47:57.451Z",
     "auditedAt": "2026-12-24T01:47:57.451Z",
