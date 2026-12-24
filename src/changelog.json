@@ -1,5 +1,17 @@
 [
   {
+    "id": "6a2852e8-367e-40fa-aa52-cfc4820a54a3",
+    "updatedAt": "2026-12-24T03:30:01.188Z",
+    "auditedAt": "2026-12-24T03:30:01.188Z",
+    "title": "Lệnh /xoatin xóa tin hàng loạt",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Người kiểm duyệt gõ /xoatin rồi nhập số tin cần xóa (1–500), xem trước tin đầu và tin cuối rồi mới xác nhận xóa",
+      "Tin ghim được giữ lại; tin quá 14 ngày Discord không cho xóa hàng loạt"
+    ]
+  },
+  {
     "id": "e00fcbd3-9035-4c92-a17d-740669f11ff9",
     "updatedAt": "2026-12-24T01:49:10.034Z",
     "auditedAt": "2026-12-24T01:49:10.034Z",

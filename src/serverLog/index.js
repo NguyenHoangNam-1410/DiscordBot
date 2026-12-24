@@ -11,6 +11,8 @@ const format = require("./format");
 const PRUNE_MS = 60 * 60_000;
 // Chờ audit log xóa hàng loạt tối đa chừng này để ghi kèm người xóa.
 const BULK_WAIT_MS = 3000;
+// Sự kiện xóa của một đợt /xoatin tới trong khoảng này.
+const PURGE_WAIT_MS = 15_000;
 
 function createServerLog({
   client,
@@ -194,6 +196,9 @@ function createServerLog({
       );
       emit(guildId, "chat", embed, file);
     };
+    // Lệnh /xoatin: audit log chỉ ghi bot, nên lấy người ra lệnh thật.
+    const purger = purgerOf(channel.id);
+    if (purger) return send(purger);
     // Người xóa nằm trong audit log, có thể đến trước hoặc sau sự kiện này.
     const early = bulkExecutors.get(channel.id);
     if (early && at - early.at <= BULK_WAIT_MS * 2) {
@@ -204,6 +209,19 @@ function createServerLog({
     const timer = setTimer(() => finishBulk(channel.id, null), BULK_WAIT_MS);
     timer?.unref?.();
     pendingBulk.set(channel.id, { timer, send });
+  }
+  const purgers = new Map(); // kênh → người vừa dùng /xoatin
+  function purgerOf(channelId) {
+    const value = purgers.get(String(channelId));
+    return value && now() - value.at <= PURGE_WAIT_MS ? value.user : null;
+  }
+  function beforePurge({ channelId, moderator }) {
+    for (const [id, value] of purgers)
+      if (now() - value.at > PURGE_WAIT_MS) purgers.delete(id);
+    purgers.set(String(channelId), { user: moderator, at: now() });
+  }
+  function onPurge({ guildId, channelId, moderator, count }) {
+    emit(guildId, "mod", format.purged({ channelId, moderator, count }, now()));
   }
   const pendingBulk = new Map();
   const bulkExecutors = new Map();
@@ -338,6 +356,7 @@ function createServerLog({
         return;
       }
       case AuditLogEvent.MessageBulkDelete:
+        if (byBot && purgerOf(entry.targetId)) return;
         onBulkAudit(String(entry.targetId), executor);
         return;
       case AuditLogEvent.ChannelCreate:
@@ -572,6 +591,8 @@ function createServerLog({
     onMemberAdd,
     onMemberRemove,
     onModAction,
+    beforePurge,
+    onPurge,
     onAnnouncement,
     onAutomod,
     dispatcher: out,

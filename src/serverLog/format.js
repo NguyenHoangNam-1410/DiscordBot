@@ -329,6 +329,20 @@ function modAction({ action, target, moderator, reason, expiresAt }, at) {
   });
 }
 
+function purged({ channelId, moderator, count }, at) {
+  return embed({
+    color: COLOR.remove,
+    user: moderator,
+    description: "**🧹 Xóa tin hàng loạt**",
+    fields: [
+      { name: "Người thực hiện", value: mention(moderator), inline: true },
+      { name: "Kênh", value: `<#${channelId}>`, inline: true },
+      { name: "Số tin", value: String(count), inline: true },
+    ],
+    at,
+  });
+}
+
 function announcement(event, at) {
   const { guildId, channelId, messageId, sender, style, ping, title, text } =
     event;
@@ -705,6 +719,7 @@ module.exports = {
   messageDeleted,
   messageEdited,
   bulkDeleted,
+  purged,
   modAction,
   announcement,
   roleEvent,

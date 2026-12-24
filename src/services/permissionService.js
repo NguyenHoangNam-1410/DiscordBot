@@ -74,6 +74,13 @@ const PERMISSIONS = Object.freeze([
     label: "Hardmute",
     description: "!hardmute: gỡ role, gắn role mute, hết giờ trả lại.",
   },
+  {
+    key: "mod.purge",
+    group: "Kiểm duyệt",
+    label: "Xóa tin hàng loạt",
+    description:
+      "/xoatin: xóa các tin mới nhất của kênh, xem trước rồi mới xóa.",
+  },
 ]);
 const KEYS = new Set(PERMISSIONS.map((permission) => permission.key));
 // Lệnh chữ không có slash nhưng vẫn cho giới hạn trong mục Lệnh tự chọn.

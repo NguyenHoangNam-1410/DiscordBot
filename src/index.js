@@ -113,6 +113,9 @@ const serverLog = createServerLog({
 });
 serverLog.attach();
 moderation.service.onAction(serverLog.onModAction);
+require("./moderation/purge")
+  .purge({ logger })
+  .observe({ before: serverLog.beforePurge, after: serverLog.onPurge });
 const giveawayService = require("./giveaway/service").giveaways({ logger });
 const emojiStats = require("./emojiStats/service").emojiStats({ logger });
 const memberStatsService = require("./memberStats/service").memberStats({
