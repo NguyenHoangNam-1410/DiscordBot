@@ -65,12 +65,14 @@ function withAudit(
         service.aboveKeys(guild.id, db),
       );
     }),
-    setModeration: tracked("mod", "setModeration", (guild) =>
-      describe.moderationRows(
+    setModeration: tracked("mod", "setModeration", (guild) => {
+      const store = require("../moderation/store").moderationStore();
+      return describe.moderationRows(
         guild,
-        require("../moderation/store").moderationStore().muteRole(guild.id),
-      ),
-    ),
+        store.muteRole(guild.id),
+        store.defaults(guild.id),
+      );
+    }),
     setAutomod: tracked("automod", "setAutomod", (guild) =>
       describe.automodRows(
         guild,

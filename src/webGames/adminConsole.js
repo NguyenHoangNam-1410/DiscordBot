@@ -23,6 +23,7 @@ const SCRIPTS = [
   "icons",
   "app",
   "home",
+  "moderation",
   "audit",
   "health",
   "login",
@@ -884,6 +885,33 @@ function createAdminConsole({
           expiresAt: current.expires,
         },
       });
+      return true;
+    }
+    if (route === "/moderation/mutes" && req.method === "GET") {
+      const current = await session(req, cookieValue);
+      json(res, 200, await backend.getMutes(current.guildId, current.userId));
+      return true;
+    }
+    if (route === "/moderation/unmute" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const { userId } = await body(req, MAX_BODY);
+      await backend.unmute(current.guildId, userId, current.userId);
+      logger?.info(
+        { guildId: current.guildId, userId: current.userId, target: userId },
+        "admin unmuted member",
+      );
+      json(res, 200, { ok: true });
+      return true;
+    }
+    if (route === "/moderation/history" && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      const query = Object.fromEntries(
+        ["user", "by", "action", "range", "before"].map((name) => [
+          name,
+          url.searchParams.get(name),
+        ]),
+      );
+      json(res, 200, await backend.getModerationHistory(guildId, query));
       return true;
     }
     if (route === "/moderation" && ["GET", "POST"].includes(req.method)) {

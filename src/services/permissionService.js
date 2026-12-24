@@ -42,13 +42,13 @@ const PERMISSIONS = Object.freeze([
     key: "mod.ban",
     group: "Kiểm duyệt",
     label: "Ban / Unban",
-    description: "!ban: xóa tin 7 ngày, giữ role · !unban.",
+    description: "!ban: xóa tin gần đây, giữ role · !unban.",
   },
   {
     key: "mod.hardban",
     group: "Kiểm duyệt",
     label: "Hardban",
-    description: "!hardban: xóa tin 7 ngày, bỏ toàn bộ role.",
+    description: "!hardban: xóa tin gần đây, bỏ toàn bộ role.",
   },
   {
     key: "mod.softban",

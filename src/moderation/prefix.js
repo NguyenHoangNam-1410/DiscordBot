@@ -9,7 +9,7 @@ const {
   formatDuration,
   looksLikeDuration,
 } = require("../utils/duration");
-const { ModerationError, DEFAULT_MUTE } = require("./service");
+const { ModerationError } = require("./service");
 
 const REASON_MAX = 255;
 const COMMANDS = {
@@ -93,7 +93,7 @@ function successText(name, parsed, result) {
       return `${who} đã được gỡ ban.${reason}`;
     case "mute":
     case "hardmute":
-      return `${who} đã bị ${name} trong ${formatDuration(parsed.duration || DEFAULT_MUTE)} (<t:${Math.floor(result.expiresAt / 1000)}:R>).${reason}`;
+      return `${who} đã bị ${name} trong ${formatDuration(result.duration)} (<t:${Math.floor(result.expiresAt / 1000)}:R>).${reason}`;
     case "unmute":
       return `${who} đã được gỡ ${result.kind}.${result.skipped ? ` ${result.skipped} role không trả lại được.` : ""}`;
     default:

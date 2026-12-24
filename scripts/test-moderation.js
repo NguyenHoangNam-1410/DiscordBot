@@ -511,6 +511,149 @@ async function testWebConfig({ guild }) {
       .muteRoleId,
     R.member,
   );
+  // Giá trị mặc định: không gửi thì giữ nguyên, sai thì không ghi gì.
+  assert.deepEqual(view.defaults, { mute: "2h", banDays: 7 });
+  for (const defaults of [
+    { mute: "10m 2h", banDays: 7 },
+    { mute: "", banDays: 7 },
+    { mute: "1h", banDays: 8 },
+    { mute: "1h", banDays: "3" },
+    { mute: "1h", banDays: -1 },
+    null,
+  ])
+    await assert.rejects(
+      backend.setModeration(
+        GUILD,
+        { muteRoleId: R.mute, defaults },
+        SERVER_OWNER,
+      ),
+      { httpStatus: 400 },
+    );
+  assert.equal(
+    (await backend.getModeration(GUILD, SERVER_OWNER)).muteRoleId,
+    R.member,
+  );
+  const next = await backend.setModeration(
+    GUILD,
+    { muteRoleId: R.mute, defaults: { mute: " 1d 30m ", banDays: 0 } },
+    SERVER_OWNER,
+  );
+  assert.deepEqual(next.defaults, { mute: "1d 30m", banDays: 0 });
+  await backend.setModeration(GUILD, { muteRoleId: R.mute }, SERVER_OWNER);
+  assert.deepEqual(
+    (await backend.getModeration(GUILD, SERVER_OWNER)).defaults,
+    next.defaults,
+  );
+}
+
+// Danh sách đang mute, gỡ mute trên web và lịch sử có lọc.
+async function testWebMutes() {
+  const clock = Date.UTC(2026, 11, 18, 8, 0);
+  const store = createModerationStore(db);
+  const service = createModeration({ store, now: () => clock });
+  const guild = makeGuild();
+  service.start({
+    user: { id: BOT },
+    guilds: { cache: new Map([[GUILD, guild]]) },
+  });
+  for (const member of guild.membersMap.values())
+    member.permissions = new PermissionsBitField(
+      member.id === SERVER_OWNER ? [PermissionFlagsBits.Administrator] : [],
+    );
+  const backend = createAdminBackend(
+    { guilds: { cache: new Map([[GUILD, guild]]) } },
+    { moderation: { store, service } },
+  );
+  db.exec("DELETE FROM moderation_actions; DELETE FROM moderation_mutes");
+  store.setMuteRole(GUILD, R.mute, OWNER_BOT);
+  perms.setGrants(GUILD, { "mod.mute": [R.modRole] }, OWNER_BOT);
+  const by = (id, targetId, extra) => ({
+    guild,
+    moderator: guild.membersMap.get(id),
+    targetId,
+    ...extra,
+  });
+  // Mặc định vừa lưu ở trên: mute 1 ngày 30 phút, ban không xóa tin.
+  const muted = await service.run("mute", by(OWNER_BOT, TARGET));
+  assert.equal(muted.expiresAt, clock + 24.5 * 3600_000);
+  assert.deepEqual(muted.duration, { d: 1, m: 30 });
+
+  let view = await backend.getMutes(GUILD, MOD);
+  assert.equal(view.total, 1);
+  assert.equal(view.mutes[0].userId, TARGET);
+  assert.equal(view.mutes[0].canUnmute, true);
+  assert.equal(
+    (await backend.getMutes(GUILD, OUTSIDER)).mutes[0].canUnmute,
+    false,
+  );
+  await assert.rejects(backend.unmute(GUILD, TARGET, OUTSIDER), {
+    httpStatus: 403,
+  });
+  await backend.unmute(GUILD, TARGET, MOD);
+  assert.ok(!guild.membersMap.get(TARGET).roles.cache.has(R.mute));
+  await assert.rejects(backend.unmute(GUILD, TARGET, MOD), {
+    httpStatus: 409,
+  });
+  await assert.rejects(backend.unmute(GUILD, "x", MOD), { httpStatus: 400 });
+
+  // Hardmute cần quyền riêng; không ai tự gỡ cho mình, trừ Administrator.
+  await service.run("hardmute", by(OWNER_BOT, TARGET));
+  await assert.rejects(backend.unmute(GUILD, TARGET, MOD), {
+    httpStatus: 403,
+  });
+  await backend.unmute(GUILD, TARGET, SERVER_OWNER);
+  await service.run("mute", by(OWNER_BOT, MOD));
+  guild.membersMap.get(MOD).roles.cache.set(R.modRole, { id: R.modRole });
+  await assert.rejects(backend.unmute(GUILD, MOD, MOD), { httpStatus: 403 });
+  assert.equal((await backend.getMutes(GUILD, MOD)).mutes[0].canUnmute, false);
+  await backend.unmute(GUILD, MOD, OWNER_BOT);
+
+  await service.run("ban", by(OWNER_BOT, TARGET, { reason: "thử" }));
+  assert.equal(guild.calls.at(-1)[2].deleteMessageSeconds, 0);
+  // Automod giữ 7 ngày dù server chỉnh mặc định.
+  await service.run("unban", by(OWNER_BOT, TARGET));
+  await service.run("ban", by(OWNER_BOT, TARGET, { deleteDays: 7 }));
+  assert.equal(guild.calls.at(-1)[2].deleteMessageSeconds, 604800);
+
+  const list = (query) => backend.getModerationHistory(GUILD, query);
+  view = await list({ range: "all" });
+  assert.deepEqual(
+    view.rows.map((row) => row.action),
+    ["ban", "unban", "ban", "unmute", "mute", "unmute", "hardmute"].concat([
+      "unmute",
+      "mute",
+    ]),
+  );
+  assert.equal(view.moderators[0], OWNER_BOT);
+  assert.equal(
+    view.rows.find((row) => row.moderatorId === MOD).reason,
+    "Gỡ trên admin web",
+  );
+  assert.equal((await list({ user: MOD, range: "all" })).rows.length, 2);
+  assert.equal((await list({ by: MOD, range: "all" })).rows.length, 1);
+  assert.equal((await list({ action: "ban", range: "all" })).rows.length, 2);
+  // Bộ lọc lạ bị bỏ qua, không lỗi.
+  assert.equal(
+    (await list({ user: "' OR 1", action: "constructor", range: "x" })).rows
+      .length,
+    9,
+  );
+  for (let i = 0; i < 20; i++)
+    store.log({
+      guildId: GUILD,
+      action: "kick",
+      targetId: TARGET,
+      moderatorId: MOD,
+      now: Date.now(),
+    });
+  view = await list({ range: "7" });
+  assert.equal(view.rows.length, 20);
+  view = await list({ range: "all" });
+  assert.equal(view.more, true);
+  const older = await list({ range: "all", before: view.rows.at(-1).id });
+  assert.equal(older.rows.length, 9);
+  assert.equal(older.more, false);
+  service.stop();
 }
 
 // Bot tự xử lý (automod): chủ bot không được miễn, chỉ thứ tự role Discord chặn.
@@ -549,6 +692,7 @@ async function main() {
   await testPrefix(state);
   await testWebConfig(state);
   await testBotModerator();
+  await testWebMutes();
   console.log("moderation tests passed");
 }
 
