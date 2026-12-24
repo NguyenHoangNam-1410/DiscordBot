@@ -3,7 +3,7 @@
 // Trang Kiểm duyệt: danh sách đang bị mute và lịch sử xử lý. Phần cài đặt nằm trong app.js.
 // app.js gọi window.AdminModeration(kit).
 window.AdminModeration = (kit) => {
-  const { $, el, api, status, iconButton, ui } = kit;
+  const { $, el, api, status, ask, iconButton, ui } = kit;
   const RANGES = [
     ["7", "7 ngày"],
     ["30", "30 ngày"],
@@ -54,7 +54,7 @@ window.AdminModeration = (kit) => {
   }
   async function unmute(button, mute) {
     const name = nameIn(mutes.people, mute.userId);
-    if (!confirm(`Gỡ ${mute.kind} cho ${name}?`)) return;
+    if (!(await ask(`Gỡ ${mute.kind} cho ${name}?`, { ok: "Gỡ" }))) return;
     button.disabled = true;
     try {
       await api("/moderation/unmute", {

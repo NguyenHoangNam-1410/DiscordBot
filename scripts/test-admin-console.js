@@ -216,6 +216,15 @@ async function testWeb(backend) {
       (await fetch(origin + "/admin/fonts/OFL-inter.txt")).status,
       404,
     );
+    // Hỏi lại bằng hộp thoại của trang (ask), không dùng hộp thoại của trình duyệt.
+    const adminDir = `${__dirname}/../src/webGames/public/admin`;
+    for (const name of require("node:fs").readdirSync(adminDir))
+      if (name.endsWith(".js"))
+        assert.doesNotMatch(
+          require("node:fs").readFileSync(`${adminDir}/${name}`, "utf8"),
+          /\b(?:confirm|alert|prompt)\(/,
+          name,
+        );
     // Tệp app.js yêu cầu phải được phục vụ, có nén và trả 304 khi chưa đổi.
     const appJs = await fetch(origin + "/admin/app.js");
     assert.equal(appJs.headers.get("content-encoding"), "gzip");

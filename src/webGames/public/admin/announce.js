@@ -2,7 +2,7 @@
 
 // Trang Thông báo: soạn, xem trước và đăng tin vào kênh. app.js gọi window.AdminAnnounce(kit).
 window.AdminAnnounce = (kit) => {
-  const { $, el, api, status, rolePicker, roleChip, compose } = kit;
+  const { $, el, api, status, ask, rolePicker, roleChip, compose } = kit;
   const { field, radios } = compose;
   const PINGS = [
     ["none", "Không ping"],
@@ -220,9 +220,10 @@ window.AdminAnnounce = (kit) => {
             .join(", ")
         : pingText();
     if (
-      !confirm(
-        `Đăng vào #${channel?.name || draft.channelId}${who ? ` và ping ${who}` : ""}?`,
-      )
+      !(await ask(`Đăng vào #${channel?.name || draft.channelId}?`, {
+        note: who ? `Tin sẽ ping ${who}.` : "Tin không ping ai.",
+        ok: "Đăng",
+      }))
     )
       return;
     busy = true;

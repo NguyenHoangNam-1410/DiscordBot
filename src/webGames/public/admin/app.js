@@ -46,6 +46,66 @@
     node.addEventListener("click", onClick);
     return node;
   }
+  // Hộp thoại xác nhận, trả về Promise<boolean>. title: câu hỏi; note: hệ quả (không bắt buộc);
+  // ok: chữ trên nút đồng ý; danger: việc khó hoàn tác, nút màu đỏ và chọn sẵn "Hủy".
+  // Esc, bấm ra ngoài, chuyển trang bằng nút lùi/tới của trình duyệt đều tính là hủy.
+  function ask(
+    title,
+    { note = "", ok = "Đồng ý", cancel: no = "Hủy", danger = false } = {},
+  ) {
+    return new Promise((resolve) => {
+      const dialog = el("dialog", "gc-dialog ask-dialog");
+      dialog.setAttribute("role", "alertdialog");
+      const heading = el("h3", "", title);
+      heading.id = "ask-title";
+      dialog.setAttribute("aria-labelledby", heading.id);
+      dialog.append(heading);
+      if (note) {
+        const text = el("p", "ask-note", note);
+        text.id = "ask-note";
+        dialog.setAttribute("aria-describedby", text.id);
+        dialog.append(text);
+      }
+      const cancel = el("button", "ghost", no);
+      const accept = el("button", danger ? "ghost danger" : "primary", ok);
+      cancel.type = accept.type = "button";
+      let agreed = false;
+      const close = () => dialog.close();
+      cancel.addEventListener("click", close);
+      accept.addEventListener("click", () => {
+        agreed = true;
+        close();
+      });
+      dialog.addEventListener("click", (event) => {
+        if (event.target !== dialog) return;
+        const box = dialog.getBoundingClientRect();
+        const outside =
+          event.clientX < box.left ||
+          event.clientX > box.right ||
+          event.clientY < box.top ||
+          event.clientY > box.bottom;
+        if (outside) close();
+      });
+      window.addEventListener("popstate", close);
+      dialog.addEventListener("close", () => {
+        window.removeEventListener("popstate", close);
+        dialog.remove();
+        resolve(agreed);
+      });
+      const actions = el("div", "actions");
+      actions.append(cancel, accept);
+      dialog.append(actions);
+      document.body.append(dialog);
+      dialog.showModal();
+      (danger ? cancel : accept).focus();
+    });
+  }
+  const askDiscard = (title = "Bỏ các thay đổi chưa lưu?") =>
+    ask(title, {
+      note: "Những gì bạn vừa sửa sẽ mất.",
+      ok: "Bỏ thay đổi",
+      danger: true,
+    });
   // Một ô tooltip chung cho mọi phần tử có data-tip; đặt fixed nên không bị bảng cuộn cắt mất.
   function setupTips() {
     const tip = el("div", "ui-tip");
@@ -1458,7 +1518,9 @@
     if (guild.guildId === guildId) return;
     if (
       unsaved() &&
-      !confirm(`Chuyển sang ${guild.name} và bỏ các thay đổi chưa lưu?`)
+      !(await askDiscard(
+        `Chuyển sang ${guild.name} và bỏ các thay đổi chưa lưu?`,
+      ))
     )
       return;
     await api("/guilds/switch", {
@@ -1532,6 +1594,8 @@
     el,
     api,
     status,
+    ask,
+    askDiscard,
     iconButton,
     rolePicker,
     roleChip,
@@ -1746,24 +1810,29 @@
     $("session-info").textContent = "Trang quản trị";
     tickSession();
   }
+  // Chọn nhầm kênh đông người làm kênh bẫy sẽ phạt cả server: hỏi lại trước khi lưu.
+  async function confirmTrap() {
+    const before = JSON.parse(amSaved).honeypot;
+    const trap = amDraft.honeypot;
+    if (
+      !trap.enabled ||
+      (trap.channelId === before.channelId && before.enabled)
+    )
+      return true;
+    const channel = am.channels.find((item) => item.id === trap.channelId);
+    return ask(`Đặt #${channel?.name || "?"} làm kênh bẫy?`, {
+      note: `Mọi người chat ở đây sẽ bị ${trap.action === "ban" ? "ban" : "xử lý"}, kể cả admin, trừ role được miễn. Hãy chắc chắn đây là kênh trống.`,
+      ok: "Lưu kênh bẫy",
+      danger: true,
+    });
+  }
   async function save() {
+    if (tab === "automod" && !(await confirmTrap())) return;
     const button = $("save");
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     try {
       if (tab === "automod") {
-        const before = JSON.parse(amSaved).honeypot;
-        const trap = amDraft.honeypot;
-        const channel = am.channels.find((item) => item.id === trap.channelId);
-        // Chọn nhầm kênh đông người làm kênh bẫy sẽ phạt cả server: hỏi lại trước khi lưu.
-        if (
-          trap.enabled &&
-          (trap.channelId !== before.channelId || !before.enabled) &&
-          !window.confirm(
-            `Mọi người (trừ role được miễn, kể cả admin) chat ở #${channel?.name || "?"} sẽ bị ${trap.action === "ban" ? "ban" : "xử lý"}. Chắc chắn đây là kênh trống?`,
-          )
-        )
-          return;
         loadAutomod(
           await api("/automod", {
             method: "POST",
@@ -1984,7 +2053,11 @@
       Object.values(modules).some((module) => module.dirty?.()),
     );
   $("logout").addEventListener("click", async () => {
-    if (unsaved() && !confirm("Đăng xuất và bỏ các thay đổi chưa lưu?")) return;
+    if (
+      unsaved() &&
+      !(await askDiscard("Đăng xuất và bỏ các thay đổi chưa lưu?"))
+    )
+      return;
     await api("/logout", { method: "POST", body: "{}" }).catch(() => {});
     data = null;
     perms = null;

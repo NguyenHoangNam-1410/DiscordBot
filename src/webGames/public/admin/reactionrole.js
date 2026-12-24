@@ -4,7 +4,7 @@
 // app.js gọi window.AdminReactionRole(kit).
 window.AdminReactionRole = (kit) => {
   const icon = window.AdminIcon;
-  const { $, el, api, status, rolePicker, roleChip, compose } = kit;
+  const { $, el, api, status, ask, rolePicker, roleChip, compose } = kit;
   const { field, radios } = compose;
   const MODES = [
     ["multi", "Nhiều role"],
@@ -373,12 +373,14 @@ window.AdminReactionRole = (kit) => {
         status(had.live ? "Đã cập nhật bảng." : "Đã đăng bảng vào kênh.", "ok");
     });
   }
-  function removePanel() {
+  async function removePanel() {
     if (
       busy ||
-      !confirm(
-        `Xóa bảng "${current.title}" và tin trên Discord? Role thành viên đã nhận vẫn giữ.`,
-      )
+      !(await ask(`Xóa bảng "${current.title}"?`, {
+        note: "Tin trên Discord cũng bị xóa. Role thành viên đã nhận vẫn giữ.",
+        ok: "Xóa bảng",
+        danger: true,
+      }))
     )
       return;
     run(`/reaction-roles/${current.id}/delete`, {}, () => {
@@ -391,8 +393,8 @@ window.AdminReactionRole = (kit) => {
     const back = el("button", "ghost small", [icon("arrow-left"), "Danh sách"]);
     back.type = "button";
     back.disabled = busy;
-    back.addEventListener("click", () => {
-      if (dirty() && !confirm("Bỏ các thay đổi chưa lưu?")) return;
+    back.addEventListener("click", async () => {
+      if (dirty() && !(await kit.askDiscard())) return;
       close();
     });
     head.append(back, el("h2", "", current.id ? "Sửa bảng" : "Bảng mới"));

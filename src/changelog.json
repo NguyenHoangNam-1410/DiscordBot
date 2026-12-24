@@ -1,5 +1,16 @@
 [
   {
+    "id": "80bbe749-d291-47d3-a21c-5e40f6187fff",
+    "updatedAt": "2026-12-24T12:25:29.734Z",
+    "auditedAt": "2026-12-24T12:25:29.734Z",
+    "title": "Hộp thoại xác nhận mới ở trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Các câu hỏi xác nhận (xóa, hủy, đăng, bỏ thay đổi…) hiện bằng hộp thoại của trang thay cho hộp thoại của trình duyệt, ghi rõ hệ quả và tên thao tác trên nút"
+    ]
+  },
+  {
     "id": "2471874f-2953-4d4d-8781-4c21319cbb56",
     "updatedAt": "2026-12-24T06:03:28.918Z",
     "auditedAt": "2026-12-24T06:03:28.918Z",

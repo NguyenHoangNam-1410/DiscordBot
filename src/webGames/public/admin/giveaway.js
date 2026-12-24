@@ -3,7 +3,7 @@
 // Tab Giveaway của trang quản trị. app.js gọi window.AdminGiveaway(kit) với các hàm dùng chung.
 window.AdminGiveaway = (kit) => {
   const icon = window.AdminIcon;
-  const { $, el, api, status, rolePicker, roleChip, fold } = kit;
+  const { $, el, api, status, ask, rolePicker, roleChip, fold } = kit;
   const LIMITS = {
     title: 255,
     content: 700,
@@ -364,8 +364,8 @@ window.AdminGiveaway = (kit) => {
     body.replaceChildren();
     const back = el("button", "ghost small", [icon("arrow-left"), "Danh sách"]);
     back.type = "button";
-    back.addEventListener("click", () => {
-      if (dirty() && !confirm("Bỏ các thay đổi chưa lưu?")) return;
+    back.addEventListener("click", async () => {
+      if (dirty() && !(await kit.askDiscard())) return;
       close();
     });
     const head = el("div", "ga-head");
@@ -849,12 +849,14 @@ window.AdminGiveaway = (kit) => {
 
   function actions() {
     const bar = el("div", "ga-actions ga-bar");
-    const button = (text, kind, handler) => {
+    // question(): hỏi xác nhận trước khi chạy handler; trả về false thì thôi.
+    const button = (text, kind, handler, question = null) => {
       const node = el("button", kind, text);
       node.type = "button";
       node.disabled = busy;
       // Đang chờ máy chủ: khóa cả thanh, nút vừa bấm hiện con trỏ chờ.
       node.addEventListener("click", async (event) => {
+        if (question && !(await question())) return;
         const started = !busy;
         const result = handler(event);
         if (started && busy) {
@@ -879,41 +881,60 @@ window.AdminGiveaway = (kit) => {
       save.disabled = busy || (current.id && !dirty());
     }
     if (state === "draft")
-      button([icon("rocket"), "Bắt đầu ngay"], "primary go", async () => {
-        const channel = channelItems().find(
-          (item) => item.id === draft.channelId,
-        );
-        if (
-          !confirm(
-            `Đăng giveaway vào ${channel ? "#" + channel.name : "kênh đã chọn"} và ping role đề cập ngay bây giờ?`,
-          )
-        )
-          return;
-        if (dirty() || !current.id) {
-          if (!(await saveDraft({ quiet: true }))) return;
-        }
-        await act("start", "Đã bắt đầu giveaway.");
-      });
+      button(
+        [icon("rocket"), "Bắt đầu ngay"],
+        "primary go",
+        async () => {
+          if (dirty() || !current.id) {
+            if (!(await saveDraft({ quiet: true }))) return;
+          }
+          await act("start", "Đã bắt đầu giveaway.");
+        },
+        () => {
+          const channel = channelItems().find(
+            (item) => item.id === draft.channelId,
+          );
+          return ask("Bắt đầu giveaway ngay?", {
+            note: `Đăng vào ${channel ? "#" + channel.name : "kênh đã chọn"} và ping role đề cập.`,
+            ok: "Bắt đầu",
+          });
+        },
+      );
     if (state === "running") {
-      button("Kết thúc ngay", "ghost", async () => {
-        if (dirty()) return status("Hãy lưu thay đổi trước.", "error");
-        if (confirm("Kết thúc ngay và công bố người thắng?"))
-          await act("end", "Đã kết thúc và công bố kết quả.");
-      });
-      button("Hủy giveaway", "ghost danger", async () => {
-        if (
-          confirm(
-            "Hủy giveaway này? Không ai thắng, hộp giveaway chuyển sang Đã hủy.",
-          )
-        )
-          await act("cancel", "Đã hủy giveaway.");
-      });
+      button(
+        "Kết thúc ngay",
+        "ghost",
+        () => act("end", "Đã kết thúc và công bố kết quả."),
+        () => {
+          if (dirty()) return status("Hãy lưu thay đổi trước.", "error");
+          return ask("Kết thúc giveaway ngay?", {
+            note: "Bot chọn và công bố người thắng luôn.",
+            ok: "Kết thúc",
+            danger: true,
+          });
+        },
+      );
+      button(
+        "Hủy giveaway",
+        "ghost danger",
+        () => act("cancel", "Đã hủy giveaway."),
+        () =>
+          // Nút "Hủy" của hộp thoại dễ nhầm với hủy giveaway nên nút đồng ý ghi rõ.
+          ask("Hủy giveaway này?", {
+            note: "Không ai thắng, hộp giveaway chuyển sang Đã hủy.",
+            ok: "Hủy giveaway",
+            cancel: "Quay lại",
+            danger: true,
+          }),
+      );
     }
     if (state === "draft" && current.id)
-      button("Xóa nháp", "ghost danger", async () => {
-        if (confirm("Xóa giveaway nháp này?"))
-          await act("cancel", "Đã xóa nháp.");
-      });
+      button(
+        "Xóa nháp",
+        "ghost danger",
+        () => act("cancel", "Đã xóa nháp."),
+        () => ask("Xóa giveaway nháp này?", { ok: "Xóa nháp", danger: true }),
+      );
     if (state === "ended") {
       const count = el("input", "am-number");
       count.type = "number";
@@ -922,16 +943,19 @@ window.AdminGiveaway = (kit) => {
       count.value = current.winners || 1;
       count.setAttribute("aria-label", "Số người reroll");
       bar.append(el("span", "muted", "Reroll"), count);
-      button([icon("refresh-cw"), "Reroll"], "primary", async () => {
-        if (
-          confirm(
-            `Chọn thêm ${count.value} người thắng mới (không trùng người đã thắng)?`,
-          )
-        )
-          await act("reroll", "Đã reroll, kết quả đăng ở kênh giveaway.", {
+      button(
+        [icon("refresh-cw"), "Reroll"],
+        "primary",
+        () =>
+          act("reroll", "Đã reroll, kết quả đăng ở kênh giveaway.", {
             count: Number(count.value),
-          });
-      });
+          }),
+        () =>
+          ask(`Chọn thêm ${count.value} người thắng mới?`, {
+            note: "Không trùng người đã thắng. Kết quả đăng ở kênh giveaway.",
+            ok: "Reroll",
+          }),
+      );
     }
     return bar;
   }

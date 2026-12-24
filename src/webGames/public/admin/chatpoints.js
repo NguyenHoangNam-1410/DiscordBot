@@ -6,7 +6,7 @@
 window.AdminChatPoints = (kit) => {
   const icon = window.AdminIcon;
   const { $, el, api, status, rolePicker, roleChip, ui, compose, fold } = kit;
-  const { iconButton } = kit;
+  const { iconButton, ask } = kit;
   const { field, radios } = compose;
   const VIEWS = [
     ["overview", "chart-column", "Tổng quan"],
@@ -453,11 +453,13 @@ window.AdminChatPoints = (kit) => {
       const actions = el("div", "ga-actions");
       actions.append(
         el("span", "muted", `Đã cộng ${number(total)} điểm voice.`),
-        button("Gỡ hết điểm voice", "ghost small danger", () => {
+        button("Gỡ hết điểm voice", "ghost small danger", async () => {
           if (
-            !confirm(
-              `Trừ ${number(total)} điểm voice khỏi tổng điểm của mọi người? Role đã nhận vẫn giữ.`,
-            )
+            !(await ask("Gỡ hết điểm voice?", {
+              note: `Trừ ${number(total)} điểm voice khỏi tổng điểm của mọi người. Role đã nhận vẫn giữ.`,
+              ok: "Gỡ điểm voice",
+              danger: true,
+            }))
           )
             return;
           run("/clear-voice", {}, async ({ result }) => {
