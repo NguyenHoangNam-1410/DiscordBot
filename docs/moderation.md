@@ -19,6 +19,8 @@ Lệnh chữ, luôn bật (không phụ thuộc `ENABLE_MESSAGE_COMMANDS`). Ai �
 
 **An toàn:** không xử lý chính mình, bot, chủ server và chủ bot. Role cao nhất của người dùng lệnh phải cao hơn mục tiêu; chủ bot và chủ server bỏ qua điều kiện này. Role của bot luôn phải cao hơn mục tiêu.
 
+**Xóa tin hàng loạt** (`/xoatin soluong:<1–500>`, quyền `mod.purge`): bot chọn các tin mới nhất của kênh, hiện tin đầu và tin cuối cho riêng người gõ, bấm xác nhận trong 5 phút mới xóa. Chỉ xóa đúng những tin đã chọn, tin gửi sau đó không bị ảnh hưởng. Giữ lại tin ghim. Discord không cho xóa hàng loạt tin quá 14 ngày. Bot cần quyền Xem kênh, Đọc lịch sử tin nhắn và Quản lý tin nhắn. Nhật ký ghi người ra lệnh.
+
 **Trả role và áp lại mute khi vào lại server** cần `MODERATION_MEMBER_EVENTS=true` và Server Members Intent bật trong Developer Portal. Không bật thì role vẫn được lưu, nhưng không tự trả. Mute hết hạn vẫn tự gỡ sau khi bot khởi động lại (lưu trong `moderation_mutes`).
 
-Kiểm tra: `node scripts/test-moderation.js`.
+Kiểm tra: `node scripts/test-moderation.js`, `node scripts/test-purge.js`.

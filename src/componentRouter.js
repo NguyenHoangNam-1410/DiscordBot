@@ -54,6 +54,12 @@ const { handleStore, handleBag } = require("./services/hardcoreInventoryView");
 const ROUTES = Object.freeze([
   {
     kind: "button",
+    prefix: "xoatin:",
+    handle: (interaction) =>
+      require("./commands/xoatin").handleButton(interaction),
+  },
+  {
+    kind: "button",
     prefix: "giveaway:",
     handle: (interaction) =>
       require("./giveaway/service").giveaways().handleButton(interaction),

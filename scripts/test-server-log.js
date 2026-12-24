@@ -547,6 +547,23 @@ function testChannelAndBulk() {
   assert.equal(sent.length, 2);
   assert.match(sent[1].embed.fields[0].value, /mod/);
 
+  // /xoatin: ghi người ra lệnh thật, bỏ bản audit mang tên bot; mod log có một dòng tổng.
+  {
+    const one = setupLog();
+    const purge = {
+      guildId: GUILD,
+      channelId: C.general,
+      moderator: user(MOD, "mod"),
+    };
+    one.log.beforePurge(purge);
+    one.log.onBulkDelete(bulk, { id: C.general, guildId: GUILD });
+    assert.equal(one.sent.length, 1);
+    assert.ok(one.sent[0].embed.fields[0].value.includes(MOD));
+    one.log.onPurge({ ...purge, count: 1 });
+    assert.equal(one.sent[1].channelId, C.modlog);
+    assert.match(one.sent[1].embed.description, /Xóa tin hàng loạt/);
+  }
+
   // Kênh: đi chung mod log.
   log.onAuditLogEntry(entry(AuditLogEvent.ChannelCreate), guild);
   assert.equal(sent[2].channelId, C.modlog);
