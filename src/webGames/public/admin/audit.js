@@ -11,6 +11,7 @@ window.AdminAudit = (kit) => {
   ];
   const SHORT = 90;
   const fresh = () => ({ user: "", section: "", range: "30" });
+  const link = kit.urlState("audit");
   let query = fresh();
   let view = null;
   let rows = [];
@@ -34,6 +35,7 @@ window.AdminAudit = (kit) => {
   }
   function set(patch) {
     query = { ...query, ...patch };
+    link.write(query, fresh());
     load();
   }
   const nameOf = (id) => view.people[id]?.name || "Tài khoản đã xóa";
@@ -203,7 +205,16 @@ window.AdminAudit = (kit) => {
     if (focused) body.querySelector(`[name="${CSS.escape(focused)}"]`)?.focus();
   }
   return {
-    show: () => load(),
+    show() {
+      query =
+        link.read(fresh(), {
+          user: /^\d{17,20}$/,
+          section: /^[\w-]+$/,
+          range: RANGES,
+        }) || query;
+      link.write(query, fresh(), true);
+      return load();
+    },
     reset() {
       ticket++;
       query = fresh();

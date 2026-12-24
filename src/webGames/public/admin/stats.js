@@ -31,6 +31,23 @@ window.AdminStats = (kit) => {
     user: "",
     key: "",
   });
+  const link = kit.urlState("emoji");
+  // Trên URL, ô tìm là "q" cạnh các bộ lọc.
+  const base = () => ({ ...fresh(), q: "" });
+  const saveUrl = (replace) =>
+    link.write({ ...q, q: search.trim() }, base(), replace);
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const ID = /^\d{17,20}$/;
+  const RULES = {
+    type: /^(emoji|sticker)$/,
+    range: RANGES,
+    from: DAY,
+    to: DAY,
+    kind: KINDS,
+    source: /^(message|reaction)$/,
+    order: /^(most|least)$/,
+    user: ID,
+  };
   let q = fresh();
   let data = null;
   let shown = PAGE;
@@ -63,6 +80,7 @@ window.AdminStats = (kit) => {
     q = { ...q, ...patch };
     shown = PAGE;
     if (patch.range) ui.shareRange(patch.range);
+    saveUrl();
     load();
   }
 
@@ -326,6 +344,7 @@ window.AdminStats = (kit) => {
     find.value = search;
     find.addEventListener("input", () => {
       search = find.value;
+      saveUrl(true);
       shown = PAGE;
       renderList(list, more);
     });
@@ -512,12 +531,26 @@ window.AdminStats = (kit) => {
 
   return {
     async show() {
-      const range =
-        q.range === "custom" ? q.range : ui.pickRange(RANGES, q.range);
-      if (!data || range !== q.range) {
-        q = { ...q, range };
-        await load();
-      } else render();
+      const { q: word, ...next } = ui.openQuery(
+        link,
+        { ...q, q: search },
+        base(),
+        RULES,
+      );
+      // Link thiếu ngày hoặc ghép bộ lọc không đi cùng nhau: bỏ phần không dùng được.
+      if (next.range === "custom" && !(next.from && next.to))
+        next.range = fresh().range;
+      if (next.range !== "custom") next.from = next.to = "";
+      if (next.type === "sticker") {
+        next.source = "";
+        if (next.kind === "unicode") next.kind = "";
+      }
+      const same = JSON.stringify(next) === JSON.stringify(q);
+      q = next;
+      search = word;
+      saveUrl(true);
+      if (data && same) render();
+      else await load();
     },
     reset() {
       q = fresh();

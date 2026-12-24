@@ -1,5 +1,39 @@
 [
   {
+    "id": "e00fcbd3-9035-4c92-a17d-740669f11ff9",
+    "updatedAt": "2026-12-24T01:49:10.034Z",
+    "auditedAt": "2026-12-24T01:49:10.034Z",
+    "title": "Lấy lại số tin nhắn cũ cho Thống kê",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang Thống kê hoạt động có thêm biểu đồ tin nhắn mỗi ngày",
+      "Admin bấm Lấy số tin cũ để lấp số tin của những ngày trước khi bot bắt đầu ghi (số gần đúng, tối đa 180 ngày)"
+    ]
+  },
+  {
+    "id": "541f3a08-eadb-4f3f-88ff-5933f491a498",
+    "updatedAt": "2026-12-24T01:47:57.451Z",
+    "auditedAt": "2026-12-24T01:47:57.451Z",
+    "title": "Nhận đủ sự kiện boost",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Nâng cấp thư viện Discord: bot không còn bỏ sót lượt boost hoặc ngừng boost trong một số trường hợp"
+    ]
+  },
+  {
+    "id": "62aae5df-3b43-4ed8-9bfe-3292837a08e0",
+    "updatedAt": "2026-12-23T09:27:36.171Z",
+    "auditedAt": "2026-12-23T09:27:36.171Z",
+    "title": "Bộ lọc trên admin web nằm trong URL",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Bộ lọc, ô tìm và tab con trên admin web được ghi vào địa chỉ trang: gửi link, tải lại hoặc bấm Quay lại đều giữ đúng những gì đang xem"
+    ]
+  },
+  {
     "id": "4f84ca64-e8b4-4066-94c8-2bc2ee002c6d",
     "updatedAt": "2026-12-23T09:20:24.128Z",
     "auditedAt": "2026-12-23T09:20:24.128Z",

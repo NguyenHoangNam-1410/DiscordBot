@@ -709,6 +709,20 @@ window.AdminStatsUi = ({ $, el }) => {
       options.some(([key]) => key === sharedRange && key !== "custom")
         ? sharedRange
         : current,
+    // Bộ lọc lúc mở một trang con: theo URL nếu có, không thì bộ lọc đang có và khoảng đang chia sẻ.
+    openQuery(link, current, defaults, rules) {
+      const asked = link.read(defaults, rules);
+      if (asked) sharedRange = asked.range;
+      const query = asked || {
+        ...current,
+        range:
+          current.range === "custom"
+            ? "custom"
+            : this.pickRange(rules.range, current.range),
+      };
+      link.write(query, defaults, true);
+      return query;
+    },
     resetRange() {
       sharedRange = null;
     },

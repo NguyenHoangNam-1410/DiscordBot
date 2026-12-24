@@ -87,6 +87,21 @@ window.AdminGameConfig = (kit) => {
   let query = "";
   let gameQuery = "";
   let gameFilter = "all";
+  const link = kit.urlState("commands");
+  // q: ô tìm chung; game và status: ô tìm, bộ lọc riêng của tab Trò chơi.
+  const BASE = { q: "", game: "", status: "all" };
+  const saveUrl = (replace) =>
+    link.write(
+      {
+        q: query.trim(),
+        ...(view === "games" && {
+          game: gameQuery.trim(),
+          status: gameFilter,
+        }),
+      },
+      BASE,
+      replace,
+    );
   let openGame = null;
   let picked = new Set();
   let details = new Set(); // mục đang mở phần giải thích
@@ -834,6 +849,7 @@ window.AdminGameConfig = (kit) => {
     search.setAttribute("aria-label", "Tìm game");
     search.addEventListener("input", () => {
       gameQuery = search.value;
+      saveUrl(true);
       render();
     });
     tools.append(search);
@@ -850,6 +866,7 @@ window.AdminGameConfig = (kit) => {
         gameFilter === key ? "chip active" : "chip",
         () => {
           gameFilter = key;
+          saveUrl();
           render();
         },
         `filter-${key}`,
@@ -1420,6 +1437,7 @@ window.AdminGameConfig = (kit) => {
     query = "";
     if (shell) shell.search.value = "";
     setPath(view, replace);
+    saveUrl(true);
     render();
   }
   function build() {
@@ -1431,14 +1449,17 @@ window.AdminGameConfig = (kit) => {
     search.placeholder = "Tìm cấu hình… (phím /)";
     search.setAttribute("aria-label", "Tìm cấu hình");
     search.autocomplete = "off";
+    search.value = query;
     search.addEventListener("input", () => {
       query = search.value;
+      saveUrl(true);
       render();
     });
     search.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || !query) return;
       event.preventDefault();
       search.value = query = "";
+      saveUrl(true);
       render();
     });
     const tabs = el("div", "filters gc-tabs");
@@ -1577,7 +1598,17 @@ window.AdminGameConfig = (kit) => {
   return {
     async show(sub) {
       if (VIEW_LABEL[sub]) view = sub;
+      const asked = link.read(BASE, { status: /^(all|paused|custom)$/ });
+      if (asked) {
+        query = asked.q;
+        if (shell) shell.search.value = query;
+        if (view === "games") {
+          gameQuery = asked.game;
+          gameFilter = asked.status;
+        }
+      }
       setPath(view, true);
+      saveUrl(true);
       if (!data) {
         const [config, commands] = await Promise.all([
           api("/game-config"),

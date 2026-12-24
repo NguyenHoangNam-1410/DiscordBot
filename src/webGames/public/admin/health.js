@@ -9,6 +9,8 @@ window.AdminHealth = (kit) => {
     ["7d", "7 ngày"],
     ["30d", "30 ngày"],
   ];
+  const link = kit.urlState("health");
+  const BASE = { range: "24h" };
   const STATES = ["Ổn định", "Cần chú ý", "Nghiêm trọng"];
   const decimal = (value, digits = 0) =>
     Number(value).toLocaleString("vi-VN", { maximumFractionDigits: digits });
@@ -166,6 +168,7 @@ window.AdminHealth = (kit) => {
         range,
         (value) => {
           range = value;
+          link.write({ range }, BASE);
           load();
         },
         "24h",
@@ -214,7 +217,12 @@ window.AdminHealth = (kit) => {
     }, 150);
   });
   return {
-    show: load,
+    show() {
+      const asked = link.read(BASE, { range: RANGES });
+      if (asked) range = asked.range;
+      link.write({ range }, BASE, true);
+      return load();
+    },
     reset() {
       data = null;
       range = "24h";

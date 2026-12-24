@@ -219,6 +219,97 @@ async function testSessionsAndPrune() {
   clock = Date.UTC(2026, 11, 19, 13, 30);
 }
 
+async function testHistory() {
+  const { createMessageHistory } = require("../src/activityStats/history");
+  const store = createActivityStore(db);
+  const calls = [];
+  let answer = () => ({ totalResults: 7, doingDeepHistoricalIndex: false });
+  const old = {
+    id: "100000000000000008",
+    createdTimestamp: Date.UTC(2026, 11, 16, 3),
+    searchMessages: async (options) => {
+      calls.push(options);
+      return answer(options);
+    },
+  };
+  store.write([
+    {
+      guildId: old.id,
+      day: "2026-12-19",
+      hour: 1,
+      channelId: CH.chat,
+      userId: A,
+      messages: 4,
+    },
+  ]);
+  const errors = [];
+  const history = createMessageHistory({
+    store,
+    now,
+    gapMs: 0,
+    onError: (error) => errors.push(error),
+  });
+  assert.equal(history.view(old).missing, 3, "từ ngày tạo server 16 đến 18");
+  history.start(old);
+  history.start(old); // bấm hai lần chỉ chạy một
+  assert.equal(history.view(old).running, true);
+  await history.finished(old.id);
+  assert.equal(calls.length, 3);
+  // Ngày 18/12 giờ Việt Nam = 17:00 UTC hôm trước, hai đầu không tính.
+  const msOf = (id) => Number(BigInt(id) >> 22n) + 1_420_070_400_000;
+  assert.equal(msOf(calls[0].minId), Date.UTC(2026, 11, 17, 17) - 1);
+  assert.equal(msOf(calls[0].maxId), Date.UTC(2026, 11, 18, 17));
+  assert.deepEqual(calls[0].authorTypes, ["user"]);
+  assert.deepEqual(history.view(old), {
+    missing: 0,
+    running: false,
+    done: 3,
+    total: 3,
+    error: null,
+  });
+  const service = createActivityService({ store, now });
+  const report = service.report(old, { range: "7d" });
+  assert.equal(report.series.at(-2).pastMessages, 7);
+  assert.equal(report.series.at(-1).pastMessages, null, "ngày bot tự đếm");
+  assert.equal(report.series.at(-1).messages, 4);
+  assert.equal(report.since, "2026-12-19", "không đổi ngày bắt đầu ghi");
+  assert.equal(
+    service.report(old, { range: "7d", channelId: CH.chat }).series.at(-2)
+      .pastMessages,
+    null,
+    "lọc kênh thì không có số cũ",
+  );
+
+  // Đang lập chỉ mục hoặc thiếu quyền: báo lỗi, không lưu số sai; lần sau lấy tiếp.
+  const other = { ...old, id: "100000000000000007" };
+  answer = () => ({ totalResults: 1, doingDeepHistoricalIndex: true });
+  history.start(other);
+  await history.finished(other.id);
+  assert.match(history.view(other).error, /lập chỉ mục/);
+  assert.equal(history.view(other).missing, 3);
+  answer = () => {
+    throw Object.assign(new Error("Missing Access"), { code: 50001 });
+  };
+  history.start(other);
+  await history.finished(other.id);
+  assert.match(history.view(other).error, /Đọc lịch sử tin nhắn/);
+  assert.equal(errors.length, 2);
+  answer = () => ({ totalResults: 2, doingDeepHistoricalIndex: false });
+  history.start(other);
+  await history.finished(other.id);
+  assert.equal(history.view(other).error, null);
+  assert.equal(
+    store.pastMessages(other.id, "2026-12-01", "2026-12-31").length,
+    3,
+  );
+  store.savePastMessages(other.id, "2026-01-01", 5);
+  store.prune(clock);
+  assert.equal(
+    store.pastMessages(other.id, "2026-01-01", "2026-01-01").length,
+    0,
+  );
+}
+
 async function testCommandAndWeb(service) {
   const replies = [];
   const interaction = (options = {}) => ({
@@ -292,6 +383,23 @@ async function testCommandAndWeb(service) {
     const json = await response.json();
     assert.equal(json.metric, "voice");
     assert.equal(json.channel.name, "phòng-họp");
+    assert.equal(json.history.running, false);
+    guild.searchMessages = async () => ({ totalResults: 3 });
+    const fetchPast = (headers) =>
+      fetch(origin + "/api/admin/stats/activity/history", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: origin,
+          ...headers,
+        },
+        body: "{}",
+      });
+    assert.equal((await fetchPast({})).status, 401);
+    response = await fetchPast({ Cookie: cookie });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).running, true);
+    service.history.stop();
     response = await fetch(origin + "/api/admin/stats/activity?metric=x", {
       headers: { Cookie: cookie },
     });
@@ -304,6 +412,7 @@ async function testCommandAndWeb(service) {
 (async () => {
   const service = await testTracking();
   await testSessionsAndPrune();
+  await testHistory();
   await testCommandAndWeb(service);
   console.log("activity stats tests passed");
 })().catch((error) => {

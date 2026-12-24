@@ -23,21 +23,23 @@ window.AdminPointsMembers = (ctx) => {
   let board = null;
   let history = null;
   let query = "";
+  let page = 1;
   let ticket = 0;
   let drawer = null; // { userId, body, foot } của ngăn đang mở
 
   const nameOf = (row) => row.person?.name || `Đã rời server · ${row.userId}`;
   const signed = (value) => (value > 0 ? "+" : "") + number(value);
 
-  async function loadBoard(page = 1) {
+  async function loadBoard(next = 1) {
+    page = next;
     const mine = ++ticket;
     const params = new URLSearchParams(
       query.trim() ? { q: query.trim() } : { page },
     );
     try {
-      const next = await api("/chat-points/members?" + params);
+      const result = await api("/chat-points/members?" + params);
       if (mine !== ticket) return;
-      board = next;
+      board = result;
     } catch (error) {
       status(error.message, "error");
     }
@@ -67,6 +69,8 @@ window.AdminPointsMembers = (ctx) => {
     search.value = query;
     search.addEventListener("input", () => {
       query = search.value;
+      page = 1;
+      ctx.saveUrl(true);
       clearTimeout(typing);
       typing = setTimeout(() => loadBoard(), 350);
     });
@@ -127,8 +131,13 @@ window.AdminPointsMembers = (ctx) => {
     box.append(list);
     if (board.pages > 1) {
       const pager = el("div", "ga-actions");
-      const step = (label, page, off) => {
-        const node = button(label, "ghost small", () => loadBoard(page), off);
+      const step = (label, to, off) => {
+        const go = () => {
+          const loaded = loadBoard(to);
+          ctx.saveUrl();
+          return loaded;
+        };
+        const node = button(label, "ghost small", go, off);
         pager.append(node);
       };
       step([icon("arrow-left"), "Trước"], board.page - 1, board.page <= 1);
@@ -452,8 +461,16 @@ window.AdminPointsMembers = (ctx) => {
 
   return {
     view: () => [boardCard(), historyCard(), ctx.resets.card()],
+    query: () => ({
+      q: query.trim(),
+      page: query.trim() ? "" : String(page),
+    }),
+    setQuery(asked) {
+      query = asked.q;
+      page = Number(asked.page);
+    },
     load() {
-      loadBoard(board?.page);
+      loadBoard(page);
       loadHistory();
       ctx.resets.load();
     },

@@ -22,6 +22,8 @@ window.AdminMembers = (kit) => {
     ["all", "Toàn bộ"],
   ];
   let data = null;
+  const link = kit.urlState("members");
+  const BASE = { range: "30d" };
   let range = "30d";
   let loading = 0;
 
@@ -282,6 +284,7 @@ window.AdminMembers = (kit) => {
   function setRange(value) {
     range = value;
     ui.shareRange(value);
+    link.write({ range }, BASE);
     load();
   }
   const filters = () =>
@@ -384,7 +387,9 @@ window.AdminMembers = (kit) => {
 
   return {
     async show() {
-      const next = ui.pickRange(RANGES, range);
+      const { range: next } = ui.openQuery(link, { range }, BASE, {
+        range: RANGES,
+      });
       if (!data || next !== range) {
         range = next;
         await load();
