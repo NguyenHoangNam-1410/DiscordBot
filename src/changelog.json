@@ -1,5 +1,17 @@
 [
   {
+    "id": "98f6ad86-7565-450a-9e77-e9d4ac8317c5",
+    "updatedAt": "2026-12-24T04:29:46.836Z",
+    "auditedAt": "2026-12-24T04:29:46.836Z",
+    "title": "Font mới cho trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Trang quản trị dùng font Be Vietnam Pro cho chữ và Inter cho số, hiển thị giống nhau trên mọi máy",
+      "Sửa nút gạt bị khóa hiện thêm ô vuông mờ đè lên"
+    ]
+  },
+  {
     "id": "6a2852e8-367e-40fa-aa52-cfc4820a54a3",
     "updatedAt": "2026-12-24T03:30:01.188Z",
     "auditedAt": "2026-12-24T03:30:01.188Z",
