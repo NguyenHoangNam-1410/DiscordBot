@@ -74,8 +74,10 @@ function permissionRows(guild, grants, above) {
   });
 }
 
-const moderationRows = (guild, muteRoleId) => [
+const moderationRows = (guild, muteRoleId, defaults) => [
   ["mute", "Role mute", namesOf(guild).role(muteRoleId)],
+  ["defaultMute", "Thời gian mute mặc định", defaults.mute],
+  ["banDays", "Xóa tin khi ban", `${defaults.banDays} ngày`],
 ];
 
 function automodRows(guild, config) {

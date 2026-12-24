@@ -171,6 +171,7 @@ function createAutomod({
       moderator: guild.members.me,
       targetId: message.author.id,
       reason,
+      deleteDays: 7,
     };
     try {
       if (action === "mute") ctx.duration = parseDuration(settings.duration);

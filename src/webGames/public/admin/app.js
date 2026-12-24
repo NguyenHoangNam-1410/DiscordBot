@@ -613,8 +613,61 @@
   }
   let mod = null,
     modSaved = null,
-    modDraft = null;
-  const modChangedCount = () => (mod && modDraft !== modSaved ? 1 : 0);
+    modDraft = null,
+    modDefaults = null; // bản nháp của mod.defaults
+  const muteTimeChanged = () => modDefaults.mute !== mod.defaults.mute;
+  const banDaysChanged = () => modDefaults.banDays !== mod.defaults.banDays;
+  const modChangedCount = () =>
+    mod
+      ? [modChanged(), muteTimeChanged(), banDaysChanged()].filter(Boolean)
+          .length
+      : 0;
+  function modDefaultsCard() {
+    const card = el("section", "perm");
+    const mark = () => {
+      card.classList.toggle("changed", muteTimeChanged() || banDaysChanged());
+      updateBars();
+    };
+    const head = el("div", "perm-head");
+    head.append(el("div", "perm-title", "Giá trị mặc định"));
+    const muteRow = el("label", "log-row");
+    const time = el("input", "am-duration");
+    time.value = modDefaults.mute;
+    time.placeholder = "2h, 30m, 1d…";
+    time.maxLength = 40;
+    time.disabled = !mod.canEdit;
+    time.addEventListener("input", () => {
+      modDefaults.mute = time.value.trim();
+      mark();
+    });
+    muteRow.append(el("span", "", "Mute khi không ghi thời gian"), time);
+    const banRow = el("label", "log-row");
+    const days = el("select", "log-select am-action");
+    for (let n = 0; n <= 7; n++) {
+      const option = el("option", "", n ? `${n} ngày gần nhất` : "Không xóa");
+      option.value = n;
+      days.append(option);
+    }
+    days.value = modDefaults.banDays;
+    days.disabled = !mod.canEdit;
+    days.addEventListener("change", () => {
+      modDefaults.banDays = Number(days.value);
+      mark();
+    });
+    banRow.append(el("span", "", "Xóa tin khi !ban / !hardban"), days);
+    card.append(
+      head,
+      el(
+        "p",
+        "muted",
+        "Thời gian viết như 2h10m, 1d (d ngày, h giờ, m phút). Automod dùng cài đặt riêng.",
+      ),
+      muteRow,
+      banRow,
+    );
+    mark();
+    return card;
+  }
   function renderMod() {
     if (!mod) return;
     const body = $("mod-body");
@@ -655,7 +708,7 @@
         }),
       );
     if (modChanged()) card.classList.add("changed");
-    body.append(card);
+    body.append(card, modDefaultsCard());
     const events = el(
       "p",
       "muted",
@@ -1260,6 +1313,7 @@
     mod = view;
     modSaved = view.muteRoleId || null;
     modDraft = modSaved;
+    modDefaults = { ...view.defaults };
     $("mod-readonly").hidden = view.canEdit;
     renderMod();
   }
@@ -1499,6 +1553,7 @@
   const MODULES = {
     login: [["login"], () => window.AdminLogin(kit)],
     home: [["home"], () => window.AdminHome({ ...kit, pageLink })],
+    mod: [["stats-ui", "moderation"], () => window.AdminModeration(withUi())],
     audit: [["stats-ui", "audit"], () => window.AdminAudit(withUi())],
     health: [["stats-ui", "health"], () => window.AdminHealth(withUi())],
     commands: [
@@ -1732,7 +1787,10 @@
         loadMod(
           await api("/moderation", {
             method: "POST",
-            body: JSON.stringify({ muteRoleId: modDraft }),
+            body: JSON.stringify({
+              muteRoleId: modDraft,
+              defaults: modDefaults,
+            }),
           }),
         );
         status("Đã lưu thành công", "ok");
@@ -1876,6 +1934,7 @@
     }
     if (tab === "mod") {
       modDraft = modSaved;
+      modDefaults = { ...mod.defaults };
       renderMod();
       return;
     }

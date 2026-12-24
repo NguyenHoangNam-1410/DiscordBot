@@ -4382,3 +4382,46 @@ select.st-select {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- Kiểm duyệt: đang bị mute, lịch sử xử lý ----------------------------- */
+.mo-heading {
+  margin: var(--space-20) 0 var(--space-10);
+  font-size: var(--fs-body);
+}
+#mod-history {
+  margin-top: var(--space-20);
+}
+.mo-mute {
+  align-items: center;
+}
+.mo-note {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+.mo-kind {
+  padding: var(--space-2) var(--space-6);
+  border-radius: 6px;
+  background: var(--panel-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.mo-person {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.mo-person:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.mo-active {
+  margin-bottom: var(--space-12);
+}

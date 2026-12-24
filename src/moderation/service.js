@@ -2,11 +2,10 @@
 
 // Lõi xử lý ban/kick/mute. Không phụ thuộc kiểu lệnh (prefix/slash), nên lệnh sau này dùng lại được.
 const permissions = require("../services/permissionService");
-const { addDuration } = require("../utils/duration");
+const { addDuration, parseDuration } = require("../utils/duration");
 
-const BAN_DELETE_SECONDS = 7 * 24 * 60 * 60; // Discord chỉ cho xóa tối đa 7 ngày tin nhắn.
+const DAY_SECONDS = 24 * 60 * 60;
 const AUDIT_REASON_MAX = 512;
-const DEFAULT_MUTE = Object.freeze({ h: 2 });
 
 class ModerationError extends Error {
   constructor(code, message) {
@@ -79,6 +78,8 @@ function createModeration({ store, logger = null, now = Date.now }) {
 
   async function ban(ctx, action) {
     const { guild, moderator, targetId, reason } = ctx;
+    // Automod truyền deleteDays riêng; lệnh của người thì theo cài đặt của server.
+    const deleteDays = ctx.deleteDays ?? store.defaults(guild.id).banDays;
     const member = await fetchMember(guild, targetId);
     checkTarget(guild, moderator, targetId, member);
     const existing = await guild.bans.fetch(targetId).catch(() => null);
@@ -96,7 +97,7 @@ function createModeration({ store, logger = null, now = Date.now }) {
         );
     }
     await guild.bans.create(targetId, {
-      deleteMessageSeconds: action === "softban" ? 0 : BAN_DELETE_SECONDS,
+      deleteMessageSeconds: action === "softban" ? 0 : deleteDays * DAY_SECONDS,
       reason: auditReason(moderator, reason),
     });
     return { member };
@@ -137,7 +138,9 @@ function createModeration({ store, logger = null, now = Date.now }) {
     return role;
   }
   async function mute(ctx, kind) {
-    const { guild, moderator, targetId, reason, duration } = ctx;
+    const { guild, moderator, targetId, reason } = ctx;
+    const duration =
+      ctx.duration || parseDuration(store.defaults(guild.id).mute);
     const role = muteRoleOf(guild);
     const member = await fetchMember(guild, targetId);
     if (!member) fail("NOT_MEMBER", "Người này không ở trong server.");
@@ -148,7 +151,7 @@ function createModeration({ store, logger = null, now = Date.now }) {
         "ALREADY_MUTED",
         `Người này đang bị ${current.kind} tới <t:${Math.floor(current.expires_at / 1000)}:f>. Dùng \`unmute\` trước.`,
       );
-    const expiresAt = addDuration(now(), duration || DEFAULT_MUTE);
+    const expiresAt = addDuration(now(), duration);
     const audit = auditReason(moderator, reason);
     let saved = [];
     if (kind === "hardmute") {
@@ -170,7 +173,7 @@ function createModeration({ store, logger = null, now = Date.now }) {
       now: now(),
     });
     schedule();
-    return { member, expiresAt, removedRoles: saved.length };
+    return { member, expiresAt, duration, removedRoles: saved.length };
   }
   // Gỡ mute: trả role đã cất (hardmute), bỏ role mute. Role đã bị xóa hoặc cao hơn bot thì bỏ qua.
   async function release(guild, mute, reasonText) {
@@ -389,6 +392,4 @@ function createModeration({ store, logger = null, now = Date.now }) {
 module.exports = {
   createModeration,
   ModerationError,
-  BAN_DELETE_SECONDS,
-  DEFAULT_MUTE,
 };

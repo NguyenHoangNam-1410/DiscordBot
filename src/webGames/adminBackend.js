@@ -24,6 +24,7 @@ function createAdminBackend(
     chatPoints = null,
     health = null,
     audit = null,
+    moderation = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -278,6 +279,7 @@ function createAdminBackend(
       muteRoleId: roles.some((role) => role.id === muteRoleId)
         ? muteRoleId
         : null,
+      defaults: moderationStore().defaults(guild.id),
       memberEvents: memberEventsEnabled(),
       canEdit: await canManagePermissions(guild.id, userId),
     };
@@ -291,6 +293,20 @@ function createAdminBackend(
         ),
         { httpStatus: 403 },
       );
+    const {
+      moderationStore,
+      normalizeDefaults,
+    } = require("../moderation/store");
+    // Kiểm tra hết rồi mới ghi. Trang cũ chưa tải lại không gửi defaults thì giữ nguyên.
+    let defaults = null;
+    if (input?.defaults !== undefined)
+      try {
+        defaults = normalizeDefaults(input.defaults);
+      } catch (error) {
+        throw Object.assign(new Error(error.message.replaceAll("`", "")), {
+          httpStatus: 400,
+        });
+      }
     const roleId = input?.muteRoleId ?? null;
     if (roleId !== null) {
       const role = muteRoleOptions(guild).find(
@@ -306,9 +322,8 @@ function createAdminBackend(
           { httpStatus: 400 },
         );
     }
-    require("../moderation/store")
-      .moderationStore()
-      .setMuteRole(guild.id, roleId, userId);
+    moderationStore().setMuteRole(guild.id, roleId, userId);
+    if (defaults) moderationStore().setDefaults(guild.id, defaults, userId);
     return getModeration(guild.id, userId);
   }
   // Nhật ký server: kênh nhận log phải là kênh chữ/thông báo bot gửi được.
@@ -576,6 +591,13 @@ function createAdminBackend(
       (await client.users?.fetch?.(String(userId)).catch(() => null));
     return userView(user, member);
   }
+  const moderationAdmin = require("./moderationAdmin").createModerationAdmin({
+    guildOf,
+    lookupUser,
+    canManage: canManagePermissions,
+    db,
+    ...(moderation && { runtime: () => moderation }),
+  });
   function giveawayView(giveaway) {
     const service = giveawayService();
     return {
@@ -1513,6 +1535,9 @@ function createAdminBackend(
     setLogs,
     getModeration,
     setModeration,
+    getMutes: moderationAdmin.getMutes,
+    unmute: moderationAdmin.unmute,
+    getModerationHistory: moderationAdmin.getHistory,
     isAdmin,
     discordAccess,
     listChannels,

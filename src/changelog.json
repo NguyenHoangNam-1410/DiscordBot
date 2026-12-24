@@ -1,5 +1,18 @@
 [
   {
+    "id": "2471874f-2953-4d4d-8781-4c21319cbb56",
+    "updatedAt": "2026-12-24T06:03:28.918Z",
+    "auditedAt": "2026-12-24T06:03:28.918Z",
+    "title": "Trang Kiểm duyệt đầy đủ hơn",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Xem ai đang bị mute, còn bao lâu và gỡ mute ngay trên trang quản trị",
+      "Xem lịch sử ban, kick, mute; lọc theo loại, người bị xử lý, người thực hiện và thời gian",
+      "Chỉnh được thời gian mute mặc định và số ngày tin bị xóa khi ban (trước đây cố định 2 giờ và 7 ngày)"
+    ]
+  },
+  {
     "id": "98f6ad86-7565-450a-9e77-e9d4ac8317c5",
     "updatedAt": "2026-12-24T04:29:46.836Z",
     "auditedAt": "2026-12-24T04:29:46.836Z",

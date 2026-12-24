@@ -1,7 +1,25 @@
 "use strict";
 
 // Lưu nhật ký xử lý, mute đang hiệu lực và role cần trả lại khi thành viên vào lại server.
+const { parseDuration } = require("../utils/duration");
+
 const SETTING_MUTE_ROLE = "moderation_mute_role";
+const SETTING_DEFAULTS = "moderation_defaults";
+// Dùng khi người ra lệnh không ghi thời gian mute, và số ngày tin bị xóa khi ban/hardban.
+const DEFAULTS = Object.freeze({ mute: "2h", banDays: 7 });
+const BAN_DAYS_MAX = 7; // Discord chỉ cho xóa tối đa 7 ngày tin nhắn.
+const MUTE_TEXT_MAX = 40;
+
+// Trả về giá trị đã chuẩn hóa, hoặc ném lỗi có nội dung cho người dùng.
+function normalizeDefaults(input) {
+  const mute = String(input?.mute ?? "").trim();
+  if (mute.length > MUTE_TEXT_MAX) throw new Error("Thời gian mute quá dài.");
+  parseDuration(mute);
+  const banDays = input?.banDays;
+  if (!Number.isInteger(banDays) || banDays < 0 || banDays > BAN_DAYS_MAX)
+    throw new Error(`Số ngày xóa tin phải từ 0 đến ${BAN_DAYS_MAX}.`);
+  return { mute, banDays };
+}
 
 function createModerationStore(db) {
   db.exec(`
@@ -17,6 +35,8 @@ function createModerationStore(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_moderation_actions_target
       ON moderation_actions(guild_id, target_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_moderation_actions_guild
+      ON moderation_actions(guild_id, id);
     CREATE TABLE IF NOT EXISTS moderation_mutes (
       guild_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
@@ -89,6 +109,89 @@ function createModerationStore(db) {
           "SELECT * FROM moderation_actions WHERE guild_id=? ORDER BY id DESC LIMIT ?",
         )
         .all(String(guildId), limit);
+    },
+    // Lịch sử có lọc cho admin web, mới nhất trước; before: ID của dòng cuối trang trước.
+    search(
+      guildId,
+      {
+        targetId = null,
+        moderatorId = null,
+        action = null,
+        since = 0,
+        before = null,
+        limit = 20,
+      } = {},
+    ) {
+      return db
+        .prepare(
+          `SELECT * FROM moderation_actions WHERE guild_id=@guildId AND id<@before AND created_at>=@since
+            AND (@targetId IS NULL OR target_id=@targetId)
+            AND (@moderatorId IS NULL OR moderator_id=@moderatorId)
+            AND (@action IS NULL OR action=@action)
+          ORDER BY id DESC LIMIT @limit`,
+        )
+        .all({
+          guildId: String(guildId),
+          targetId,
+          moderatorId,
+          action,
+          since,
+          before: before || Number.MAX_SAFE_INTEGER,
+          limit,
+        });
+    },
+    // Những người từng xử lý, gần đây nhất trước.
+    moderators(guildId, limit = 50) {
+      return db
+        .prepare(
+          `SELECT moderator_id AS id, MAX(id) AS last FROM moderation_actions
+          WHERE guild_id=? AND moderator_id<>'system' GROUP BY moderator_id ORDER BY last DESC LIMIT ?`,
+        )
+        .all(String(guildId), limit)
+        .map((row) => row.id);
+    },
+    activeMutes(guildId, limit = 100) {
+      const id = String(guildId);
+      return {
+        rows: db
+          .prepare(
+            "SELECT * FROM moderation_mutes WHERE guild_id=? ORDER BY expires_at LIMIT ?",
+          )
+          .all(id, limit)
+          .map(muteRow),
+        total: db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM moderation_mutes WHERE guild_id=?",
+          )
+          .get(id).count,
+      };
+    },
+    defaults(guildId) {
+      const row = db
+        .prepare(
+          "SELECT setting_value FROM game_settings WHERE guild_id=? AND setting_key=?",
+        )
+        .get(String(guildId), SETTING_DEFAULTS);
+      try {
+        return normalizeDefaults(JSON.parse(row.setting_value));
+      } catch {
+        return { ...DEFAULTS };
+      }
+    },
+    setDefaults(guildId, input, adminId, now = Date.now()) {
+      const value = normalizeDefaults(input);
+      db.prepare(
+        `INSERT INTO game_settings(guild_id,setting_key,setting_value,updated_by,updated_at)
+        VALUES(?,?,?,?,?) ON CONFLICT(guild_id,setting_key) DO UPDATE SET
+        setting_value=excluded.setting_value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
+      ).run(
+        String(guildId),
+        SETTING_DEFAULTS,
+        JSON.stringify(value),
+        String(adminId),
+        now,
+      );
+      return value;
     },
     getMute(guildId, userId) {
       return muteRow(
@@ -218,4 +321,9 @@ function moderationStore() {
   return (shared ||= createModerationStore(require("../db").db));
 }
 
-module.exports = { createModerationStore, moderationStore };
+module.exports = {
+  createModerationStore,
+  moderationStore,
+  normalizeDefaults,
+  BAN_DAYS_MAX,
+};
