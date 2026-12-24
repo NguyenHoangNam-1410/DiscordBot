@@ -195,6 +195,27 @@ async function testWeb(backend) {
       "/administrator",
     ])
       assert.equal((await fetch(origin + path)).status, 404, path);
+    // Mọi font khai báo trong fonts.css phải tải được và CSP cho phép; tệp khác trong thư mục thì không.
+    const fontCss = await fetch(origin + "/admin/fonts.css");
+    assert.match(
+      fontCss.headers.get("content-security-policy"),
+      /font-src 'self'/,
+    );
+    const fonts = [...(await fontCss.text()).matchAll(/url\("([^"]+)"\)/g)].map(
+      (match) => match[1],
+    );
+    assert.equal(fonts.length, 16);
+    for (const path of fonts) {
+      const response = await fetch(origin + path);
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get("content-type"), "font/woff2");
+      const bytes = Buffer.from(await response.arrayBuffer());
+      assert.equal(bytes.toString("latin1", 0, 4), "wOF2", path);
+    }
+    assert.equal(
+      (await fetch(origin + "/admin/fonts/OFL-inter.txt")).status,
+      404,
+    );
     // Tệp app.js yêu cầu phải được phục vụ, có nén và trả 304 khi chưa đổi.
     const appJs = await fetch(origin + "/admin/app.js");
     assert.equal(appJs.headers.get("content-encoding"), "gzip");

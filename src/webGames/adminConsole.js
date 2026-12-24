@@ -72,11 +72,22 @@ function createAdminConsole({
   const page = asset("index.html", "text/html");
   const assets = new Map([
     ["/admin/style.css", asset("style.css", "text/css")],
+    ["/admin/fonts.css", asset("fonts.css", "text/css")],
     ...SCRIPTS.map((name) => [
       `/admin/${name}.js`,
       asset(`${name}.js`, "text/javascript"),
     ]),
   ]);
+  // Font đã nén sẵn (woff2) và không đổi nội dung nên trình duyệt giữ luôn, không hỏi lại.
+  const fonts = new Map(
+    fs
+      .readdirSync(path.join(dir, "fonts"))
+      .filter((name) => name.endsWith(".woff2"))
+      .map((name) => [
+        `/admin/fonts/${name}`,
+        fs.readFileSync(path.join(dir, "fonts", name)),
+      ]),
+  );
   function sendAsset(req, res, { type, data, gzip, etag }) {
     const headers = {
       "Cache-Control": "no-cache",
@@ -339,6 +350,16 @@ function createAdminConsole({
   }
   // Trả về true nếu request thuộc trang quản trị.
   async function handle(req, res, url, { json, body, allowed, cookieValue }) {
+    const font = req.method === "GET" && fonts.get(url.pathname);
+    if (font) {
+      res.writeHead(200, {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "Content-Type": "font/woff2",
+        "Content-Length": font.length,
+      });
+      res.end(font);
+      return true;
+    }
     const file = PAGE_PATH.test(url.pathname) ? page : assets.get(url.pathname);
     if (req.method === "GET" && file) {
       sendAsset(req, res, file);

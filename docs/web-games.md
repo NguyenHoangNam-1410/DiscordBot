@@ -151,6 +151,8 @@ Nhóm admin (xem phần phân quyền bên dưới) dùng `/admin web` để nh�
 
 Thêm mục mới: khai báo trong `PAGES`/`MODULES` (`public/admin/app.js`), `PAGE_PATH`/`SCRIPTS` (`src/webGames/adminConsole.js`), thêm link và `<section>` trong `index.html`.
 
+**Font** (`public/admin/fonts/`, khai báo trong `fonts.css`): chữ dùng Be Vietnam Pro, chữ số 0–9 dùng Inter (đã cắt còn chữ số) để cột số trong bảng thẳng hàng. Cả hai theo giấy phép OFL, kèm trong thư mục. Trình duyệt giữ file font một năm, nên khi thay font phải đổi tên file.
+
 **Kênh chặn bot.** Chỉ chặn việc thành viên gọi bot bằng chat, kiểm tra một chỗ khi nhận tin (`src/index.js`):
 
 - Bỏ qua trong kênh bị chặn (gồm cả thread): lệnh prefix, `!steal`, tự đổi link, câu trả lời game chữ.
