@@ -172,7 +172,11 @@ async function shutdown(signal, exitCode = 0) {
   automod.stop();
   giveawayService.stop();
   emojiStats.stop();
-  boosterService.stop();
+  // Gửi nốt thư cảm ơn đang chờ, tối đa 3 giây.
+  await Promise.race([
+    boosterService.stop(),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
   memberStatsService.stop();
   activityService.stop();
   await serverLog.stop();

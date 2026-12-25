@@ -30,6 +30,10 @@ const HOLO = Constants.HolographicStyle;
 const ICON_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const ICON_MAX_BYTES = 256 * 1024;
 const THANKS_WINDOW_MS = 10 * 60_000;
+// Chờ hết loạt boost rồi mới cảm ơn, để thư ghi đủ số lượt và Level Discord vừa cập nhật.
+const THANKS_DELAY_MS = 10_000;
+const THANKS_MAX_WAIT_MS = 60_000;
+const MAX_BOOSTS_PER_MESSAGE = 30;
 const SWEEP_MS = 30 * 60_000;
 const MEMBER_LIST_TTL_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
@@ -100,6 +104,7 @@ function createBoosterService({
   logger = null,
   now = Date.now,
   memberEvents = false,
+  thanksDelayMs = THANKS_DELAY_MS,
   download = async (url) => {
     const response = await fetch(url);
     if (!response.ok) throw new Error("HTTP " + response.status);
@@ -111,6 +116,7 @@ function createBoosterService({
   let sweepTimer = null;
   let dailyTimer = null;
   const memberLists = new Map();
+  const pendingThanks = new Map(); // "guild:user" → loạt boost đang chờ cảm ơn
   const warn = (what, error, extra = {}) =>
     logger?.warn(
       { err: error?.message || String(error), what, ...extra },
@@ -118,7 +124,7 @@ function createBoosterService({
     );
 
   // ---- Thư cảm ơn / báo mất boost -------------------------------------------------
-  function values(guild, member) {
+  function values(guild, member, boosts = 1) {
     const count = guild.premiumSubscriptionCount ?? 0;
     return {
       user: `<@${member.id}>`,
@@ -126,13 +132,14 @@ function createBoosterService({
       server: guild.name,
       count,
       level: guild.premiumTier ?? tierOf(count),
+      boosts,
     };
   }
-  async function sendThanks(guild, member, { test = false } = {}) {
+  async function sendThanks(guild, member, { test = false, boosts = 1 } = {}) {
     const config = store.config(guild.id).thanks;
     const result = { channel: false, dm: false };
     if (!test && !config.enabled) return result;
-    const data = values(guild, member);
+    const data = values(guild, member, boosts);
     if (config.channelId) {
       const channel = guild.channels.cache.get(config.channelId);
       if (channel?.isTextBased?.()) {
@@ -149,6 +156,9 @@ function createBoosterService({
           member.user?.displayAvatarURL?.({ size: 128 });
         if (avatar) embed.setThumbnail(avatar);
         if (test) embed.setFooter({ text: "Tin thử từ trang quản trị" });
+        // Mẫu không dùng {boosts} thì ghi số lượt ở chân thư.
+        else if (boosts > 1 && !config.message.includes("{boosts}"))
+          embed.setFooter({ text: `Vừa boost ${boosts} lượt` });
         try {
           await channel.send({
             content: `<@${member.id}>`,
@@ -200,29 +210,68 @@ function createBoosterService({
       return false;
     }
   }
-  async function thankOnce(guild, member, source) {
-    if (
-      store.recentEvent(guild.id, member.id, "thanks", THANKS_WINDOW_MS, now())
-    )
-      return false;
-    store.addEvent(guild.id, member.id, "thanks", source, now());
-    await sendThanks(guild, member);
+  // Gộp các lượt boost liền nhau thành một thư. boosts: số lượt trong tin hệ thống; cập nhật
+  // thành viên truyền 0 vì cùng lượt đó còn có tin hệ thống.
+  function queueThanks(guild, member, source, boosts) {
+    const key = `${guild.id}:${member.id}`;
+    let entry = pendingThanks.get(key);
+    if (!entry) {
+      if (
+        store.recentEvent(
+          guild.id,
+          member.id,
+          "thanks",
+          THANKS_WINDOW_MS,
+          now(),
+        )
+      )
+        return false;
+      entry = { boosts: 0, since: now(), timer: null };
+      pendingThanks.set(key, entry);
+    }
+    Object.assign(entry, { guild, member, source });
+    entry.boosts += boosts;
+    clearTimeout(entry.timer);
+    const left = entry.since + THANKS_MAX_WAIT_MS - now();
+    entry.timer = setTimeout(
+      () => flushThanks(key).catch((error) => warn("thanks", error)),
+      Math.max(0, Math.min(thanksDelayMs, left)),
+    );
+    entry.timer.unref?.();
     return true;
   }
+  async function flushThanks(key) {
+    const entry = pendingThanks.get(key);
+    if (!entry) return;
+    pendingThanks.delete(key);
+    clearTimeout(entry.timer);
+    const { guild, member, source } = entry;
+    store.addEvent(guild.id, member.id, "thanks", source, now());
+    await sendThanks(guild, member, { boosts: Math.max(1, entry.boosts) });
+  }
+  // Gửi ngay mọi thư đang chờ (khi tắt bot).
+  const flushAllThanks = () =>
+    Promise.allSettled([...pendingThanks.keys()].map(flushThanks));
 
   // ---- Sự kiện Discord --------------------------------------------------------------
   async function onSystemBoost(message) {
     if (!message?.guildId || !BOOST_MESSAGES.has(message.type)) return false;
     const guild = message.guild;
     if (!guild) return false;
-    store.addEvent(guild.id, message.author?.id, "boost", "system", now());
+    // Boost nhiều lượt một lần: Discord chỉ gửi một tin, nội dung tin là số lượt.
+    const boosts = Math.min(
+      MAX_BOOSTS_PER_MESSAGE,
+      Math.max(1, Number.parseInt(message.content, 10) || 1),
+    );
+    for (let i = 0; i < boosts; i++)
+      store.addEvent(guild.id, message.author?.id, "boost", "system", now());
     if (message.author?.id) store.setLost(guild.id, message.author.id, null);
     store.snapshot(guild.id, guild.premiumSubscriptionCount ?? 0);
     const member =
       message.member ||
       (message.author &&
         (await guild.members.fetch(message.author.id).catch(() => null)));
-    if (member) await thankOnce(guild, member, "system");
+    if (member) queueThanks(guild, member, "system", boosts);
     return true;
   }
   async function onMemberUpdate(oldMember, newMember) {
@@ -233,7 +282,7 @@ function createBoosterService({
     if (!was && is) {
       store.addEvent(guild.id, newMember.id, "boost", "member", now());
       store.setLost(guild.id, newMember.id, null);
-      await thankOnce(guild, newMember, "member");
+      queueThanks(guild, newMember, "member", 0);
       return "boost";
     }
     if (was && !is) {
@@ -363,6 +412,7 @@ function createBoosterService({
     clearInterval(sweepTimer);
     clearInterval(dailyTimer);
     sweepTimer = dailyTimer = null;
+    return flushAllThanks();
   }
 
   // ---- Role riêng --------------------------------------------------------------------
@@ -841,6 +891,7 @@ function createBoosterService({
     reviewIcon,
     removeRoleOf,
     sendThanks,
+    flushAllThanks,
     onSystemBoost,
     onMemberUpdate,
     onGuildUpdate,

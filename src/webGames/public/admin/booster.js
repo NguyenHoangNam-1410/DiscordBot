@@ -811,6 +811,7 @@ window.AdminBooster = (kit) => {
       );
       if (event.userId) name.title = "ID: " + event.userId;
       text.append(name, " " + (EVENTS[event.type] || event.type));
+      if (event.boosts > 1) text.append(` ${number(event.boosts)} lượt`);
       if (event.sinceAt) {
         const span = Math.floor((event.at - event.sinceAt) / 86_400_000);
         const total = el(
@@ -898,6 +899,7 @@ window.AdminBooster = (kit) => {
     ["{server}", "Tên server"],
     ["{count}", "Số boost hiện tại"],
     ["{level}", "Level của server"],
+    ["{boosts}", "Số lượt vừa boost"],
   ];
   // Ô nhập kèm nút chèn biến và bảng emoji server, chèn tại con trỏ.
   function textarea(label, value, onInput) {
@@ -934,6 +936,7 @@ window.AdminBooster = (kit) => {
       name: "Thành viên",
       server: data.guild.name,
       count: number(data.count),
+      boosts: "1",
       level: data.tier,
     };
     return kit.compose
@@ -943,7 +946,7 @@ window.AdminBooster = (kit) => {
       })
       .rich(
         message.replace(
-          /\{(user|name|server|count|level)\}/g,
+          /\{(user|name|server|count|level|boosts)\}/g,
           (_, key) => values[key],
         ),
       );
