@@ -6,6 +6,7 @@ const path = require("node:path");
 const { randomBytes } = require("node:crypto");
 const { createPublicPages } = require("./publicPages");
 const { roomReference } = require("./roomLinks");
+const { clientIp } = require("./clientIp");
 
 const ROOM = /^\/room\/([a-f0-9-]{36}|[a-fA-F0-9]{8})$/;
 const MAX_BODY = 2048;
@@ -249,6 +250,7 @@ function createWebServer({
       "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self' https://cdn.discordapp.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
     );
     const url = new URL(req.url, "http://localhost");
+    const ip = clientIp(req);
     // Mọi trang đều dùng icon này: trình duyệt tự hỏi /favicon.ico khi trang không khai báo icon.
     if (
       ["GET", "HEAD"].includes(req.method) &&
@@ -314,7 +316,7 @@ function createWebServer({
     }
     // Provider callbacks authenticate their signed payload; browser origin checks stay intact.
     if (webhookRoutes.has(url.pathname)) {
-      if (!allowed(`bank:${req.socket.remoteAddress}`, 300, 60_000))
+      if (!allowed(`bank:${ip}`, 300, 60_000))
         return json(res, 429, { success: false });
       return webhookRoutes.get(url.pathname)(req, res);
     }
@@ -365,7 +367,13 @@ function createWebServer({
     if (
       admin &&
       /^\/admin(?:\/|$)/.test(url.pathname) &&
-      (await admin.handle(req, res, url, { json, body, allowed, cookieValue }))
+      (await admin.handle(req, res, url, {
+        json,
+        body,
+        allowed,
+        cookieValue,
+        ip,
+      }))
     )
       return;
     if (!url.pathname.startsWith("/api/"))
@@ -375,7 +383,13 @@ function createWebServer({
       admin &&
       req.method === "GET" &&
       url.pathname.startsWith("/api/admin/oauth/") &&
-      (await admin.handle(req, res, url, { json, body, allowed, cookieValue }))
+      (await admin.handle(req, res, url, {
+        json,
+        body,
+        allowed,
+        cookieValue,
+        ip,
+      }))
     )
       return;
     if (req.method === "POST" && req.headers.origin !== config.origin)
@@ -385,7 +399,13 @@ function createWebServer({
     if (
       admin &&
       url.pathname.startsWith("/api/admin/") &&
-      (await admin.handle(req, res, url, { json, body, allowed, cookieValue }))
+      (await admin.handle(req, res, url, {
+        json,
+        body,
+        allowed,
+        cookieValue,
+        ip,
+      }))
     )
       return;
     const scoped = /^\/api\/games\/([a-z][a-z0-9-]{0,31})(\/.*)$/.exec(
@@ -401,7 +421,7 @@ function createWebServer({
     const { store } = game;
     const route = scoped ? `/api${scoped[2]}` : url.pathname;
     if (req.method === "POST" && route === "/api/pair") {
-      if (!allowed(`pair:${req.socket.remoteAddress}`, 20, 60_000))
+      if (!allowed(`pair:${ip}`, 20, 60_000))
         return json(res, 429, { error: "Hãy đợi một phút rồi thử lại." });
       const data = await body(req);
       const room = findRoom(game, data.roomId);
@@ -443,15 +463,9 @@ function createWebServer({
         typeof secret === "string" && /^[A-Za-z0-9_-]{43}$/.test(secret)
           ? pairings.get(secret)
           : null;
-      // Funnel/reverse-proxy clients can share an IP; valid challenges have independent budgets.
+      // Clients behind one NAT share an IP; valid challenges have independent budgets.
       if (
-        !allowed(
-          pairing
-            ? `poll:${secret}`
-            : `poll-invalid:${req.socket.remoteAddress}`,
-          120,
-          60_000,
-        )
+        !allowed(pairing ? `poll:${secret}` : `poll-invalid:${ip}`, 120, 60_000)
       )
         return json(res, 429, { error: "Hãy đợi một phút rồi thử lại." });
       if (!pairing || pairing.expires <= now()) {
@@ -477,7 +491,7 @@ function createWebServer({
       return json(res, 200, { connected: true, roomId: pairing.roomId });
     }
     if (req.method === "POST" && route === "/api/login") {
-      if (!allowed(`login:${req.socket.remoteAddress}`, 120, 60_000))
+      if (!allowed(`login:${ip}`, 120, 60_000))
         return json(res, 429, { error: "Hãy đợi một phút rồi thử lại." });
       const { ticket } = await body(req);
       const access = typeof ticket === "string" ? tickets.get(ticket) : null;
@@ -494,7 +508,7 @@ function createWebServer({
     const readOnly =
       req.method === "GET" && ["/api/state", "/api/events"].includes(route);
     const session = authenticate(req, readOnly);
-    const streamKey = session.sid || `viewer:${req.socket.remoteAddress}`;
+    const streamKey = session.sid || `viewer:${ip}`;
     // Continuous-movement games can opt into a bounded higher action budget.
     const requestLimit = Number.isInteger(game.requestsPerMinute)
       ? Math.max(120, Math.min(600, game.requestsPerMinute))
