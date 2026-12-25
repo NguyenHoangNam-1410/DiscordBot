@@ -1,5 +1,17 @@
 [
   {
+    "id": "679f71fc-87c4-4249-b2b5-9494c845731d",
+    "updatedAt": "2026-12-25T17:29:45.583Z",
+    "auditedAt": "2026-12-25T17:29:45.583Z",
+    "title": "Giới hạn lượt truy cập web theo từng người",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Web game: một người thao tác liên tục không còn làm người khác bị báo \"Hãy đợi một phút rồi thử lại\" khi lấy mã vào bàn hoặc đăng nhập",
+      "Khách xem bàn cờ không đăng nhập được tính giới hạn riêng từng người"
+    ]
+  },
+  {
     "id": "a9e841c5-ac0a-40a9-a79d-44c7cca7d14f",
     "updatedAt": "2026-12-25T16:03:35.169Z",
     "auditedAt": "2026-12-25T16:03:35.169Z",

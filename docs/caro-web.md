@@ -84,11 +84,14 @@ location / {
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_buffering off;
     proxy_cache off;
     proxy_read_timeout 1h;
 }
 ```
+
+Dòng `X-Forwarded-For` cho bot biết IP thật của khách để tính rate limit theo từng người. Thiếu dòng này thì mọi khách chưa đăng nhập dùng chung một hạn mức, và người ngoài có thể tự gửi header để giả IP. Tailscale Funnel tự ghi header này nên không cần cấu hình. Bot chỉ tin header khi proxy chạy cùng máy (kết nối từ `127.0.0.1`).
 
 Đường `/api/events` là kết nối SSE dài; proxy không được giữ bộ đệm các sự kiện. Phần SSL và tường lửa dùng cấu hình HTTPS hiện có của bạn. Không công khai database hoặc cổng Node nội bộ.
 

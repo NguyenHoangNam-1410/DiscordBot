@@ -350,7 +350,12 @@ function createAdminConsole({
     return { sid, ...value };
   }
   // Trả về true nếu request thuộc trang quản trị.
-  async function handle(req, res, url, { json, body, allowed, cookieValue }) {
+  async function handle(
+    req,
+    res,
+    url,
+    { json, body, allowed, cookieValue, ip },
+  ) {
     const font = req.method === "GET" && fonts.get(url.pathname);
     if (font) {
       res.writeHead(200, {
@@ -367,12 +372,12 @@ function createAdminConsole({
       return true;
     }
     if (!url.pathname.startsWith("/api/admin/")) return false;
-    // Đã đăng nhập thì tính theo phiên: sau reverse proxy mọi người có chung một IP.
+    // Đã đăng nhập thì tính theo phiên: nhiều người có thể chung một IP (cùng mạng nhà, 4G).
     const sid = cookieValue(req, COOKIE);
     const [limitKey, limit] =
       sessions.get(sid)?.expires > now()
         ? [`admin-session:${sid}`, 180]
-        : [`admin:${req.socket.remoteAddress}`, 90];
+        : [`admin:${ip}`, 90];
     if (!allowed(limitKey, limit, 60_000)) {
       json(res, 429, { error: "Hãy đợi một phút rồi thử lại." });
       return true;
