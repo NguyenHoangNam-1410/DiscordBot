@@ -19,6 +19,7 @@ function withAudit(
     giveaways,
     chatPoints,
     reactionRole,
+    memberGate,
   },
 ) {
   const { number } = describe;
@@ -149,6 +150,24 @@ function withAudit(
           changes,
         });
       return result;
+    },
+    setNewcomers: tracked("gate", "setNewcomers", (guild) => {
+      const { store } = memberGate();
+      return describe.memberGateRows(guild, {
+        sticky: store.config(guild.id, "sticky"),
+        verify: store.config(guild.id, "verify"),
+      });
+    }),
+    async newcomerAction(guildId, targetId, action, userId) {
+      const target = await personText(guildId, targetId);
+      await backend.newcomerAction(guildId, targetId, action, userId);
+      record(
+        guildId,
+        userId,
+        "gate",
+        action === "grant" ? "gắn role xác minh" : "từ chối xác minh",
+        { target },
+      );
     },
     async removeReactionRole(guildId, id, userId) {
       const guild = guildOf(guildId);

@@ -18,7 +18,7 @@ const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
 // Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
 const PAGE_PATH =
-  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|history|announce|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|history|announce|newcomers|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
   "icons",
   "app",
@@ -30,6 +30,7 @@ const SCRIPTS = [
   "compose",
   "announce",
   "reactionrole",
+  "newcomers",
   "chatpoints",
   "chatpoints-members",
   "chatpoints-tatsu",
@@ -693,6 +694,69 @@ function createAdminConsole({
           ? await backend.getChatPoints(guildId)
           : { result: result ?? null },
       );
+      return true;
+    }
+    if (route === "/newcomers" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      let result;
+      if (req.method === "POST") {
+        const input = await body(req, MAX_BODY);
+        result = await backend.setNewcomers(
+          current.guildId,
+          input,
+          current.userId,
+        );
+        logger?.info(
+          { guildId: current.guildId, userId: current.userId },
+          "admin updated newcomer settings",
+        );
+      } else result = backend.getNewcomers(current.guildId);
+      json(res, 200, result);
+      return true;
+    }
+    if (route === "/newcomers/members" && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      json(
+        res,
+        200,
+        await backend.listNewcomers(guildId, {
+          q: url.searchParams.get("q"),
+          offset: url.searchParams.get("offset"),
+        }),
+      );
+      return true;
+    }
+    if (route === "/newcomers/log" && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      json(
+        res,
+        200,
+        await backend.getNewcomerLog(guildId, {
+          result: url.searchParams.get("result"),
+          before: url.searchParams.get("before"),
+        }),
+      );
+      return true;
+    }
+    if (route === "/newcomers/action" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const { userId, action } = await body(req, MAX_BODY);
+      await backend.newcomerAction(
+        current.guildId,
+        userId,
+        action,
+        current.userId,
+      );
+      logger?.info(
+        {
+          guildId: current.guildId,
+          userId: current.userId,
+          target: userId,
+          action,
+        },
+        "admin reviewed newcomer",
+      );
+      json(res, 200, { ok: true });
       return true;
     }
     if (route === "/reaction-roles" && req.method === "GET") {

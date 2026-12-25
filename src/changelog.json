@@ -1,5 +1,19 @@
 [
   {
+    "id": "389248bb-9321-49d0-9abb-3872657cda90",
+    "updatedAt": "2026-12-25T18:21:39.138Z",
+    "auditedAt": "2026-12-25T18:21:39.138Z",
+    "title": "Xác minh thành viên mới và trả role khi quay lại",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Bot có thể tự xác minh người mới bằng mã trong ảnh: bấm nút, gõ mã, nhận role để xem các kênh.",
+      "Người rời server rồi quay lại có thể được trả lại role cũ.",
+      "Quản trị viên có trang Thành viên mới trên web để cài đặt, duyệt người chờ và xem lịch sử.",
+      "Cả hai phần đang tắt, sẽ có hiệu lực khi quản trị viên bật."
+    ]
+  },
+  {
     "id": "679f71fc-87c4-4249-b2b5-9494c845731d",
     "updatedAt": "2026-12-25T17:29:45.583Z",
     "auditedAt": "2026-12-25T17:29:45.583Z",

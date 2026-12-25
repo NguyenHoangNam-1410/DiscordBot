@@ -132,6 +132,10 @@ const boosterService = require("./booster/service").boosters({
   logger,
   memberEvents: memberEventsEnabled(),
 });
+const memberGate = require("./memberGate/service").memberGate({
+  logger,
+  memberEvents: memberEventsEnabled(),
+});
 require("./announce/service")
   .announcements({ logger })
   .onSent(serverLog.onAnnouncement);
@@ -178,6 +182,7 @@ async function shutdown(signal, exitCode = 0) {
     new Promise((resolve) => setTimeout(resolve, 3000)),
   ]);
   memberStatsService.stop();
+  memberGate.stop();
   activityService.stop();
   await serverLog.stop();
   rateLimiter.stop();
@@ -290,6 +295,7 @@ client.once(Events.ClientReady, async () => {
   boosterService.attach(client);
   require("./reactionRoles/service").reactionRoles({ logger }).attach(client);
   memberStatsService.attach(client);
+  memberGate.attach(client);
   activityService.attach(client);
   maintenanceTimers.push(
     require("./services/healthHistoryService")
@@ -379,6 +385,14 @@ if (memberEventsEnabled())
         logger.warn(
           { code: error.code || error.name, guildId: member.guild.id },
           "could not restore moderation state for rejoining member",
+        ),
+      )
+      // Sau phần kiểm duyệt: người đang bị hardmute thì role được cất lại chứ không trả.
+      .then(() => memberGate.onJoin(member))
+      .catch((error) =>
+        logger.warn(
+          { code: error.code || error.name, guildId: member.guild.id },
+          "could not process new member",
         ),
       );
   });

@@ -368,6 +368,7 @@ module.exports = {
   AVATAR_FETCH_TIMEOUT_MS,
   renderProfileCard,
   fetchAvatar,
+  FONT_FAMILY,
   roundedRect,
   strongAccent,
   mix,

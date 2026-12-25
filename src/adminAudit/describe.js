@@ -10,6 +10,7 @@ const SECTIONS = Object.freeze({
   logs: "Nhật ký",
   announce: "Thông báo",
   rr: "Reaction role",
+  gate: "Thành viên mới",
   giveaway: "Giveaway",
   points: "Điểm chat",
   booster: "Booster",
@@ -317,8 +318,41 @@ function panelRows(guild, panel) {
   ];
 }
 
+function memberGateRows(guild, { sticky, verify }) {
+  const { channel, role, roles } = namesOf(guild);
+  return [
+    ["verify.enabled", "Xác minh", onOff(verify.enabled)],
+    ["verify.channel", "Xác minh · Kênh", channel(verify.channelId)],
+    ["verify.role", "Xác minh · Role", role(verify.roleId)],
+    ["verify.title", "Xác minh · Tiêu đề", verify.title],
+    ["verify.description", "Xác minh · Nội dung", verify.description],
+    ["verify.button", "Xác minh · Chữ trên nút", verify.button],
+    [
+      "verify.color",
+      "Xác minh · Màu",
+      "#" + Number(verify.color).toString(16).padStart(6, "0"),
+    ],
+    ["verify.attempts", "Xác minh · Số lần thử", number(verify.attempts)],
+    ["verify.lock", "Xác minh · Phút chờ khi sai", number(verify.lockMinutes)],
+    [
+      "verify.age",
+      "Xác minh · Tuổi tài khoản tối thiểu (ngày)",
+      number(verify.minAgeDays),
+    ],
+    [
+      "verify.kick",
+      "Xác minh · Kick sau (giờ)",
+      verify.kickHours ? number(verify.kickHours) : "Tắt",
+    ],
+    ["sticky.enabled", "Trả role khi quay lại", onOff(sticky.enabled)],
+    ["sticky.verified", "Trả cả role xác minh", onOff(sticky.keepVerified)],
+    ["sticky.excluded", "Role không trả", roles(sticky.excluded)],
+  ];
+}
+
 module.exports = {
   SECTIONS,
+  memberGateRows,
   number,
   namesOf,
   channelRows,

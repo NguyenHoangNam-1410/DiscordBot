@@ -25,6 +25,7 @@ function createAdminBackend(
     health = null,
     audit = null,
     moderation = null,
+    memberGate = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -43,6 +44,8 @@ function createAdminBackend(
     chatPoints || require("../chatPoints/service").chatPoints();
   const reactionRoleService = () =>
     reactionRole || require("../reactionRoles/service").reactionRoles();
+  const memberGateService = () =>
+    memberGate || require("../memberGate/service").memberGate();
   const chatbotReports = () =>
     (chatbotReport ||=
       require("../services/chatbotReportService").createChatbotReport({
@@ -928,6 +931,97 @@ function createAdminBackend(
     await reactionRoleService().remove(guildOf(guildId), id);
     return getReactionRoles(guildId);
   }
+  // ---- Thành viên mới (xác minh, trả role) ------------------------------------------
+  function getNewcomers(guildId) {
+    const guild = guildOf(guildId);
+    const service = memberGateService();
+    const { LIMITS, RESULTS } = require("../memberGate/service");
+    const { messageId, kickSince, color, ...verify } = service.store.config(
+      guild.id,
+      "verify",
+    );
+    const has = (flag) =>
+      Boolean(guild.members.me?.permissions?.has?.(PermissionFlagsBits[flag]));
+    return {
+      guild: { id: guild.id, name: guild.name },
+      limits: LIMITS,
+      results: RESULTS,
+      config: {
+        verify: { ...verify, color: "#" + color.toString(16).padStart(6, "0") },
+        sticky: service.store.config(guild.id, "sticky"),
+      },
+      messageId,
+      saved: service.store.countSticky(guild.id),
+      pending: service.store.countPending(guild.id),
+      memberEvents: service.memberEvents,
+      canManageRoles: has("ManageRoles"),
+      channels: composeChannels(guild),
+      roles: assignableRoles(guild).map(({ id, name, color }) => ({
+        id,
+        name,
+        color,
+        problem: selfAssignProblem(guild, guild.roles.cache.get(id), db),
+      })),
+      emojis: serverEmojis(guild),
+    };
+  }
+  async function setNewcomers(guildId, input) {
+    const { warnings } = await memberGateService().save(
+      guildOf(guildId),
+      input,
+    );
+    return { ...getNewcomers(guildId), warnings };
+  }
+  async function listNewcomers(guildId, { q, offset } = {}) {
+    const skip = Math.min(
+      100_000,
+      Math.max(0, Math.trunc(Number(offset)) || 0),
+    );
+    const { total, rows } = await memberGateService().unverified(
+      guildOf(guildId),
+      { query: String(q || "").slice(0, 100), offset: skip },
+    );
+    return {
+      total,
+      rows: rows.map(({ member, ...row }) => ({
+        ...userView(member.user, member),
+        ...row,
+      })),
+    };
+  }
+  async function newcomerAction(guildId, targetId, action, userId) {
+    await memberGateService().act(guildOf(guildId), targetId, action, userId);
+  }
+  async function getNewcomerLog(guildId, { result, before } = {}) {
+    const guild = guildOf(guildId);
+    const { RESULTS } = require("../memberGate/service");
+    const PAGE = 20;
+    const rows = memberGateService().store.logs(guild.id, {
+      result: Object.hasOwn(RESULTS, result || "") ? result : null,
+      before: Math.trunc(Number(before)) || null,
+      limit: PAGE + 1,
+    });
+    const shown = rows.slice(0, PAGE);
+    const people = {};
+    await Promise.all(
+      [...new Set(shown.flatMap((row) => [row.user_id, row.by_user]))].map(
+        async (id) => {
+          if (id) people[id] = await lookupUser(guild, id).catch(() => null);
+        },
+      ),
+    );
+    return {
+      people,
+      rows: shown.map((row) => ({
+        id: row.id,
+        userId: row.user_id,
+        byId: row.by_user,
+        result: row.result,
+        at: row.at,
+      })),
+      more: rows.length > PAGE,
+    };
+  }
   // ---- Điểm chat ------------------------------------------------------------------
   const BOARD_SIZE = 20;
   // Bỏ dấu và chữ hoa để tìm tên.
@@ -1464,6 +1558,7 @@ function createAdminBackend(
         booster: boosterService,
         giveaways: giveawayService,
         reactionRoles: reactionRoleService,
+        memberGate: memberGateService,
         chatPoints: chatPointsService,
       },
       { getAutomod, getLogs, lookupUser, getHealthNow },
@@ -1501,6 +1596,11 @@ function createAdminBackend(
     listPointSnapshots,
     getPointSnapshot,
     exportPointSnapshot,
+    getNewcomers,
+    setNewcomers,
+    listNewcomers,
+    newcomerAction,
+    getNewcomerLog,
     getReactionRoles,
     saveReactionRole,
     reactionRoleBanner,
@@ -1555,6 +1655,7 @@ function createAdminBackend(
     giveaways: giveawayService,
     chatPoints: chatPointsService,
     reactionRole: reactionRoleService,
+    memberGate: memberGateService,
   });
 }
 
