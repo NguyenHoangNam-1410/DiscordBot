@@ -49,6 +49,7 @@
   --dc-boost: #f47fff;
   --dc-button: #5865f2;
   --dc-button-done: #4e5058;
+  --dc-success: #248046;
 
   /* Khoảng cách: tên = số px. Dùng cho padding, margin, gap. */
   --space-2: 2px;
@@ -4507,4 +4508,35 @@ select.st-select {
 }
 .mo-active {
   margin-bottom: var(--space-12);
+}
+
+/* ---- Thành viên mới: xác minh, trả role khi quay lại ---------------------- */
+.nc-form {
+  display: grid;
+  gap: var(--space-16);
+  min-width: 0;
+}
+.nc-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-16);
+}
+.nc-numbers .ga-field {
+  align-content: start;
+}
+.nc-button {
+  display: inline-block;
+  margin-top: var(--space-8);
+  padding: var(--space-6) var(--space-16);
+  border-radius: 8px;
+  background: var(--dc-success);
+  color: var(--dc-title);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.nc-search {
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: var(--space-12);
+  cursor: text;
 }

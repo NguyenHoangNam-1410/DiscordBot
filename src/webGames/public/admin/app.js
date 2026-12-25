@@ -1448,6 +1448,7 @@
       panel: "audit-panel",
     },
     announce: { path: "announce", label: "Thông báo", panel: "announce-panel" },
+    gate: { path: "newcomers", label: "Thành viên mới", panel: "gate-panel" },
     rr: { path: "reaction-roles", label: "Reaction role", panel: "rr-panel" },
     giveaway: { path: "giveaway", label: "Giveaway", panel: "giveaway-panel" },
     points: { path: "chat-points", label: "Điểm chat", panel: "points-panel" },
@@ -1686,6 +1687,10 @@
     announce: [
       ["compose", "announce"],
       () => window.AdminAnnounce({ ...withCompose(), pageLink }),
+    ],
+    gate: [
+      ["stats-ui", "compose", "newcomers"],
+      () => window.AdminNewcomers({ ...withCompose(), ...withUi() }),
     ],
     rr: [
       ["compose", "reactionrole"],

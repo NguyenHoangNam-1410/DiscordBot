@@ -17,7 +17,16 @@ const RECENT = 5;
 
 async function buildOverview(
   guild,
-  { activity, members, chatbot, booster, giveaways, reactionRoles, chatPoints },
+  {
+    activity,
+    members,
+    chatbot,
+    booster,
+    giveaways,
+    reactionRoles,
+    chatPoints,
+    memberGate,
+  },
   { getAutomod, getLogs, lookupUser, getHealthNow },
 ) {
   const failed = [];
@@ -166,6 +175,31 @@ async function buildOverview(
       !guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles)
     )
       warn("rr", "Bot thiếu quyền Quản lý role nên không gắn được role.");
+  });
+  part("Thành viên mới", () => {
+    const { store } = memberGate();
+    const verify = store.config(guild.id, "verify");
+    const sticky = store.config(guild.id, "sticky");
+    const on = [
+      verify.enabled && "xác minh",
+      sticky.enabled && "trả role khi quay lại",
+    ].filter(Boolean);
+    feature(
+      "gate",
+      "Thành viên mới",
+      on.length,
+      on.join(", ") || "Xác minh, trả role khi quay lại",
+    );
+    if (!verify.enabled) return;
+    if (!verify.messageId)
+      warn("gate", "Tin xác minh đã bị xóa nên người mới chưa xác minh được.");
+    const problem = selfAssignProblem(
+      guild,
+      guild.roles.cache.get(verify.roleId),
+    );
+    if (problem) warn("gate", `Bot không gắn được role xác minh: ${problem}.`);
+    const waiting = store.countPending(guild.id);
+    if (waiting) warn("gate", `${waiting} người đang chờ duyệt xác minh.`);
   });
   part("Điểm chat", () => {
     const { mode, rewards } = chatPoints().store.config(guild.id);
