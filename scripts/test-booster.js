@@ -251,7 +251,27 @@ async function testEvents() {
     author: { id: userId },
     member: w.members.get(userId),
   });
+  w.guild.premiumTier = 1; // Discord cập nhật Level sau tin boost
+  await service.onMemberUpdate(
+    { premiumSince: null, partial: false },
+    { ...w.members.get(A), guild: w.guild },
+  );
   assert.equal(await service.onSystemBoost(boostMessage(A)), true);
+  await service.onSystemBoost({ ...boostMessage(A), content: "2" });
+  assert.equal(w.sent.channel.length, 0, "chờ hết loạt boost");
+  w.guild.premiumTier = 2;
+  await service.flushAllThanks();
+  assert.match(w.sent.channel[0].embeds[0].toJSON().description, /Level 2/);
+  assert.equal(
+    w.sent.channel[0].embeds[0].toJSON().footer.text,
+    "Vừa boost 3 lượt",
+  );
+  const boostRows = () => store.events(GUILD, { types: ["boost"] });
+  assert.deepEqual(
+    boostRows().map((row) => [row.userId, row.source, row.boosts]),
+    [[A, "system", 3]],
+    "gộp loạt boost, bỏ dòng trùng của cập nhật thành viên",
+  );
   assert.equal(w.sent.channel.length, 1);
   assert.equal(w.sent.channel[0].id, CH.thanks);
   assert.deepEqual(w.sent.channel[0].allowedMentions, { users: [A] });
@@ -263,11 +283,12 @@ async function testEvents() {
     { premiumSince: null, partial: false },
     { ...w.members.get(A), guild: w.guild },
   );
+  await service.flushAllThanks();
   assert.equal(w.sent.channel.length, 1, "không gửi trùng");
   assert.equal(
     store.boostCounts(GUILD).get(A).boosts,
-    2,
-    "đếm 2 lượt boost từ tin hệ thống",
+    4,
+    "đếm 4 lượt boost từ tin hệ thống",
   );
   // Tin thường không phải boost.
   assert.equal(
@@ -282,6 +303,14 @@ async function testEvents() {
     throw Object.assign(new Error("blocked"), { code: 50007 });
   };
   await service.onSystemBoost(boostMessage(B));
+  await service.flushAllThanks();
+  assert.deepEqual(
+    boostRows().map((row) => [row.userId, row.boosts]),
+    [
+      [B, 1],
+      [A, 4],
+    ],
+  );
   assert.equal(w.sent.channel.length, 2);
 
   // Số boost giảm → báo mất boost, có cảnh báo tụt level.
@@ -807,7 +836,10 @@ async function testWeb() {
     assert.equal(data.days, 365);
     assert.equal(data.boosters.find((b) => b.id === B).role.pendingIcon, true);
     // Nhật ký: lọc theo loại, có tên thành viên, phân trang theo id.
-    for (let i = 0; i < 22; i++) store.addEvent(GUILD, B, "boost", "system");
+    // Cách nhau 11 phút để không bị gộp thành một loạt.
+    const start = Date.now() - 22 * 11 * 60_000;
+    for (let i = 0; i < 22; i++)
+      store.addEvent(GUILD, B, "boost", "system", start + i * 11 * 60_000);
     const eventsOf = async (query) =>
       (
         await fetch(origin + "/api/admin/booster/events" + query, {

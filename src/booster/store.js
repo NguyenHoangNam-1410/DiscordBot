@@ -102,10 +102,13 @@ function normalizeConfig(input, { strict = false } = {}) {
   return config;
 }
 
-// "{user} {server} {count} {level}" trong mẫu thư.
+// Hai lượt boost cách nhau không quá mức này thì gộp chung một dòng nhật ký.
+const BURST_MS = 10 * 60_000;
+
+// "{user} {name} {server} {count} {level} {boosts}" trong mẫu thư.
 function renderTemplate(template, values) {
   return String(template || "").replace(
-    /\{(user|server|count|level|name)\}/g,
+    /\{(user|server|count|level|name|boosts)\}/g,
     (_, key) => String(values[key] ?? ""),
   );
 }
@@ -277,12 +280,14 @@ function createBoosterStore(db, { now = Date.now } = {}) {
   }
   // Dòng ngừng boost cũ chưa ghi since_at: lấy lần bắt đầu boost gần nhất mà bot thấy trước đó
   // (source 'member' là lúc chuyển từ không boost sang boost). Không thấy thì để null.
+  // Các lượt boost liền nhau của một người gộp thành dòng mới nhất, kèm boosts = số lượt. Dòng
+  // 'member' cạnh tin hệ thống là cùng một lượt boost nên ẩn đi.
   // Mới nhất trước. types trống = mọi loại; before: id của dòng cuối trang trước.
   function events(guildId, { types = [], before = null, limit = 30 } = {}) {
     const filter = types.length
       ? ` AND type IN (${types.map(() => "?").join(",")})`
       : "";
-    return db
+    const rows = db
       .prepare(
         `SELECT id, user_id AS userId, type, source, at,
           CASE WHEN type='unboost' THEN COALESCE(since_at, (
@@ -291,9 +296,43 @@ function createBoosterStore(db, { now = Date.now } = {}) {
               AND b.source='member' AND b.at<=e.at
           )) END AS sinceAt
         FROM booster_events e
-        WHERE guild_id=? AND id<?${filter} ORDER BY id DESC LIMIT ?`,
+        WHERE guild_id=? AND id<?${filter}
+          AND NOT (type='boost' AND EXISTS (
+            SELECT 1 FROM booster_events n
+            WHERE n.guild_id=e.guild_id AND n.user_id=e.user_id AND n.type='boost'
+              AND n.source='system' AND n.at BETWEEN e.at-? AND e.at+?
+              AND (e.source='member' OR n.id>e.id)
+          ))
+        ORDER BY id DESC LIMIT ?`,
       )
-      .all(String(guildId), before || Number.MAX_SAFE_INTEGER, ...types, limit);
+      .all(
+        String(guildId),
+        before || Number.MAX_SAFE_INTEGER,
+        ...types,
+        BURST_MS,
+        BURST_MS,
+        limit,
+      );
+    const earlier = db.prepare(
+      `SELECT at FROM booster_events
+      WHERE guild_id=? AND user_id=? AND type='boost' AND source='system' AND id<? ORDER BY id DESC`,
+    );
+    for (const row of rows) {
+      if (row.type !== "boost") continue;
+      row.boosts = 1;
+      if (row.source !== "system" || !row.userId) continue;
+      let last = row.at;
+      for (const { at } of earlier.iterate(
+        String(guildId),
+        row.userId,
+        row.id,
+      )) {
+        if (last - at > BURST_MS) break;
+        last = at;
+        row.boosts++;
+      }
+    }
+    return rows;
   }
   // Lúc số boost bắt đầu dưới mức need (lần gần nhất); null nếu chưa từng ghi được lúc còn đủ.
   function belowSince(guildId, need) {

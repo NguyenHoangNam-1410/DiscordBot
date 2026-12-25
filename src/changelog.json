@@ -1,5 +1,19 @@
 [
   {
+    "id": "a9e841c5-ac0a-40a9-a79d-44c7cca7d14f",
+    "updatedAt": "2026-12-25T16:03:35.169Z",
+    "auditedAt": "2026-12-25T16:03:35.169Z",
+    "title": "Gộp thư cảm ơn và nhật ký boost",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Boost nhiều lượt liền nhau: bot chờ khoảng 10 giây rồi gửi một thư cảm ơn, ghi số lượt vừa boost",
+      "Thư cảm ơn ghi đúng Level mới khi lượt boost làm server lên Level",
+      "Trang quản trị: nhật ký Booster gộp các lượt boost liền nhau thành một dòng và không còn ghi thừa một lượt",
+      "Mẫu thư cảm ơn có thêm biến {boosts} (số lượt vừa boost)"
+    ]
+  },
+  {
     "id": "81aa12b6-9497-4e04-b3f7-6d8fa6a55f92",
     "updatedAt": "2026-12-25T07:05:23.005Z",
     "auditedAt": "2026-12-25T07:05:23.005Z",
