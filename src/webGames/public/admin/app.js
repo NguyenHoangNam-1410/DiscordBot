@@ -106,6 +106,57 @@
       ok: "Bỏ thay đổi",
       danger: true,
     });
+  // Nền của mục đang chọn (.active) trượt sang mục mới thay vì nhảy. box: thanh tab hoặc menu.
+  // key: tên thanh, cần khi thanh bị dựng lại mỗi lần đổi tab, để trượt tiếp từ chỗ cũ.
+  // Đổi cỡ (xoay máy, tải xong font, thanh vừa hiện) thì đặt lại ngay, không trượt.
+  const glideSpots = new Map();
+  function glide(box, key = "") {
+    let spot = "";
+    const put = (next) => {
+      spot = next;
+      next.split(" ").forEach((size, i) => {
+        box.style.setProperty(`--glide-${"xywh"[i]}`, `${size}px`);
+      });
+    };
+    const putStill = (next) => {
+      box.classList.add("glide-still");
+      put(next);
+      box.getBoundingClientRect(); // chốt vị trí trước khi bật lại chuyển động
+      box.classList.remove("glide-still");
+    };
+    const move = (animate) => {
+      const item = box.querySelector(":scope > .active");
+      if (!item?.offsetWidth) {
+        // Không có mục nào được chọn, hoặc thanh đang ẩn.
+        spot = "";
+        box.classList.remove("glide-on");
+        return;
+      }
+      const {
+        offsetLeft: x,
+        offsetTop: y,
+        offsetWidth: w,
+        offsetHeight: h,
+      } = item;
+      const next = [x, y, w, h].join(" ");
+      if (next === spot) return;
+      // Vừa dựng lại: đặt ở chỗ cũ trước rồi mới trượt.
+      const from = spot ? "" : glideSpots.get(key);
+      box.classList.add("glide-on"); // nền phải có trước thì mới trượt được
+      if (from) putStill(from);
+      if (from || (animate && spot)) put(next);
+      else putStill(next);
+      if (key) glideSpots.set(key, next);
+    };
+    box.classList.add("glide");
+    // Chỉ theo dõi các mục, không theo dõi box: move() đổi class của box nên sẽ tự gọi lại mãi.
+    const picks = new MutationObserver(() => move(true));
+    for (const item of box.children)
+      picks.observe(item, { attributeFilter: ["class"] });
+    const sizes = new ResizeObserver(() => move(false));
+    for (const node of [box, ...box.children]) sizes.observe(node);
+    return box;
+  }
   // Một ô tooltip chung cho mọi phần tử có data-tip; đặt fixed nên không bị bảng cuộn cắt mất.
   function setupTips() {
     const tip = el("div", "ui-tip");
@@ -1596,6 +1647,7 @@
     status,
     ask,
     askDiscard,
+    glide,
     iconButton,
     rolePicker,
     roleChip,
@@ -2025,6 +2077,8 @@
     const { name, sub } = pageAt(location.pathname);
     showTab(name, { sub, replace: true, url: true });
   });
+  glide($("tabs"));
+  glide(document.querySelector(".st-views"));
   const statsTabs = [...document.querySelectorAll("[data-stats-view]")];
   statsTabs.forEach((button, index) => {
     button.addEventListener("click", () => showStats(button.dataset.statsView));

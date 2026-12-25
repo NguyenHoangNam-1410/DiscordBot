@@ -1041,7 +1041,7 @@ window.AdminBooster = (kit) => {
       });
       tabs.append(tab);
     });
-    return tabs;
+    return kit.glide(tabs, "booster");
   }
   function renderConfig() {
     const host = $("booster-config");

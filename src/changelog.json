@@ -1,5 +1,16 @@
 [
   {
+    "id": "81aa12b6-9497-4e04-b3f7-6d8fa6a55f92",
+    "updatedAt": "2026-12-25T07:05:23.005Z",
+    "auditedAt": "2026-12-25T07:05:23.005Z",
+    "title": "Hiệu ứng trượt khi đổi mục ở trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Nền của mục đang chọn trượt sang mục mới khi bấm menu bên trái hoặc các thanh tab"
+    ]
+  },
+  {
     "id": "80bbe749-d291-47d3-a21c-5e40f6187fff",
     "updatedAt": "2026-12-24T12:25:29.734Z",
     "auditedAt": "2026-12-24T12:25:29.734Z",
