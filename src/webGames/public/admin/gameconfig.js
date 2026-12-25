@@ -1487,6 +1487,7 @@ window.AdminGameConfig = (kit) => {
       });
       tabs.append(tab);
     });
+    kit.glide(tabs);
     const content = el("div", "gc-content");
     content.id = "gc-content";
     content.setAttribute("role", "tabpanel");

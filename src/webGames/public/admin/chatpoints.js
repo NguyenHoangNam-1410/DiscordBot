@@ -1097,6 +1097,7 @@ window.AdminChatPoints = (kit) => {
       });
       tabs.append(tab);
     });
+    kit.glide(tabs);
     const content = el("div", "gc-content cp-content");
     content.id = "cp-content";
     content.setAttribute("role", "tabpanel");

@@ -93,6 +93,8 @@
   --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur: 160ms;
+  --ease-glide: cubic-bezier(0.3, 1.25, 0.5, 1);
+  --dur-glide: 320ms;
   --header-h: 64px;
   --font:
     "Inter Digits", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI",
@@ -833,10 +835,54 @@ button[aria-busy="true"]:disabled {
   max-width: 1140px;
   margin: 0 auto;
 }
+/* Nền trượt theo mục đang chọn (kit.glide đặt --glide-*). Chưa có JS hoặc chưa đo được
+   thì mục đang chọn tự tô nền như cũ. */
+.glide {
+  --glide-x: 0px;
+  --glide-y: 0px;
+  --glide-w: 0px;
+  --glide-h: 0px;
+  position: relative;
+}
+.glide > * {
+  position: relative;
+}
+.glide-on::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--glide-w);
+  height: var(--glide-h);
+  border-radius: 7px;
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  transform: translate(var(--glide-x), var(--glide-y));
+  transition:
+    transform var(--dur-glide) var(--ease-glide),
+    width var(--dur-glide) var(--ease-glide),
+    height var(--dur-glide) var(--ease-glide);
+  pointer-events: none;
+}
+.glide-still::before,
+.glide-still::after {
+  transition: none;
+}
+.glide-on > .chip.active {
+  background: transparent;
+  box-shadow: none;
+}
+.sidenav.glide-on::before {
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
 .sidenav {
   display: flex;
   gap: var(--space-4);
   overflow-x: auto;
+  scroll-behavior: smooth;
   padding: var(--space-8) var(--space-12);
   border-bottom: 1px solid var(--line);
   scrollbar-width: none;
@@ -996,6 +1042,10 @@ span + .ui-icon {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
+.glide-on > .nav-item.active {
+  background: transparent;
+  border-color: transparent;
+}
 .nav-logout {
   cursor: pointer;
 }
@@ -1066,6 +1116,27 @@ span + .ui-icon {
     width: 3px;
     border-radius: 0 3px 3px 0;
     background: var(--accent);
+  }
+  .sidenav.glide-on::before {
+    border: 0;
+    border-radius: 9px;
+  }
+  /* Vạch bên trái trượt cùng nền. */
+  .sidenav.glide-on::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 0;
+    width: 3px;
+    height: calc(var(--glide-h) - 16px);
+    border-radius: 0 3px 3px 0;
+    background: var(--accent);
+    transform: translateY(var(--glide-y));
+    transition: transform var(--dur-glide) var(--ease-glide);
+    pointer-events: none;
+  }
+  .glide-on > .nav-item.active::before {
+    content: none;
   }
   .sidenav + main {
     margin: 0;
