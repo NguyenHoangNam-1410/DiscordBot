@@ -1761,11 +1761,27 @@
   // Màn hình hẹp: menu là một hàng cuộn ngang, đưa mục đang mở vào giữa.
   function showNavItem(link) {
     const nav = $("tabs");
-    if (nav.scrollWidth <= nav.clientWidth) return;
     const box = link.getBoundingClientRect();
     const frame = nav.getBoundingClientRect();
+    // Màn hình rộng: menu cuộn dọc riêng, chỉ cuộn khi mục đang mở bị khuất.
+    if (nav.scrollHeight > nav.clientHeight) {
+      const over = Math.max(0, box.bottom + 12 - frame.bottom);
+      const under = Math.min(0, box.top - 12 - frame.top);
+      nav.scrollTop += over || under;
+    }
+    if (nav.scrollWidth <= nav.clientWidth) return;
     nav.scrollLeft += box.left + box.width / 2 - (frame.left + frame.width / 2);
   }
+  // Menu ngắn hơn khung thì không có gì để cuộn, trình duyệt sẽ cuộn nội dung thay: chặn lại.
+  $("tabs").addEventListener(
+    "wheel",
+    (event) => {
+      const nav = event.currentTarget;
+      if (event.ctrlKey || !matchMedia("(min-width: 900px)").matches) return;
+      if (nav.scrollHeight <= nav.clientHeight) event.preventDefault();
+    },
+    { passive: false },
+  );
   async function showTab(
     name,
     { sub = null, replace = false, url = false } = {},

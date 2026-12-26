@@ -130,6 +130,34 @@
 * {
   box-sizing: border-box;
 }
+/* Thanh cuộn mảnh, không có mũi tên. Chrome bỏ qua kiểu này nếu đặt scrollbar-width,
+   nên chỉ đặt cho trình duyệt không có ::-webkit-scrollbar (Firefox). */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent)
+      transparent;
+  }
+}
 html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-h) + var(--space-16));
@@ -886,10 +914,15 @@ button[aria-busy="true"]:disabled {
   scroll-behavior: smooth;
   padding: var(--space-8) var(--space-12);
   border-bottom: 1px solid var(--line);
-  scrollbar-width: none;
 }
-.sidenav::-webkit-scrollbar {
-  display: none;
+/* Màn hình hẹp: menu là một hàng vuốt ngang, không cần thanh cuộn. */
+@media (max-width: 899.98px) {
+  .sidenav {
+    scrollbar-width: none;
+  }
+  .sidenav::-webkit-scrollbar {
+    display: none;
+  }
 }
 .nav-label {
   display: none;
@@ -1081,7 +1114,8 @@ span + .ui-icon {
     margin: var(--space-16) 0 var(--space-16) var(--space-16);
     padding: var(--space-10);
     max-height: calc(100vh - var(--header-h) - 32px);
-    overflow-y: auto;
+    overflow: hidden auto;
+    overscroll-behavior: contain; /* cuộn hết menu không kéo theo nội dung */
     position: sticky;
     background: var(--panel);
     border: 1px solid var(--line);
