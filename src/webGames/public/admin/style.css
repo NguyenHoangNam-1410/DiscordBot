@@ -4540,3 +4540,101 @@ select.st-select {
   margin-bottom: var(--space-12);
   cursor: text;
 }
+
+/* ---- Phiên bản màu role --------------------------------------------------- */
+#role-colors {
+  margin-top: var(--space-16);
+}
+.rc-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: var(--space-12) 0;
+}
+.rc-note {
+  flex: 0 1 320px;
+  min-width: 0;
+  cursor: text;
+}
+.rc-list,
+.rc-roles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rc-version {
+  padding: var(--space-10) 0;
+  border-top: 1px solid var(--line);
+}
+.rc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+}
+.rc-open {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rc-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+.rc-open .mo-note {
+  display: block;
+}
+.rc-details {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+  padding: var(--space-10) 0 var(--space-4) var(--space-24);
+}
+.rc-details .bo-hint {
+  margin: 0;
+}
+.rc-roles {
+  width: 100%;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.rc-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-6) 0;
+}
+.rc-role .bo-toggle {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+.rc-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rc-change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--muted);
+}
+.rc-swatch {
+  width: 48px;
+  height: 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.rc-none {
+  border-style: dashed;
+}
+.rc-why {
+  font-size: var(--fs-sm);
+}

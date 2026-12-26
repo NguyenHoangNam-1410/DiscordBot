@@ -5,6 +5,7 @@ window.AdminBooster = (kit) => {
   const { $, el, api, status, ask, iconButton, fold, ui } = kit;
   const { emojiPanel, insertText } = kit.compose;
   const { svg, card, showTip, hideTip } = ui;
+  const colors = window.AdminRoleColors(kit);
   const RANGES = [
     ["7", "7 ngày"],
     ["30", "30 ngày"],
@@ -1282,6 +1283,7 @@ window.AdminBooster = (kit) => {
       tiles(),
       levelCard(),
       grid,
+      colors.host,
       configCard(),
       saveBar(),
     );
@@ -1294,6 +1296,7 @@ window.AdminBooster = (kit) => {
     kit.setGuild?.(view.guild);
     render();
     loadEvents();
+    colors.load();
   }
   async function load() {
     try {
@@ -1345,6 +1348,7 @@ window.AdminBooster = (kit) => {
       data = draft = null;
       savedJson = "";
       log.rows = null;
+      colors.reset();
       hideTip();
     },
   };

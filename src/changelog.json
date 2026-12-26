@@ -1,5 +1,18 @@
 [
   {
+    "id": "78263086-ea14-4cfe-bbea-e077d368e0e0",
+    "updatedAt": "2026-12-26T02:17:12.386Z",
+    "auditedAt": "2026-12-26T02:17:12.386Z",
+    "title": "Giữ màu role khi mất ưu đãi boost",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Bot lưu lại màu role của server, gồm cả gradient và holographic.",
+      "Khi server mất rồi có lại ưu đãi màu nhờ boost, bot tự áp lại màu cũ cho role.",
+      "Quản trị viên có thể lưu phiên bản màu, xem khác biệt và áp lại ở trang Booster trên web."
+    ]
+  },
+  {
     "id": "389248bb-9321-49d0-9abb-3872657cda90",
     "updatedAt": "2026-12-25T18:21:39.138Z",
     "auditedAt": "2026-12-25T18:21:39.138Z",

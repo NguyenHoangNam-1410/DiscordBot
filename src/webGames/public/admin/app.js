@@ -1716,7 +1716,7 @@
         }),
     ],
     booster: [
-      ["stats-ui", "compose", "booster"],
+      ["stats-ui", "compose", "rolecolors", "booster"],
       () => window.AdminBooster({ ...withCompose(), ...withUi(), fold }),
     ],
     giveaway: [

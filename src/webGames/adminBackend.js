@@ -26,6 +26,7 @@ function createAdminBackend(
     audit = null,
     moderation = null,
     memberGate = null,
+    roleColors = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -44,6 +45,8 @@ function createAdminBackend(
     chatPoints || require("../chatPoints/service").chatPoints();
   const reactionRoleService = () =>
     reactionRole || require("../reactionRoles/service").reactionRoles();
+  const roleColorService = () =>
+    roleColors || require("../roleColors/service").roleColors();
   const memberGateService = () =>
     memberGate || require("../memberGate/service").memberGate();
   const chatbotReports = () =>
@@ -1466,6 +1469,38 @@ function createAdminBackend(
       more: rows.length > size,
     };
   }
+  async function getRoleColors(guildId) {
+    const guild = guildOf(guildId);
+    const view = roleColorService().view(guild);
+    const people = await peopleOf(
+      guild,
+      view.versions.map((version) => version.byId),
+    );
+    return {
+      ...view,
+      versions: view.versions.map(({ byId, ...version }) => ({
+        ...version,
+        by: byId ? people.get(byId)?.name || `Tài khoản ${byId}` : null,
+      })),
+    };
+  }
+  const getRoleColorDiff = (guildId, id) =>
+    roleColorService().diff(guildOf(guildId), id);
+  // Trả về số role sẽ được áp lại màu (chỉ với thao tác restore).
+  function roleColorAction(guildId, input, userId) {
+    const guild = guildOf(guildId);
+    const service = roleColorService();
+    if (input?.action === "save") service.save(guild, input.note, userId);
+    else if (input?.action === "auto") service.setAuto(guild, input.on);
+    else if (input?.action === "delete") service.remove(guild, input.id);
+    else if (input?.action === "restore")
+      return service.restore(guild, input.id, input.roles, userId).rows.length;
+    else
+      throw Object.assign(new Error("Thao tác không hợp lệ."), {
+        httpStatus: 400,
+      });
+    return null;
+  }
   function setBooster(guildId, input, userId) {
     const guild = guildOf(guildId);
     const channels = new Set(textChannels(guild).map((channel) => channel.id));
@@ -1559,6 +1594,7 @@ function createAdminBackend(
         giveaways: giveawayService,
         reactionRoles: reactionRoleService,
         memberGate: memberGateService,
+        roleColors: roleColorService,
         chatPoints: chatPointsService,
       },
       { getAutomod, getLogs, lookupUser, getHealthNow },
@@ -1608,6 +1644,9 @@ function createAdminBackend(
     sendAnnounce,
     getBooster,
     getBoosterEvents,
+    getRoleColors,
+    getRoleColorDiff,
+    roleColorAction,
     setBooster,
     testBooster,
     boosterIcon,
