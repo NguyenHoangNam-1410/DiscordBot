@@ -1,5 +1,17 @@
 [
   {
+    "id": "ae6a8bc8-a0bd-48b8-aef0-72268af509c9",
+    "updatedAt": "2026-12-26T04:13:01.063Z",
+    "auditedAt": "2026-12-26T04:13:01.063Z",
+    "title": "Thanh cuộn gọn hơn trên web",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Thanh cuộn ở trang quản trị và các trang game trên web mảnh hơn, không còn mũi tên.",
+      "Menu bên trái của trang quản trị cuộn riêng, không kéo theo nội dung."
+    ]
+  },
+  {
     "id": "2407a422-f697-40ea-a108-b421d5580ad1",
     "updatedAt": "2026-12-26T03:48:07.599Z",
     "auditedAt": "2026-12-26T03:48:07.599Z",

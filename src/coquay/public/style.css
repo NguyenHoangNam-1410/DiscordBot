@@ -233,7 +233,6 @@ a {
   overflow: auto;
   padding: 4px 2px;
   min-height: 46px;
-  scrollbar-width: thin;
 }
 .slot {
   width: 43px;
