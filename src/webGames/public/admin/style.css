@@ -4543,7 +4543,7 @@ select.st-select {
 
 /* ---- Phiên bản màu role --------------------------------------------------- */
 #role-colors {
-  margin-top: var(--space-16);
+  margin-bottom: var(--space-12);
 }
 .rc-save {
   display: flex;
@@ -4553,6 +4553,8 @@ select.st-select {
 }
 .rc-note {
   flex: 0 1 320px;
+  height: auto;
+  min-height: 40px;
   min-width: 0;
   cursor: text;
 }

@@ -1,5 +1,16 @@
 [
   {
+    "id": "2407a422-f697-40ea-a108-b421d5580ad1",
+    "updatedAt": "2026-12-26T03:48:07.599Z",
+    "auditedAt": "2026-12-26T03:48:07.599Z",
+    "title": "Chỉnh khoảng cách trang Booster",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Khung Phiên bản màu role trên web quản trị không còn dính vào khung Cấu hình."
+    ]
+  },
+  {
     "id": "78263086-ea14-4cfe-bbea-e077d368e0e0",
     "updatedAt": "2026-12-26T02:17:12.386Z",
     "auditedAt": "2026-12-26T02:17:12.386Z",
