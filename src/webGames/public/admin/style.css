@@ -97,6 +97,7 @@
   --ease-glide: cubic-bezier(0.3, 1.25, 0.5, 1);
   --dur-glide: 320ms;
   --header-h: 64px;
+  --savebar-room: 132px; /* chỗ trống cuối trang cho thanh lưu nổi */
   --font:
     "Inter Digits", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -1101,6 +1102,14 @@ span + .ui-icon {
   border: 1px solid var(--line);
 }
 @media (min-width: 900px) {
+  /* Chỗ trống cho thanh lưu nằm trong cột nội dung: để ở body thì cuộn tới cuối trang
+     menu ghim bị đẩy lên khuất sau thanh trên cùng. */
+  body {
+    padding-bottom: 0;
+  }
+  main {
+    padding-bottom: var(--savebar-room);
+  }
   .layout {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
@@ -1113,7 +1122,9 @@ span + .ui-icon {
     gap: var(--space-2);
     margin: var(--space-16) 0 var(--space-16) var(--space-16);
     padding: var(--space-10);
-    max-height: calc(100vh - var(--header-h) - 32px);
+    max-height: calc(
+      100vh - var(--header-h) - 33px
+    ); /* 32px lề + 1px viền thanh trên */
     overflow: hidden auto;
     overscroll-behavior: contain; /* cuộn hết menu không kéo theo nội dung */
     position: sticky;
@@ -2081,7 +2092,7 @@ a.home-row:hover .home-text {
   }
   .sidenav + main {
     max-width: none;
-    padding: var(--space-20) var(--space-28) var(--space-20) var(--space-8);
+    padding: var(--space-20) var(--space-28) var(--savebar-room) var(--space-8);
   }
   #perm-list,
   #mod-body,

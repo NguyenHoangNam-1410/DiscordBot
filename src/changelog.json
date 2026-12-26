@@ -1,5 +1,16 @@
 [
   {
+    "id": "fc9b1fb4-2f3f-4887-b2f5-728868cc407e",
+    "updatedAt": "2026-12-26T04:19:46.623Z",
+    "auditedAt": "2026-12-26T04:19:46.623Z",
+    "title": "Menu trang quản trị luôn đứng yên",
+    "type": "fix",
+    "scope": "system",
+    "changes": [
+      "Menu bên trái của trang quản trị không còn bị khuất khi cuộn nội dung tới cuối trang."
+    ]
+  },
+  {
     "id": "ae6a8bc8-a0bd-48b8-aef0-72268af509c9",
     "updatedAt": "2026-12-26T04:13:01.063Z",
     "auditedAt": "2026-12-26T04:13:01.063Z",
