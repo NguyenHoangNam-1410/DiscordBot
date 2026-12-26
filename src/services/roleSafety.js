@@ -47,4 +47,4 @@ function selfAssignProblem(guild, role, db) {
   return null;
 }
 
-module.exports = { hasStaffPermission, selfAssignProblem };
+module.exports = { hasStaffPermission, hasBotPermission, selfAssignProblem };

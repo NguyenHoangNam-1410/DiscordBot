@@ -992,6 +992,27 @@ function createAdminBackend(
       })),
     };
   }
+  function getNewcomerAccess(guildId) {
+    const result = memberGateService().access(guildOf(guildId));
+    if (!result) return { ready: false };
+    const rows = (list) =>
+      list.map((row) => ({
+        ...row,
+        channels: row.channels.map((channel) => ({
+          id: channel.id,
+          name: channel.name,
+          type: blocks.channelKind(channel),
+        })),
+      }));
+    return {
+      ready: true,
+      checked: result.checked,
+      hasMute: result.hasMute,
+      setup: rows(result.setup),
+      open: rows(result.open),
+      mute: rows(result.mute),
+    };
+  }
   async function newcomerAction(guildId, targetId, action, userId) {
     await memberGateService().act(guildOf(guildId), targetId, action, userId);
   }
@@ -1635,6 +1656,7 @@ function createAdminBackend(
     getNewcomers,
     setNewcomers,
     listNewcomers,
+    getNewcomerAccess,
     newcomerAction,
     getNewcomerLog,
     getReactionRoles,

@@ -10,6 +10,7 @@ window.AdminNewcomers = (kit) => {
     ["settings", "Cài đặt"],
     ["people", "Người chưa xác minh"],
     ["log", "Lịch sử"],
+    ["access", "Kiểm tra quyền"],
   ];
   const STATES = {
     pending: "Chờ duyệt",
@@ -28,6 +29,7 @@ window.AdminNewcomers = (kit) => {
   let area = null;
   let people = null; // { total, rows }
   let log = null; // { people, rows, more }
+  let access = null; // { ready, checked, hasMute, setup, open, mute }
   let ticket = 0;
 
   const dirty = () => Boolean(draft) && JSON.stringify(draft) !== savedJson;
@@ -222,7 +224,7 @@ window.AdminNewcomers = (kit) => {
         value: verify.channelId,
         disabled: busy,
         label: "Kênh đăng nút xác minh",
-        hint: "Người chưa có role phải xem được kênh này.",
+        hint: "@everyone phải xem được kênh này và đọc được lịch sử tin nhắn.",
         onPick(id) {
           verify.channelId = id;
           render();
@@ -342,7 +344,7 @@ window.AdminNewcomers = (kit) => {
         body: JSON.stringify(draft),
       });
       apply(view);
-      people = log = null;
+      people = log = access = null;
       if (view.warnings.length)
         status("Đã lưu. " + view.warnings.join(" "), "error");
       else status("Đã lưu thành công", "ok");
@@ -578,6 +580,106 @@ window.AdminNewcomers = (kit) => {
     return card;
   }
 
+  // ---- Kiểm tra quyền -------------------------------------------------------------------
+  async function loadAccess() {
+    const mine = ++ticket;
+    const next = await api("/newcomers/access");
+    if (mine !== ticket) return;
+    access = next;
+    drawAccess();
+  }
+  const reloadAccess = () =>
+    loadAccess().catch((error) => status(error.message, "error"));
+  function accessRow(row) {
+    const item = el("li", "au-row");
+    const main = el("div", "au-main");
+    main.append(el("p", "au-title", row.title), el("p", "mo-note", row.fix));
+    if (row.channels.length) {
+      const chips = el("div", "chips");
+      for (const channel of row.channels) {
+        const chip = el("span", "mo-kind nc-channel-name");
+        chip.append(
+          window.AdminIcon(window.AdminIcon.channel(channel.type)),
+          channel.name,
+        );
+        chips.append(chip);
+      }
+      // Nhiều kênh thì gập lại.
+      if (row.channels.length > 4) {
+        const more = el("details", "au-more");
+        more.append(el("summary", "", `${row.channels.length} kênh`), chips);
+        main.append(more);
+      } else main.append(chips);
+    }
+    item.append(window.AdminIcon("triangle-alert", "nc-bad"), main);
+    return item;
+  }
+  function drawAccess() {
+    const host = $("nc-access");
+    if (!host || !access) return;
+    host.replaceChildren();
+    if (!access.ready) {
+      host.append(ui.empty("Chọn role xác minh ở tab Cài đặt và lưu trước."));
+      return;
+    }
+    const groups = [
+      ["Kênh và role xác minh", access.setup, "Đủ quyền."],
+      [
+        "Người chưa xác minh chat được",
+        access.open,
+        "Không có kênh nào.",
+        "Tính cả khi họ đã có role khác, ví dụ role game chọn lúc vào server.",
+      ],
+      [
+        "!mute không chặn được",
+        access.mute,
+        access.hasMute
+          ? "Role mute chặn được ở mọi kênh chữ."
+          : "Chưa chọn role mute ở trang Kiểm duyệt nên chưa kiểm tra.",
+      ],
+    ];
+    for (const [title, rows, fine, note] of groups) {
+      const group = el("section", "nc-access");
+      group.append(el("h4", "", title));
+      if (note) group.append(el("p", "bo-hint", note));
+      if (rows.length) {
+        const list = el("ul", "au-list");
+        list.append(...rows.map(accessRow));
+        group.append(list);
+      } else {
+        const skipped = rows === access.mute && !access.hasMute;
+        const line = el("p", "nc-fine");
+        line.append(
+          window.AdminIcon(
+            skipped ? "circle" : "circle-check",
+            skipped ? "" : "nc-good",
+          ),
+          fine,
+        );
+        group.append(line);
+      }
+      host.append(group);
+    }
+  }
+  function accessCard() {
+    const card = ui.card(
+      "Kiểm tra quyền",
+      "Bot chỉ báo, không tự sửa quyền. Không tính quyền đặt riêng cho từng người và role quản lý.",
+    );
+    const again = iconButton("refresh-cw", "Kiểm tra lại", async () => {
+      again.disabled = true;
+      await reloadAccess();
+      again.disabled = false;
+    });
+    const head = card.querySelector(".st-card-head");
+    head.classList.add("nc-access-head");
+    head.append(again);
+    const host = el("div");
+    host.id = "nc-access";
+    card.append(host);
+    return card;
+  }
+
   // ---- Khung trang --------------------------------------------------------------------------
   function tabs() {
     const box = el("div", "filters gc-tabs");
@@ -648,12 +750,14 @@ window.AdminNewcomers = (kit) => {
     panel.setAttribute("aria-labelledby", `nc-tab-${query.view}`);
     if (query.view === "people") panel.append(peopleCard());
     else if (query.view === "log") panel.append(logCard());
+    else if (query.view === "access") panel.append(accessCard());
     else panel.append(verifyGroup(), stickyGroup());
     body.append(tabs(), panel, saveBar());
     refresh();
     if (query.view === "people" && data.config.verify.roleId)
       people ? drawPeople() : reloadPeople();
     if (query.view === "log") log ? drawLog() : reloadLog();
+    if (query.view === "access") access ? drawAccess() : reloadAccess();
   }
   function apply(view) {
     data = view;
@@ -673,7 +777,7 @@ window.AdminNewcomers = (kit) => {
     async show() {
       query = link.read(BASE, { view: TABS, result: /^[a-z]+$/ }) || query;
       link.write(query, BASE, true);
-      people = log = null;
+      people = log = access = null;
       try {
         await loadConfig();
       } catch (error) {
@@ -684,7 +788,7 @@ window.AdminNewcomers = (kit) => {
     dirty,
     reset() {
       ticket++;
-      data = draft = people = log = null;
+      data = draft = people = log = access = null;
       query = { ...BASE };
       $("gate-body").replaceChildren();
     },

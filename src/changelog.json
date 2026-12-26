@@ -1,5 +1,17 @@
 [
   {
+    "id": "a37235ca-3b60-4fef-b193-8494cb35ce79",
+    "updatedAt": "2026-12-26T16:51:59.457Z",
+    "auditedAt": "2026-12-26T16:51:59.457Z",
+    "title": "Kiểm tra quyền xác minh",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang Thành viên mới có tab Kiểm tra quyền, chỉ ra kênh mà người chưa xác minh vẫn chat được và kênh mà lệnh mute không chặn được.",
+      "Bot nhắc khi kênh xác minh thiếu quyền Đọc lịch sử tin nhắn."
+    ]
+  },
+  {
     "id": "fc9b1fb4-2f3f-4887-b2f5-728868cc407e",
     "updatedAt": "2026-12-26T04:19:46.623Z",
     "auditedAt": "2026-12-26T04:19:46.623Z",

@@ -6,7 +6,7 @@ Cần Server Members Intent và `MODERATION_MEMBER_EVENTS=true`. Bot cần quy�
 
 ## Xác minh
 
-1. Bot đăng một tin có nút ở kênh đã chọn. Người chưa có role phải xem được kênh này.
+1. Bot đăng một tin có nút ở kênh đã chọn. `@everyone` phải có **Xem kênh** và **Đọc lịch sử tin nhắn** ở kênh này, vì tin chỉ đăng một lần.
 2. Người mới bấm nút, bot gửi ảnh mã chỉ mình họ thấy. Bấm **Nhập mã** và gõ 5 ký tự. Ảnh hết hạn sau 5 phút, **Đổi ảnh** để lấy ảnh khác.
 3. Đúng mã thì nhận role. Sai đủ số lần đã đặt thì phải chờ; rời server rồi vào lại không xóa số lần sai.
 
@@ -14,6 +14,16 @@ Cần Server Members Intent và `MODERATION_MEMBER_EVENTS=true`. Bot cần quy�
 - **Kick nếu chưa xác minh sau (giờ):** chỉ tính người vào server sau khi bật xác minh, và tính giờ lại từ đầu khi vừa bật mục này. Không kick người chờ duyệt, người đang bị mute, người có quyền quản trị. Tin xác minh bị xóa thì ngừng kick cho tới khi đăng lại.
 - Tắt xác minh thì bot xóa tin có nút. Role đã gắn vẫn giữ.
 - Tab **Lịch sử** giữ 90 ngày.
+
+### Chặn người chưa xác minh khi server dùng Onboarding
+
+Role chọn ở Onboarding được gắn trước khi xác minh, và Discord chỉ cần một role cho xem là thấy kênh. Cách đặt để họ chỉ xem được, không chat được:
+
+- **Cài đặt máy chủ → Vai trò:** bật các quyền chat (gửi tin, gửi tin trong luồng, kết nối thoại…) cho role xác minh, tắt ở `@everyone` và mọi role thường khác.
+- **Danh mục:** `@everyone` ✗ Xem kênh, role game ✓ Xem kênh, role mute ✗ các quyền chat.
+- Không đặt ✓ chat cho role xác minh trong quyền của kênh: ✓ của một role thắng ✗ của role mute nên `!mute` mất tác dụng.
+
+Tab **Kiểm tra quyền** liệt kê chỗ đang lọt: role hoặc kênh cho người chưa xác minh gửi tin, gửi tin trong luồng hoặc vào thoại; kênh mà `!mute` không chặn được; kênh xác minh thiếu quyền. Chỉ báo, không tự sửa. Không xét quyền đặt riêng cho từng người, role có quyền quản trị và role được cấp quyền trong bot.
 
 ## Trả role khi quay lại
 

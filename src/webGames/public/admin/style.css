@@ -4586,6 +4586,52 @@ select.st-select {
   cursor: text;
 }
 
+#nc-access {
+  display: grid;
+  gap: var(--space-20);
+  margin-top: var(--space-16);
+}
+.nc-access-head {
+  position: relative;
+  padding-right: calc(var(--space-32) + var(--space-12));
+}
+.nc-access-head .icon-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.nc-access .au-list {
+  margin-top: var(--space-8);
+}
+.nc-access h4 {
+  margin: 0;
+  font-size: var(--fs-base);
+}
+.nc-access .bo-hint {
+  margin: var(--space-4) 0 0;
+}
+.nc-access .chips {
+  margin: var(--space-8) 0 0;
+}
+.nc-channel-name,
+.nc-fine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.nc-fine {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+}
+.nc-good {
+  color: var(--ok);
+}
+.nc-bad {
+  flex: none;
+  margin-top: var(--space-2);
+  color: var(--warn);
+}
+
 /* ---- Phiên bản màu role --------------------------------------------------- */
 #role-colors {
   margin-bottom: var(--space-12);

@@ -727,6 +727,11 @@ function createAdminConsole({
       );
       return true;
     }
+    if (route === "/newcomers/access" && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      json(res, 200, backend.getNewcomerAccess(guildId));
+      return true;
+    }
     if (route === "/newcomers/log" && req.method === "GET") {
       const { guildId } = await session(req, cookieValue);
       json(
