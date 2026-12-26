@@ -132,6 +132,7 @@ const boosterService = require("./booster/service").boosters({
   logger,
   memberEvents: memberEventsEnabled(),
 });
+const roleColors = require("./roleColors/service").roleColors({ logger });
 const memberGate = require("./memberGate/service").memberGate({
   logger,
   memberEvents: memberEventsEnabled(),
@@ -183,6 +184,7 @@ async function shutdown(signal, exitCode = 0) {
   ]);
   memberStatsService.stop();
   memberGate.stop();
+  roleColors.stop();
   activityService.stop();
   await serverLog.stop();
   rateLimiter.stop();
@@ -296,6 +298,7 @@ client.once(Events.ClientReady, async () => {
   require("./reactionRoles/service").reactionRoles({ logger }).attach(client);
   memberStatsService.attach(client);
   memberGate.attach(client);
+  roleColors.attach(client);
   activityService.attach(client);
   maintenanceTimers.push(
     require("./services/healthHistoryService")

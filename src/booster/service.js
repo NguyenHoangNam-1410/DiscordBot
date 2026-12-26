@@ -897,6 +897,7 @@ function createBoosterService({
     onGuildUpdate,
     dailySnapshots,
     features,
+    notify,
   };
 }
 

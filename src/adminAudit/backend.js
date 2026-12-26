@@ -291,6 +291,18 @@ function withAudit(
         target: await personText(guildId, memberId),
       });
     },
+    roleColorAction(guildId, input, userId) {
+      const count = backend.roleColorAction(guildId, input, userId);
+      const id = `#${input.id}`;
+      const [action, target] = {
+        save: ["lưu phiên bản màu role", String(input.note || "").trim()],
+        delete: ["xóa phiên bản màu role", id],
+        restore: ["áp lại màu role", `bản ${id}, ${number(count)} role`],
+        auto: ["đổi tự áp lại màu role", input.on === true ? "Bật" : "Tắt"],
+      }[input.action];
+      record(guildId, userId, "booster", action, { target: target || null });
+      return count;
+    },
     async boosterAction(guildId, targetId, action, userId) {
       const target = await personText(guildId, targetId);
       const result = await backend.boosterAction(guildId, targetId, action);

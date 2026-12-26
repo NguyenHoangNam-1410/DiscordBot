@@ -234,7 +234,7 @@ async function testWeb(backend) {
         .map((name) => name.trim().replaceAll('"', ""))
         .filter(Boolean),
     );
-    assert.equal(names.size, 21);
+    assert.equal(names.size, 22);
     for (const name of names)
       assert.equal((await fetch(`${origin}/admin/${name}.js`)).status, 200);
     const etag = appJs.headers.get("etag");

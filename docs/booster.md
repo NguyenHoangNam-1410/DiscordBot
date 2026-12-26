@@ -10,6 +10,11 @@
 - **Nhật ký**: lọc theo boost, ngừng boost, thư cảm ơn, role riêng, icon; các lượt boost của một người cách nhau dưới 10 phút gộp thành một dòng kèm số lượt; hiện tên thành viên (di chuột để xem ID).
 - **Cấu hình → Thông báo**: thư cảm ơn vào kênh và/hoặc DM, nút chèn biến `{user}` (ping), `{name}`, `{server}`, `{count}`, `{level}`, `{boosts}` (số lượt vừa boost) và emoji server, xem trước ngay khi gõ, gửi thử với tài khoản của admin. Bot chờ 10 giây sau lượt boost cuối (tối đa 1 phút) rồi gửi một thư cho cả loạt; boost từ 2 lượt mà mẫu không có `{boosts}` thì số lượt ghi ở chân thư. Mỗi người chỉ được cảm ơn 1 lần trong 10 phút. Kênh báo mất boost: báo khi số boost giảm, khi không đủ boost giữ Level, khi server tụt Level, khi một người ngừng boost.
 - **Cấu hình → Role riêng**: bật/tắt, role mốc (role riêng nằm ngay dưới; mặc định ngay dưới role cao nhất của bot), thời gian ân hạn, thời gian chờ giữa 2 lần sửa, duyệt icon ảnh.
+- **Phiên bản màu role**: giữ màu role (kể cả gradient, holographic) để áp lại khi server mất rồi có lại ưu đãi màu nâng cao (`ENHANCED_ROLE_COLORS`).
+  - Bot tự lưu khi màu role đổi và đứng yên 10 phút, chỉ lúc server còn ưu đãi; có thể lưu tay kèm ghi chú. Giữ 40 bản, xóa bản tự lưu cũ trước.
+  - Mất ưu đãi: bản gần nhất được ghim lại, bot báo vào kênh báo mất boost. Có lại ưu đãi: bot chờ 1 phút rồi áp lại màu cho role từng có màu nâng cao và nay chỉ còn màu đơn; role đã sửa tay trong lúc đó được giữ nguyên. Tắt ô **Tự áp lại màu** thì bot chỉ báo.
+  - Áp lại bằng tay: bấm vào một bản để xem màu hiện tại → màu trong bản, chọn role rồi **Áp lại**. Màu hiện tại được lưu thành bản riêng trước khi đổi.
+  - Bot chỉ sửa được role thấp hơn role của nó. Chỉ lưu màu, không lưu tên, icon hay quyền.
 
 **Giới hạn của Discord**: không có API cho biết khi nào một boost hết hạn, cũng không cho biết mỗi người boost mấy lượt. Bot chỉ báo ngay khi boost giảm và đếm lượt boost từ tin hệ thống "X boosted the server" (cần bật tin boost ở kênh hệ thống của server).
 
@@ -31,4 +36,4 @@ Role riêng không có quyền gì, không hiện riêng trong danh sách thành
 
 ## Kỹ thuật
 
-Mã: `src/booster/`, `src/commands/booster.js`, `src/webGames/public/admin/booster.js`. Bảng: `booster_snapshots`, `booster_events`, `booster_roles` (kèm icon chờ duyệt). Test: `scripts/test-booster.js`.
+Mã: `src/booster/`, `src/roleColors/`, `src/commands/booster.js`, `src/webGames/public/admin/booster.js`. Bảng: `booster_snapshots`, `booster_events`, `booster_roles` (kèm icon chờ duyệt). Test: `scripts/test-booster.js`, `scripts/test-role-colors.js`.

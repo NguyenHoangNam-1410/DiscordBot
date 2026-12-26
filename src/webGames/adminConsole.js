@@ -37,6 +37,7 @@ const SCRIPTS = [
   "chatpoints-reset",
   "giveaway",
   "booster",
+  "rolecolors",
   "gameconfig",
   "stats-ui",
   "stats",
@@ -802,6 +803,29 @@ function createAdminConsole({
         "admin updated reaction roles",
       );
       json(res, 200, result);
+      return true;
+    }
+    if (route === "/booster/colors" && ["GET", "POST"].includes(req.method)) {
+      const current = await session(req, cookieValue);
+      if (req.method === "POST") {
+        const input = await body(req, MAX_BODY);
+        await backend.roleColorAction(current.guildId, input, current.userId);
+        logger?.info(
+          {
+            guildId: current.guildId,
+            userId: current.userId,
+            action: input?.action,
+          },
+          "admin role color action",
+        );
+      }
+      json(res, 200, await backend.getRoleColors(current.guildId));
+      return true;
+    }
+    const versionRoute = route.match(/^\/booster\/colors\/(\d{1,12})$/);
+    if (versionRoute && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      json(res, 200, backend.getRoleColorDiff(guildId, versionRoute[1]));
       return true;
     }
     if (route === "/booster/events" && req.method === "GET") {

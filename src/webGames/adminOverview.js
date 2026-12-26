@@ -26,6 +26,7 @@ async function buildOverview(
     reactionRoles,
     chatPoints,
     memberGate,
+    roleColors,
   },
   { getAutomod, getLogs, lookupUser, getHealthNow },
 ) {
@@ -238,6 +239,16 @@ async function buildOverview(
       .customRoles(guild.id)
       .filter((role) => role.pendingIcon).length;
     if (waiting) warn("booster", `${waiting} icon role đang chờ duyệt.`);
+  });
+
+  part("Màu role", () => {
+    const { lostAt, auto } = roleColors().store.state(guild.id);
+    const count = lostAt ? roleColors().pending(guild) : 0;
+    if (count)
+      warn(
+        "booster",
+        `Server đang mất ưu đãi màu role: ${count} role ${auto ? "sẽ được áp lại màu khi có lại ưu đãi" : "mất màu nâng cao, tự áp lại đang tắt"}.`,
+      );
   });
 
   const recent = part("Xử lý gần đây", () =>
