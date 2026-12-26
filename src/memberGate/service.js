@@ -22,11 +22,13 @@ const {
   postChannel,
 } = require("../announce/post");
 const {
+  hasBotPermission,
   hasStaffPermission,
   selfAssignProblem,
 } = require("../services/roleSafety");
 const { createMemberGateStore } = require("./store");
 const captcha = require("./captcha");
+const { checkAccess, isChatChannel } = require("./access");
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -498,13 +500,14 @@ function createMemberGate({
   // Đăng tin mới hoặc sửa tin đang có.
   async function publish(guild, next, old, warnings) {
     const { channel } = postChannel(guild, next.channelId, { db, embed: true });
-    if (
-      channel
-        .permissionsFor(guild.roles.everyone || guild.id)
-        ?.has(PermissionFlagsBits.ViewChannel) === false
-    )
+    const everyone = channel.permissionsFor(guild.roles.everyone || guild.id);
+    if (everyone?.has(PermissionFlagsBits.ViewChannel) === false)
       warnings.push(
         "@everyone không xem được kênh này nên người mới sẽ không thấy nút xác minh.",
+      );
+    else if (everyone?.has(PermissionFlagsBits.ReadMessageHistory) === false)
+      warnings.push(
+        "@everyone không đọc được lịch sử tin nhắn ở kênh này nên người mới sẽ không thấy nút xác minh.",
       );
     const payload = panelPayload(next);
     try {
@@ -620,6 +623,39 @@ function createMemberGate({
                 ? "muted"
                 : null,
       })),
+    };
+  }
+  // Dò quyền kênh, null = chưa chọn role xác minh.
+  function access(guild) {
+    const config = store.config(guild.id, "verify");
+    const verified = verifyRole(guild, config);
+    if (!verified) return null;
+    const muteId = moderationStore().muteRole(guild.id);
+    const mute = (muteId && guild.roles.cache.get(muteId)) || null;
+    // Role mà người chưa xác minh có thể có: chọn ở Onboarding, role level, Booster…
+    const loose = [...guild.roles.cache.values()]
+      .filter(
+        (role) =>
+          ![guild.id, verified.id, mute?.id].includes(role.id) &&
+          !role.tags?.botId &&
+          !hasStaffPermission(role) &&
+          !hasBotPermission(guild, role, db),
+      )
+      .sort((a, b) => b.position - a.position);
+    const channels = [...guild.channels.cache.values()]
+      .filter(isChatChannel)
+      .sort((a, b) => a.rawPosition - b.rawPosition);
+    return {
+      checked: channels.length,
+      hasMute: Boolean(mute),
+      ...checkAccess({
+        everyone: guild.roles.everyone,
+        loose,
+        verified,
+        mute,
+        channels,
+        verifyChannel: guild.channels.cache.get(config.channelId),
+      }),
     };
   }
   async function act(guild, userId, action, by) {
@@ -753,6 +789,7 @@ function createMemberGate({
     memberEvents,
     save,
     unverified,
+    access,
     act,
     onJoin,
     onLeave,

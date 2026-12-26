@@ -153,6 +153,7 @@ function clearCache() {
 }
 
 module.exports = {
+  channelKind,
   SETTING_KEY,
   MAX_BLOCKED,
   blockedChannels,
