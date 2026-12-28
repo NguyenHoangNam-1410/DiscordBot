@@ -14,6 +14,7 @@ const DEFAULTS = Object.freeze({
   roleIds: [],
   openCategoryId: null,
   closedCategoryId: null,
+  logChannelId: null, // null = không ghi log
   ping: true,
   maxOpen: 1,
   deleteAfter: "7d", // null = không tự xóa

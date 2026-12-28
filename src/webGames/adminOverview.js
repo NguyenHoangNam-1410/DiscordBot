@@ -223,6 +223,8 @@ async function buildOverview(
       [config.closedCategoryId, "Danh mục phiếu đã đóng"],
     ])
       if (!guild.channels.cache.has(id)) warn("tickets", `${name} không còn.`);
+    if (config.logChannelId && !guild.channels.cache.has(config.logChannelId))
+      warn("tickets", "Kênh ghi log phiếu không còn.");
   });
   part("Điểm chat", () => {
     const { mode, rewards } = chatPoints().store.config(guild.id);
