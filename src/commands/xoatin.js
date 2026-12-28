@@ -20,6 +20,8 @@ const NEEDS = [
   ["ReadMessageHistory", "Đọc lịch sử tin nhắn"],
   ["ManageMessages", "Quản lý tin nhắn"],
 ];
+const BUSY = "Kênh này đang có một đợt xóa chạy, chờ xong hoặc bấm Dừng.";
+const minutes = (ms) => `khoảng ${Math.max(1, Math.ceil(ms / 60_000))} phút`;
 const time = (ms, style) => `<t:${Math.floor(ms / 1000)}:${style}>`;
 
 function denied(interaction) {
@@ -58,12 +60,14 @@ const field = (name, message) => ({
   value: `<@${message.author.id}> · ${time(message.createdTimestamp, "f")} · [Xem tin](${message.url})\n${snippet(message)}`,
 });
 function preview(found, count) {
-  const { messages, pinned, locked, tooOld, expiresAt } = found;
+  const { messages, pinned, locked, old, oldCapped, expiresAt } = found;
   const notes = [
     messages.length < count &&
-      (tooOld
-        ? `Chỉ xóa được ${messages.length}/${count} tin: các tin còn lại quá 14 ngày, Discord không cho xóa hàng loạt.`
+      (oldCapped
+        ? `Chỉ chọn ${messages.length}/${count} tin: mỗi lần xóa tối đa ${purgeModule.MAX_OLD} tin quá 14 ngày.`
         : `Kênh chỉ có ${messages.length} tin xóa được.`),
+    old &&
+      `${old} tin quá 14 ngày phải xóa từng tin, ước tính ${minutes(old * purgeModule.OLD_EACH_MS)}. Dừng được giữa chừng.`,
     pinned && `Giữ lại ${pinned} tin ghim.`,
     locked && `Bỏ qua ${locked} tin hệ thống không xóa được.`,
   ].filter(Boolean);
@@ -108,6 +112,11 @@ module.exports = {
         content: problem,
         flags: MessageFlags.Ephemeral,
       });
+    if (purge.isRunning(interaction.channel.id))
+      return interaction.reply({
+        content: BUSY,
+        flags: MessageFlags.Ephemeral,
+      });
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const count = interaction.options.getInteger("soluong", true);
     const found = await purge.prepare({
@@ -116,11 +125,7 @@ module.exports = {
       count,
     });
     if (!found.token)
-      return interaction.editReply(
-        found.tooOld
-          ? "Không có tin nào xóa được: Discord chỉ cho xóa hàng loạt tin chưa quá 14 ngày."
-          : "Kênh không có tin nào xóa được.",
-      );
+      return interaction.editReply("Kênh không có tin nào xóa được.");
     return interaction.editReply({
       embeds: [preview(found, count)],
       components: [
@@ -145,6 +150,18 @@ module.exports = {
       purge.cancel(token, interaction.user.id);
       return interaction.update(close("Đã hủy, không xóa tin nào."));
     }
+    if (action === "dung") {
+      // Trả lời trước rồi mới dừng, để tin kết quả luôn tới sau.
+      await interaction.update(close("Đang dừng…"));
+      if (!purge.stop(token, interaction.user.id))
+        await interaction.editReply(close("Đợt xóa này không còn chạy."));
+      return;
+    }
+    if (purge.isRunning(interaction.channel.id))
+      return interaction.reply({
+        content: BUSY,
+        flags: MessageFlags.Ephemeral,
+      });
     // Quyền có thể đã bị gỡ trong lúc chờ xác nhận.
     const problem = denied(interaction) || missing(interaction);
     const job = purge.take(token, interaction.user.id);
@@ -152,13 +169,47 @@ module.exports = {
       return interaction.update(
         close(problem || "Đã hết hạn xác nhận. Hãy gõ lại /xoatin."),
       );
-    await interaction.update(close(`Đang xóa ${job.ids.length} tin…`));
-    const { done, total, failure } = await purge.execute(job, interaction.user);
+    // Chỉ đợt có tin cũ mới chạy lâu, cần tiến độ và nút Dừng.
+    const working = (content) => ({
+      ...close(content),
+      components: job.old
+        ? [
+            new ActionRowBuilder().addComponents(
+              new ButtonBuilder()
+                .setCustomId(`xoatin:dung:${token}`)
+                .setLabel("Dừng")
+                .setStyle(ButtonStyle.Secondary),
+            ),
+          ]
+        : [],
+    });
+    const shown = interaction
+      .update(working(`Đang xóa ${job.ids.length} tin…`))
+      .catch(() => {});
+    // Chạy ngay, không chờ Discord trả lời, để hai lần xác nhận không chạy chồng nhau.
+    const run = purge.execute(
+      job,
+      interaction.user,
+      ({ done, total, leftMs }) =>
+        shown.then(() =>
+          interaction
+            .editReply(
+              working(`Đã xóa ${done}/${total} tin, còn ${minutes(leftMs)}…`),
+            )
+            .catch(() => {}),
+        ),
+    );
+    const { done, total, failure, stopped } = await run;
+    await shown;
     return interaction.editReply(
       close(
         failure
           ? `Đã xóa ${done}/${total} tin rồi gặp lỗi. Kiểm tra quyền Quản lý tin nhắn của bot rồi thử lại.`
-          : `Đã xóa ${done} tin.`,
+          : stopped === "user"
+            ? `Đã dừng, xóa được ${done}/${total} tin.`
+            : stopped === "time"
+              ? `Đã xóa ${done}/${total} tin rồi dừng vì chạy quá lâu. Gõ lại /xoatin để xóa tiếp.`
+              : `Đã xóa ${done} tin.`,
       ),
     );
   },

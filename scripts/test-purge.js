@@ -4,7 +4,12 @@ process.env.DB_PATH = ":memory:";
 const assert = require("node:assert/strict");
 const { MessageFlags, PermissionsBitField } = require("discord.js");
 const perms = require("../src/services/permissionService");
-const { createPurge, CONFIRM_MS } = require("../src/moderation/purge");
+const {
+  createPurge,
+  CONFIRM_MS,
+  MAX_OLD,
+  RUN_MS,
+} = require("../src/moderation/purge");
 const command = require("../src/commands/xoatin");
 const { ROUTES } = require("../src/componentRouter");
 const { loadCommands } = require("../src/commandRegistry");
@@ -36,7 +41,9 @@ function channelOf(ages, extra = () => ({})) {
     guildId: GUILD,
     deleted: [],
     fetches: 0,
+    single: [],
     messages: {
+      delete: async (id) => channel.single.push(id),
       fetch: async ({ limit, before }) => {
         channel.fetches++;
         const rows = messages.filter(
@@ -79,6 +86,7 @@ async function testPurge() {
     done: 250,
     total: 250,
     failure: null,
+    stopped: null,
   });
   assert.deepEqual(
     channel.deleted.map((ids) => ids.length),
@@ -103,14 +111,69 @@ async function testPurge() {
   assert.equal(found.pinned, 1);
   assert.equal(found.locked, 1);
 
-  // Quá 14 ngày thì dừng.
-  channel = channelOf([DAY, 2 * DAY, 15 * DAY, 16 * DAY]);
+  // Tin quá 14 ngày xóa từng tin, sau phần xóa hàng loạt.
+  channel = channelOf([DAY, 2 * DAY, 15 * DAY, 400 * DAY]);
   found = await purge.prepare({ channel, userId: MOD, count: 4 });
-  assert.equal(found.messages.length, 2);
-  assert.equal(found.tooOld, true);
-  channel = channelOf([15 * DAY]);
-  found = await purge.prepare({ channel, userId: MOD, count: 1 });
-  assert.equal(found.token, null);
+  assert.deepEqual([found.messages.length, found.old], [4, 2]);
+  events.length = 0;
+  let outcome = await purge.execute(purge.take(found.token, MOD), { id: MOD });
+  assert.equal(outcome.done, 4);
+  const allIds = channel.all.map((m) => m.id);
+  assert.deepEqual(channel.deleted, [allIds.slice(0, 2)]);
+  assert.deepEqual(channel.single, allIds.slice(2));
+  assert.deepEqual(events, ["trước", [4, MOD]], "một dòng nhật ký cho cả đợt");
+  // Sát mốc 14 ngày: không bao giờ đưa tin có thể quá hạn vào lệnh xóa hàng loạt.
+  channel = channelOf([14 * DAY - 9 * 60_000, 14 * DAY - 11 * 60_000]);
+  found = await purge.prepare({ channel, userId: MOD, count: 2 });
+  assert.equal(found.old, 2 - 1);
+  clock += CONFIRM_MS - 1;
+  await purge.execute(purge.take(found.token, MOD), { id: MOD });
+  for (const id of channel.deleted.flat())
+    assert.ok(clock - Number(BigInt(id) >> 22n) - 1_420_070_400_000 < 14 * DAY);
+  assert.equal(channel.deleted.flat().length + channel.single.length, 2);
+  // Trần tin cũ mỗi lần.
+  const oldOnes = (n) =>
+    Array.from({ length: n }, (_, i) => 20 * DAY + i * 1000);
+  channel = channelOf([DAY, ...oldOnes(150)]);
+  found = await purge.prepare({ channel, userId: MOD, count: 500 });
+  assert.deepEqual(
+    [found.messages.length, found.old, found.oldCapped],
+    [MAX_OLD + 1, MAX_OLD, true],
+  );
+  // Dừng giữa chừng: chỉ người ra lệnh dừng được. Tiến độ có số đã xóa.
+  const job2 = purge.take(found.token, MOD);
+  const progress = [];
+  channel.messages.delete = async (id) => {
+    clock += 3000;
+    channel.single.push(id);
+    assert.ok(purge.isRunning(channel.id));
+    if (channel.single.length === 10) {
+      assert.equal(purge.stop(job2.token, OTHER), false);
+      assert.equal(purge.stop(job2.token, MOD), true);
+    }
+  };
+  outcome = await purge.execute(job2, { id: MOD }, (p) => progress.push(p));
+  assert.deepEqual([outcome.done, outcome.stopped], [11, "user"]);
+  assert.equal(channel.single.length, 10);
+  assert.deepEqual(
+    progress.map((p) => p.done),
+    [1, 3, 5, 7, 9],
+  );
+  assert.equal(progress[1].leftMs, 98 * 3000);
+  assert.equal(purge.isRunning(channel.id), false);
+  assert.equal(purge.stop(job2.token, MOD), false);
+  // Discord làm chậm: tự dừng trước khi tương tác hết hạn. Tin đã mất thì bỏ qua.
+  channel = channelOf(oldOnes(50));
+  found = await purge.prepare({ channel, userId: MOD, count: 50 });
+  let tries = 0;
+  channel.messages.delete = async () => {
+    clock += 60_000;
+    if (++tries === 1) throw Object.assign(new Error("x"), { code: 10008 });
+  };
+  const began = clock;
+  outcome = await purge.execute(purge.take(found.token, MOD), { id: MOD });
+  assert.deepEqual([outcome.done, outcome.stopped], [tries - 1, "time"]);
+  assert.ok(clock - began <= RUN_MS + 60_000);
 
   // Hết hạn xác nhận.
   found = await purge.prepare({
@@ -137,7 +200,12 @@ async function testPurge() {
     throw Object.assign(new Error("x"), { code: 10008 });
   };
   result = await purge.execute(purge.take(found.token, MOD), { id: MOD });
-  assert.deepEqual(result, { done: 0, total: 1, failure: null });
+  assert.deepEqual(result, {
+    done: 0,
+    total: 1,
+    failure: null,
+    stopped: null,
+  });
 }
 
 async function testCommand() {
@@ -215,6 +283,53 @@ async function testCommand() {
   assert.equal(channel.deleted[0].length, 5);
   assert.equal(press.out.at(-1).content, "Đã xóa 5 tin.");
   assert.deepEqual(press.out.at(-1).components, []);
+
+  // Tin cũ: có báo trước, tiến độ, nút Dừng; kênh đang chạy thì không nhận đợt mới.
+  const aged = channelOf([DAY, 20 * DAY, 21 * DAY, 22 * DAY]);
+  run = make({ channel: aged });
+  await command.execute(run, { purge });
+  assert.match(
+    run.out[1].embeds[0].data.description,
+    /3 tin quá 14 ngày phải xóa từng tin, ước tính khoảng 1 phút/,
+  );
+  const okId = run.out[1].components[0].toJSON().components[0].custom_id;
+  const second = make({ channel: aged });
+  await command.execute(second, { purge });
+  let release;
+  aged.messages.delete = (messageId) =>
+    new Promise((resolve) => {
+      aged.single.push(messageId);
+      release = resolve;
+    });
+  press = make({ channel: aged, customId: okId });
+  const finished = command.handleButton(press, { purge });
+  await new Promise(setImmediate);
+  assert.match(press.out[0].content, /Đang xóa 4 tin/);
+  assert.match(press.out[1].content, /Đã xóa 1\/4 tin, còn khoảng 1 phút/);
+  const stopId = press.out[1].components[0].toJSON().components[0].custom_id;
+  assert.match(stopId, /^xoatin:dung:/);
+  const blocked = make({
+    channel: aged,
+    customId: second.out[1].components[0].toJSON().components[0].custom_id,
+  });
+  await command.handleButton(blocked, { purge });
+  assert.match(blocked.out[0].content, /đang có một đợt xóa/);
+  const again = make({ channel: aged });
+  await command.execute(again, { purge });
+  assert.match(again.out[0].content, /đang có một đợt xóa/);
+  const halt = make({ channel: aged, customId: stopId });
+  await command.handleButton(halt, { purge });
+  assert.deepEqual(
+    halt.out.map((item) => item.content),
+    ["Đang dừng…"],
+  );
+  release();
+  await finished;
+  assert.equal(press.out.at(-1).content, "Đã dừng, xóa được 2/4 tin.");
+  assert.deepEqual(press.out.at(-1).components, []);
+  const late = make({ channel: aged, customId: stopId });
+  await command.handleButton(late, { purge });
+  assert.match(late.out.at(-1).content, /không còn chạy/);
 
   assert.ok(ROUTES.some((r) => r.kind === "button" && id.startsWith(r.prefix)));
   assert.ok(loadCommands().includes(command));
