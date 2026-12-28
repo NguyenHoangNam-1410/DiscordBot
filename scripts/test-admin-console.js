@@ -177,7 +177,7 @@ async function testWeb(backend) {
     const links = [...html.matchAll(/href="(\/admin\/[^".]*)"/g)].map(
       (match) => match[1],
     );
-    assert.equal(links.length, 17);
+    assert.equal(links.length, 18);
     for (const path of [
       ...links,
       "/admin/stats/members",
@@ -234,7 +234,7 @@ async function testWeb(backend) {
         .map((name) => name.trim().replaceAll('"', ""))
         .filter(Boolean),
     );
-    assert.equal(names.size, 23);
+    assert.equal(names.size, 24);
     for (const name of names)
       assert.equal((await fetch(`${origin}/admin/${name}.js`)).status, 200);
     const etag = appJs.headers.get("etag");

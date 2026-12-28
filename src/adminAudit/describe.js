@@ -12,6 +12,7 @@ const SECTIONS = Object.freeze({
   rr: "Reaction role",
   gate: "Thành viên mới",
   tickets: "Phiếu",
+  tempVoice: "Phòng thoại tạm",
   giveaway: "Giveaway",
   points: "Điểm chat",
   booster: "Booster",
@@ -373,8 +374,24 @@ function ticketRows(guild, config) {
   ];
 }
 
+function tempVoiceRows(guild, config) {
+  const { channel } = namesOf(guild);
+  return [
+    ["enabled", "Phòng thoại tạm", onOff(config.enabled)],
+    ["hub", "Kênh tạo phòng", channel(config.hubId)],
+    ["category", "Danh mục chứa phòng", channel(config.categoryId)],
+    ["name", "Tên phòng", config.name],
+    [
+      "limit",
+      "Giới hạn người",
+      config.userLimit ? number(config.userLimit) : "Không",
+    ],
+  ];
+}
+
 module.exports = {
   SECTIONS,
+  tempVoiceRows,
   ticketRows,
   memberGateRows,
   number,

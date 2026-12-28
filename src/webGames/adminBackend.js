@@ -28,6 +28,7 @@ function createAdminBackend(
     memberGate = null,
     roleColors = null,
     tickets = null,
+    tempVoice = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -50,6 +51,8 @@ function createAdminBackend(
     roleColors || require("../roleColors/service").roleColors();
   const memberGateService = () =>
     memberGate || require("../memberGate/service").memberGate();
+  const tempVoiceService = () =>
+    tempVoice || require("../tempVoice/service").tempVoice();
   const ticketService = () =>
     tickets || require("../tickets/service").tickets();
   const chatbotReports = () =>
@@ -937,6 +940,35 @@ function createAdminBackend(
     await reactionRoleService().remove(guildOf(guildId), id);
     return getReactionRoles(guildId);
   }
+  // ---- Phòng thoại tạm -----------------------------------------------------------------
+  function getTempVoice(guildId) {
+    const guild = guildOf(guildId);
+    const { store } = tempVoiceService();
+    const rooms = store.list(guild.id);
+    const temporary = new Set(rooms.map((room) => room.id));
+    const { categories, channels } = blocks.listGuildChannels(guild, db);
+    return {
+      guild: { id: guild.id, name: guild.name },
+      limits: require("../tempVoice/service").LIMITS,
+      config: store.config(guild.id),
+      open: rooms.length,
+      channels: channels
+        .filter(({ id, kind }) => kind === "voice" && !temporary.has(id))
+        .map(({ id, name, kind }) => ({ id, name, kind, postable: true })),
+      categories: [...categories]
+        .sort((a, b) => a.position - b.position)
+        .map(({ id, name }) => ({
+          id,
+          name,
+          kind: "category",
+          postable: true,
+        })),
+    };
+  }
+  async function setTempVoice(guildId, input) {
+    tempVoiceService().save(guildOf(guildId), input);
+    return getTempVoice(guildId);
+  }
   // ---- Phiếu --------------------------------------------------------------------------
   function getTickets(guildId) {
     const guild = guildOf(guildId);
@@ -1693,6 +1725,7 @@ function createAdminBackend(
         memberGate: memberGateService,
         roleColors: roleColorService,
         tickets: ticketService,
+        tempVoice: tempVoiceService,
         chatPoints: chatPointsService,
       },
       { getAutomod, getLogs, lookupUser, getHealthNow },
@@ -1730,6 +1763,8 @@ function createAdminBackend(
     listPointSnapshots,
     getPointSnapshot,
     exportPointSnapshot,
+    getTempVoice,
+    setTempVoice,
     getTickets,
     setTickets,
     listTickets,
@@ -1799,6 +1834,7 @@ function createAdminBackend(
     reactionRole: reactionRoleService,
     memberGate: memberGateService,
     tickets: ticketService,
+    tempVoice: tempVoiceService,
   });
 }
 

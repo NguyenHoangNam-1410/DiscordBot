@@ -642,12 +642,15 @@ function automodEvent(event, at) {
 }
 
 // ---- Voice log ----
-function voiceEvent({ kind, user, from, to }, at) {
+function voiceEvent({ kind, user, from, to, fromName, toName }, at) {
+  const place = (id, name) =>
+    name ? `\`${name.replaceAll("`", "'")}\`` : `<#${id}>`;
+  const [source, target] = [place(from, fromName), place(to, toName)];
   const [text, color] = {
-    join: [`**<@${user.id}> vào kênh thoại <#${to}>**`, COLOR.create],
-    leave: [`**<@${user.id}> rời kênh thoại <#${from}>**`, COLOR.remove],
+    join: [`**<@${user.id}> vào kênh thoại ${target}**`, COLOR.create],
+    leave: [`**<@${user.id}> rời kênh thoại ${source}**`, COLOR.remove],
     move: [
-      `**<@${user.id}> chuyển kênh thoại** <#${from}> → <#${to}>`,
+      `**<@${user.id}> chuyển kênh thoại** ${source} → ${target}`,
       COLOR.update,
     ],
   }[kind];

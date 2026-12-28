@@ -1464,6 +1464,11 @@
     announce: { path: "announce", label: "Thông báo", panel: "announce-panel" },
     gate: { path: "newcomers", label: "Thành viên mới", panel: "gate-panel" },
     tickets: { path: "tickets", label: "Phiếu", panel: "tickets-panel" },
+    tv: {
+      path: "temp-voice",
+      label: "Phòng thoại tạm",
+      panel: "tv-panel",
+    },
     rr: { path: "reaction-roles", label: "Reaction role", panel: "rr-panel" },
     giveaway: { path: "giveaway", label: "Giveaway", panel: "giveaway-panel" },
     points: { path: "chat-points", label: "Điểm chat", panel: "points-panel" },
@@ -1712,6 +1717,7 @@
       ["stats-ui", "compose", "tickets"],
       () => window.AdminTickets({ ...withCompose(), ...withUi() }),
     ],
+    tv: [["compose", "tempvoice"], () => window.AdminTempVoice(withCompose())],
     rr: [
       ["compose", "reactionrole"],
       () => window.AdminReactionRole(withCompose()),

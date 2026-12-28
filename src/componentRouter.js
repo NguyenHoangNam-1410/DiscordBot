@@ -70,6 +70,12 @@ const ROUTES = Object.freeze([
     handle: (interaction) =>
       require("./tickets/service").tickets().handleButton(interaction),
   },
+  ...["button", "modal", "select"].map((kind) => ({
+    kind,
+    prefix: "tv:",
+    handle: (interaction) =>
+      require("./tempVoice/service").tempVoice().handleInteraction(interaction),
+  })),
   ...["button", "modal"].map((kind) => ({
     kind,
     prefix: "verify:",
@@ -458,8 +464,12 @@ const ROUTES = Object.freeze([
 
 function interactionKind(interaction) {
   if (interaction.isButton()) return "button";
-  // Menu chọn chuỗi và menu chọn vai trò đều định tuyến theo tiền tố customId.
-  if (interaction.isStringSelectMenu() || interaction.isRoleSelectMenu?.())
+  // Menu chọn chuỗi, vai trò, người dùng đều định tuyến theo tiền tố customId.
+  if (
+    interaction.isStringSelectMenu() ||
+    interaction.isRoleSelectMenu?.() ||
+    interaction.isUserSelectMenu?.()
+  )
     return "select";
   if (interaction.isModalSubmit()) return "modal";
   return null;
