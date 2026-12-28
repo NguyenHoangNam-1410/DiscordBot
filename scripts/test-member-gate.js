@@ -502,6 +502,117 @@ async function main() {
     gate.stop();
   }
 
+  // ---- DM dẫn tới tin xác minh ----
+  {
+    const base = {
+      sticky: store.config(G, "sticky"),
+      verify: { ...store.config(G, "verify"), color: "#112233", kickHours: 0 },
+    };
+    const wasMembers = new Map(members);
+    const saveDm = (dm, verify = {}) =>
+      gate.save(guild, { ...base, verify: { ...base.verify, ...verify }, dm });
+    const dms = [];
+    let refuse = null;
+    const enter = async (roles = []) => {
+      const member = makeMember(idAt(now() - 900 * DAY), roles);
+      member.send = async (payload) => {
+        if (refuse) throw err(refuse);
+        dms.push([member.id, payload]);
+      };
+      members.set(member.id, member);
+      await gate.onJoin(member);
+      return member;
+    };
+    const drain = async () => {
+      while (await gate.sendNextDm());
+      return dms.splice(0);
+    };
+    gate.attach(client);
+    await enter();
+    time += HOUR;
+    assert.deepEqual(await drain(), [], "mặc định tắt");
+    await assert.rejects(
+      saveDm({ enabled: true, message: " " }),
+      /Nội dung DM/,
+    );
+    await saveDm({ enabled: true, message: "Chào {user} đến {server}" });
+
+    const a = await enter();
+    const done = await enter();
+    const left = await enter();
+    const started = await enter();
+    time += 59_000;
+    assert.deepEqual(await drain(), [], "chưa đủ 1 phút");
+    done.roles.cache.set(R.verified, guild.roles.cache.get(R.verified));
+    leave(left);
+    await press(started, "start");
+    time += 1000;
+    const sent = await drain();
+    assert.deepEqual(
+      sent.map(([id]) => id),
+      [a.id],
+      "chỉ người chưa làm gì",
+    );
+    const [[, payload]] = sent;
+    assert.equal(payload.content, `Chào <@${a.id}> đến Server thử`);
+    const { messageId, channelId } = store.config(G, "verify");
+    assert.equal(
+      payload.components[0].toJSON().components[0].url,
+      `https://discord.com/channels/${G}/${channelId}/${messageId}`,
+    );
+    // Rời rồi vào lại trong ngày không nhận nữa.
+    leave(a);
+    members.set(a.id, a);
+    await gate.onJoin(a);
+    time += HOUR;
+    assert.deepEqual(await drain(), []);
+    // Chặn DM: ghi lịch sử, vẫn gửi tiếp cho người sau.
+    refuse = 50007;
+    await enter();
+    time += HOUR;
+    await drain();
+    refuse = null;
+    assert.equal(store.logs(G, { result: "dm" }).length, 1);
+    assert.equal(store.logs(G, { result: "dm_failed" }).length, 1);
+    assert.equal(gate.dmPausedUntil(G), null);
+    // Discord hạn chế: nghỉ rồi tự gửi lại được.
+    refuse = 40003;
+    await enter();
+    await enter();
+    time += HOUR;
+    await drain();
+    refuse = null;
+    assert.ok(gate.dmPausedUntil(G));
+    assert.deepEqual(await drain(), []);
+    time += HOUR;
+    // Vào dồn dập: bỏ hết hàng đợi.
+    for (let i = 0; i < 16; i++) await enter();
+    time += 60_000;
+    assert.deepEqual(await drain(), [], "raid thì không gửi");
+    time += HOUR;
+    await enter();
+    time += 60_000;
+    assert.equal((await drain()).length, 1);
+    // Tin xác minh bị xóa thì không có chỗ dẫn tới.
+    await enter();
+    const saved = store.config(G, "verify");
+    store.setConfig(G, "verify", { ...saved, messageId: null });
+    time += 60_000;
+    assert.deepEqual(await drain(), []);
+    store.setConfig(G, "verify", saved);
+    // Gửi thử dùng bản đang soạn, có giới hạn tốc độ.
+    await gate.testDm(guild, a.id, "Thử {server}");
+    assert.equal(dms.splice(0)[0][1].content, "Thử Server thử");
+    await assert.rejects(gate.testDm(guild, a.id, "Thử"), /chờ vài giây/);
+    await saveDm({ enabled: false, message: "x" });
+    gate.stop();
+    for (const id of [...members.keys()])
+      if (!wasMembers.has(id)) {
+        members.delete(id);
+        store.clearPerson(G, id);
+      }
+  }
+
   // ---- Admin web ----
   {
     const audit = createAdminAudit(db);

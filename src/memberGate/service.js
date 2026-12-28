@@ -37,7 +37,17 @@ const CODE_TTL_MS = 5 * 60_000;
 const BAN_WINDOW_MS = 60_000;
 const MEMBER_FETCH_MS = 5 * 60_000;
 const KICKS_PER_SWEEP = 20;
+// DM cho người mới: chờ một lúc rồi mới gửi, gửi thưa, có đợt vào dồn dập thì ngừng để không bị coi là spam.
+const DM_DELAY_MS = 60_000;
+const DM_GAP_MS = 3000;
+const DM_AGAIN_MS = DAY_MS;
+const DM_PAUSE_MS = 10 * 60_000;
+const DM_TEST_MS = 10_000;
+const RAID_WINDOW_MS = 60_000;
+const RAID_JOINS = 15;
+const DM_CLOSED = 50007; // người nhận chặn DM
 const LIMITS = Object.freeze({
+  message: 1500,
   title: 200,
   description: 1500,
   button: 40,
@@ -55,6 +65,8 @@ const RESULTS = Object.freeze({
   locked: "Sai nhiều lần",
   kicked: "Bị kick vì quá hạn",
   error: "Không gắn được role",
+  dm: "Đã gửi DM",
+  dm_failed: "Không gửi được DM",
 });
 const UNKNOWN_MEMBER = 10007;
 const GONE = [10003, 10008]; // kênh, tin không còn
@@ -86,6 +98,12 @@ function panelPayload(config) {
   };
 }
 
+// Lý do ghi vào audit log. Nhật ký role dựa vào đây để nhận ra lần cấp role xác minh.
+const VERIFY_REASON = Object.freeze({
+  self: "Đã xác minh",
+  web: "Xác minh trên admin web bởi ",
+});
+
 function createMemberGate({
   db,
   logger = null,
@@ -111,6 +129,12 @@ function createMemberGate({
   const bans = new Map(); // guild:user → lúc bị ban
   const fetched = new Map(); // guild → lần tải đủ thành viên gần nhất
   const saving = new Set();
+  const dmQueue = new Map(); // guild:user → { guildId, userId, dueAt }
+  const dmSent = new Map(); // guild:user → lần gửi gần nhất
+  const joins = new Map(); // guild → các lần vào trong một phút
+  const dmPaused = new Map(); // guild → tạm ngừng tới lúc
+  let dmTimer = null;
+  let lastTest = -Infinity;
   const keyOf = (guildId, userId) => `${guildId}:${userId}`;
   const warn = (what, error, more = {}) =>
     logger?.warn({ code: error.code, err: error.message, ...more }, what);
@@ -185,6 +209,7 @@ function createMemberGate({
     const { guild } = member;
     const userId = member.id;
     challenges.delete(keyOf(guild.id, userId));
+    dmQueue.delete(keyOf(guild.id, userId));
     if (member.user?.bot) return;
     const person = store.person(guild.id, userId);
     // Giữ số lần sai, thời gian khóa và lần bị từ chối: rời rồi vào lại không xóa được.
@@ -223,8 +248,10 @@ function createMemberGate({
     const { guild } = member;
     if (member.user?.bot) return 0;
     const verify = store.config(guild.id, "verify");
-    if (verify.enabled)
+    if (verify.enabled) {
       store.patchPerson(guild.id, member.id, { joined_at: now() }, now());
+      queueDm(guild, member.id);
+    }
     const sticky = store.config(guild.id, "sticky");
     const saved = sticky.enabled && store.sticky(guild.id, member.id);
     if (!saved) return 0;
@@ -248,6 +275,114 @@ function createMemberGate({
     if (store.sticky(member.guild.id, member.id)?.held) await giveBack(member);
   }
 
+  // ---- DM dẫn tới tin xác minh -------------------------------------------------------
+  const verifyLink = (guild, config) =>
+    `https://discord.com/channels/${guild.id}/${config.channelId}/${config.messageId}`;
+  const dmPayload = (guild, userId, message, config) => ({
+    content: message.replace(/\{(user|server)\}/g, (_, key) =>
+      key === "user" ? `<@${userId}>` : guild.name,
+    ),
+    components: [
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setStyle(ButtonStyle.Link)
+          .setLabel("Đến kênh xác minh")
+          .setURL(verifyLink(guild, config)),
+      ),
+    ],
+    allowedMentions: { parse: [] },
+  });
+  const dmPausedUntil = (guildId) => {
+    const until = dmPaused.get(guildId) || 0;
+    return until > now() ? until : null;
+  };
+  function pauseDm(guildId) {
+    dmPaused.set(guildId, now() + DM_PAUSE_MS);
+    for (const [key, item] of dmQueue)
+      if (item.guildId === guildId) dmQueue.delete(key);
+  }
+  function queueDm(guild, userId) {
+    if (!store.config(guild.id, "dm").enabled) return;
+    const recent = (joins.get(guild.id) || []).filter(
+      (at) => now() - at < RAID_WINDOW_MS,
+    );
+    recent.push(now());
+    joins.set(guild.id, recent);
+    if (recent.length > RAID_JOINS) {
+      if (!dmPausedUntil(guild.id))
+        logger?.warn({ guildId: guild.id }, "join rush, newcomer DMs paused");
+      return pauseDm(guild.id);
+    }
+    if (dmPausedUntil(guild.id)) return;
+    const key = keyOf(guild.id, userId);
+    if (now() - (dmSent.get(key) ?? -Infinity) < DM_AGAIN_MS) return;
+    dmQueue.set(key, {
+      guildId: guild.id,
+      userId,
+      dueAt: now() + DM_DELAY_MS,
+    });
+  }
+  // Gửi tối đa một DM; hàng đợi theo thứ tự vào nên chỉ cần xem người đầu tiên đến giờ.
+  async function sendNextDm() {
+    for (const [key, item] of dmQueue) {
+      if (item.dueAt > now()) return false;
+      dmQueue.delete(key);
+      const guild = client?.guilds.cache.get(item.guildId);
+      if (!guild) continue;
+      const verify = store.config(guild.id, "verify");
+      const dm = store.config(guild.id, "dm");
+      if (!dm.enabled || !verify.enabled || !verify.messageId) continue;
+      const person = store.person(guild.id, item.userId);
+      // Đã bấm nút xác minh rồi thì không cần chỉ đường nữa.
+      if (
+        challenges.has(key) ||
+        person?.fails ||
+        person?.pending_at ||
+        person?.rejected_at ||
+        person?.locked_until > now() ||
+        muteOf(guild.id, item.userId)
+      )
+        continue;
+      const member = await guild.members.fetch(item.userId).catch(() => null);
+      if (!member || member.roles.cache.has(verify.roleId)) continue;
+      dmSent.set(key, now());
+      try {
+        await member.send(dmPayload(guild, member.id, dm.message, verify));
+        store.log(guild.id, member.id, "dm", now());
+      } catch (error) {
+        store.log(guild.id, member.id, "dm_failed", now());
+        if (error.code !== DM_CLOSED) {
+          // Discord từ chối vì lý do khác (gửi quá nhanh, bot bị hạn chế…): nghỉ một lúc.
+          warn("newcomer DM", error, { guildId: guild.id });
+          pauseDm(guild.id);
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+  async function testDm(guild, userId, message) {
+    const content = text(guild, message, LIMITS.message, "Nội dung DM");
+    const verify = store.config(guild.id, "verify");
+    if (!verify.enabled || !verify.messageId)
+      throw fail("Hãy bật xác minh và lưu trước, để có tin cho nút dẫn tới.");
+    if (now() - lastTest < DM_TEST_MS)
+      throw fail("Vừa gửi thử xong, chờ vài giây.", 429);
+    const member = await guild.members.fetch(String(userId)).catch(() => null);
+    if (!member) throw fail("Không thấy bạn trong server.", 404);
+    lastTest = now();
+    try {
+      await member.send(dmPayload(guild, member.id, content, verify));
+    } catch (error) {
+      throw fail(
+        error.code === DM_CLOSED
+          ? "Bạn đang chặn DM từ server này."
+          : `Discord không nhận DM: ${error.message}`,
+        502,
+      );
+    }
+  }
+
   // ---- Xác minh ---------------------------------------------------------------------
   const accountAge = (userId) =>
     now() - Number((BigInt(userId) >> 22n) + 1_420_070_400_000n);
@@ -260,7 +395,7 @@ function createMemberGate({
     try {
       await member.roles.add(
         role.id,
-        by ? `Xác minh trên admin web bởi ${by}` : "Đã xác minh",
+        by ? VERIFY_REASON.web + by : VERIFY_REASON.self,
       );
     } catch (error) {
       warn("could not grant verify role", error, { guildId: guild.id });
@@ -451,6 +586,15 @@ function createMemberGate({
     if (next.enabled && !memberEvents) throw fail(NEED_EVENTS);
     return next;
   }
+  function dmFrom(guild, input, old) {
+    if (!input) return old;
+    const next = {
+      enabled: input.enabled === true,
+      message: text(guild, input.message, LIMITS.message, "Nội dung DM"),
+    };
+    if (next.enabled && !memberEvents) throw fail(NEED_EVENTS);
+    return next;
+  }
   function verifyFrom(guild, input, old) {
     const next = {
       enabled: input.enabled === true,
@@ -540,6 +684,7 @@ function createMemberGate({
       const old = store.config(guild.id, "verify");
       const sticky = stickyFrom(guild, input?.sticky || {});
       const next = verifyFrom(guild, input?.verify || {}, old);
+      const dm = dmFrom(guild, input?.dm, store.config(guild.id, "dm"));
       const warnings = [];
       if (next.enabled)
         next.messageId = await publish(guild, next, old, warnings);
@@ -557,6 +702,7 @@ function createMemberGate({
       next.kickSince = !kicking ? null : same ? old.kickSince : now();
       store.setConfig(guild.id, "verify", next);
       store.setConfig(guild.id, "sticky", sticky);
+      store.setConfig(guild.id, "dm", dm);
       return { warnings };
     } finally {
       saving.delete(guild.id);
@@ -744,6 +890,8 @@ function createMemberGate({
       if (item.expiresAt <= at) challenges.delete(key);
     for (const [key, time] of bans)
       if (at - time > BAN_WINDOW_MS) bans.delete(key);
+    for (const [key, time] of dmSent)
+      if (at - time > DM_AGAIN_MS) dmSent.delete(key);
     if (at - pruned > DAY_MS) {
       pruned = at;
       store.prune(at);
@@ -784,10 +932,19 @@ function createMemberGate({
       sweeping = false;
     }, SWEEP_MS);
     timer.unref?.();
+    let sending = false;
+    dmTimer = setInterval(async () => {
+      if (sending || !dmQueue.size) return;
+      sending = true;
+      await sendNextDm().catch((error) => warn("newcomer DM", error));
+      sending = false;
+    }, DM_GAP_MS);
+    dmTimer.unref?.();
   }
   function stop() {
     clearInterval(timer);
-    timer = null;
+    clearInterval(dmTimer);
+    timer = dmTimer = null;
   }
   return {
     attach,
@@ -804,6 +961,9 @@ function createMemberGate({
     onUpdate,
     handleInteraction,
     sweep,
+    sendNextDm,
+    testDm,
+    dmPausedUntil,
   };
 }
 
@@ -813,6 +973,7 @@ function memberGate(options = {}) {
 }
 
 module.exports = {
+  VERIFY_REASON,
   createMemberGate,
   memberGate,
   panelPayload,

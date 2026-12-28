@@ -456,7 +456,15 @@ function memberRoles({ target, executor, added, removed, reason }, at) {
         value: removed.length ? list(removed) : null,
         inline: true,
       },
-      { name: "Người thực hiện", value: mention(executor) },
+      {
+        name: "Người thực hiện",
+        // Role chọn ở Onboarding, Kênh & Vai trò được Discord ghi là do chính người đó làm.
+        value:
+          mention(executor) +
+          (executor?.id === target.id
+            ? "\nTự chọn ở Onboarding / Kênh & Vai trò, hoặc tự gắn"
+            : ""),
+      },
       { name: "Lý do", value: reason ? cut(reason, 1000) : null },
     ],
     footer: `ID: ${target.id}`,

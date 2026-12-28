@@ -446,6 +446,36 @@ function testAuditAndVoice() {
     guild,
   );
   assert.match(sent[3].embed.fields[0].value, /<@&400000000000000001>/);
+  // Bot cấp role xác minh thì ghi, bot gắn role vì việc khác thì không.
+  const roleBy = (executorId, reason) => {
+    const before = sent.length;
+    log.onAuditLogEntry(
+      entry(AuditLogEvent.MemberRoleUpdate, {
+        executorId,
+        executor: { id: executorId, username: "x" },
+        reason,
+        changes: [
+          { key: "$add", new: [{ id: "400000000000000001", name: "VIP" }] },
+        ],
+      }),
+      guild,
+    );
+    return sent
+      .splice(before)
+      .map((item) => item.embed.fields.map((f) => f.value).join(" | "));
+  };
+  assert.match(
+    roleBy(BOT, "Đã xác minh")[0],
+    new RegExp(`<@${BOT}>.*Đã xác minh`),
+  );
+  assert.match(
+    roleBy(BOT, "Xác minh trên admin web bởi 200000000000000001")[0],
+    /bởi <@200000000000000001>/,
+  );
+  assert.equal(roleBy(BOT, "Mốc điểm chat").length, 0);
+  assert.equal(roleBy(BOT, null).length, 0);
+  const { targetId } = entry(AuditLogEvent.MemberRoleUpdate, {});
+  assert.match(roleBy(targetId, null)[0], /Tự chọn ở Onboarding/);
   // Kéo đổi vị trí role không có thay đổi đáng kể: không log.
   log.onAuditLogEntry(
     entry(AuditLogEvent.RoleUpdate, {

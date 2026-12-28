@@ -160,6 +160,7 @@ function withAudit(
       return describe.memberGateRows(guild, {
         sticky: store.config(guild.id, "sticky"),
         verify: store.config(guild.id, "verify"),
+        dm: store.config(guild.id, "dm"),
       });
     }),
     async newcomerAction(guildId, targetId, action, userId) {

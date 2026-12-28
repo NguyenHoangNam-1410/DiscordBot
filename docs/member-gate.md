@@ -15,6 +15,16 @@ Cần Server Members Intent và `MODERATION_MEMBER_EVENTS=true`. Bot cần quy�
 - Tắt xác minh thì bot xóa tin có nút. Role đã gắn vẫn giữ.
 - Tab **Lịch sử** giữ 90 ngày.
 
+### DM cho người mới
+
+Mặc định tắt. Khoảng 1 phút sau khi vào server, bot gửi DM có nút dẫn thẳng tới tin xác minh. Nội dung chèn được `{user}` và `{server}`; nút **Gửi thử cho tôi** gửi bản đang soạn.
+
+- Không gửi cho người đã có role xác minh, đã bấm nút xác minh, đang bị mute hoặc đã rời. Mỗi người tối đa một DM trong 24 giờ.
+- DM gửi cách nhau 3 giây. Hơn 15 người vào trong một phút, hoặc Discord từ chối vì lý do khác ngoài chặn DM, thì ngừng gửi 10 phút; người vào trong lúc đó không được gửi bù.
+- Người tắt DM từ thành viên server không nhận được. **Lịch sử** ghi cả lần gửi được và không gửi được.
+- Người mới phải làm xong Onboarding thì nút mới mở được kênh. Nên để kênh xác minh trên cùng và thêm vào kênh mặc định của Onboarding.
+- Bot khởi động lại thì các DM đang chờ (vào trong 1 phút cuối) bị bỏ qua.
+
 ### Chặn người chưa xác minh khi server dùng Onboarding
 
 Role chọn ở Onboarding được gắn trước khi xác minh, và Discord chỉ cần một role cho xem là thấy kênh. Cách đặt để họ chỉ xem được, không chat được:

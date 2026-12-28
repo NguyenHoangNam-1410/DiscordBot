@@ -1,5 +1,29 @@
 [
   {
+    "id": "d25052db-f786-48f4-a143-4a9884fb79ec",
+    "updatedAt": "2026-12-28T15:46:31.608Z",
+    "auditedAt": "2026-12-28T15:46:31.608Z",
+    "title": "DM dẫn người mới tới kênh xác minh",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Người mới chưa xác minh có thể nhận DM kèm nút mở thẳng tin xác minh (server tự bật).",
+      "Trang Thành viên mới: bật/tắt, soạn nội dung, xem trước và gửi thử DM."
+    ]
+  },
+  {
+    "id": "bca440e5-ed04-42f7-9873-667c3539085e",
+    "updatedAt": "2026-12-28T15:42:36.391Z",
+    "auditedAt": "2026-12-28T15:42:36.391Z",
+    "title": "Nhật ký ghi lần bot cấp role xác minh",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Role log có thêm lần bot cấp role khi xác minh xong.",
+      "Role do thành viên tự chọn ở Onboarding hoặc Kênh & Vai trò được ghi chú rõ, không nhầm với bot cấp."
+    ]
+  },
+  {
     "id": "86f8a0c3-3862-4855-b1fc-a8d078181a23",
     "updatedAt": "2026-12-28T10:20:22.641Z",
     "auditedAt": "2026-12-28T10:20:22.641Z",
