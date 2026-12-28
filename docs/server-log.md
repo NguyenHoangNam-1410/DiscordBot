@@ -26,6 +26,8 @@ Vào/rời server chỉ chạy khi `MODERATION_MEMBER_EVENTS=true` (đã bật S
 - Xóa hàng loạt gửi một embed tóm tắt kèm file `.txt`.
 - Mod/role/biệt danh lấy từ sự kiện audit log Discord đẩy về, không gọi thêm API. Bot cần quyền **View Audit Log**.
 - Ở kênh nhận log, bot cần Xem kênh, Gửi tin nhắn, **Embed Links** và **Attach Files**. Trang web không cho chọn kênh thiếu quyền và ghi rõ quyền thiếu; khi Discord trả `50013`, log máy chủ ghi kèm trường `missing`.
-- Thao tác do chính bot làm (lệnh `!ban`, gắn role mute) không lấy từ audit log để tránh trùng; lệnh của bot được ghi kèm người ra lệnh thật.
+- Role chọn ở Onboarding hoặc Kênh & Vai trò được Discord ghi người thực hiện là chính thành viên, không phân biệt được với việc tự gắn tay.
+- Lần bot cấp role xác minh có ghi ở Role log.
+- Thao tác khác do chính bot làm (lệnh `!ban`, gắn role mute, role mốc điểm) không lấy từ audit log để tránh trùng; lệnh của bot được ghi kèm người ra lệnh thật.
 
 Kiểm tra bằng `node scripts/test-server-log.js`.

@@ -7,6 +7,7 @@ const { AuditLogEvent, AuditLogOptionsType, Events } = require("discord.js");
 const { serverLogStore } = require("./store");
 const { createDispatcher } = require("./dispatcher");
 const format = require("./format");
+const { VERIFY_REASON } = require("../memberGate/service");
 
 const PRUNE_MS = 60 * 60_000;
 // Chờ audit log xóa hàng loạt tối đa chừng này để ghi kèm người xóa.
@@ -305,7 +306,15 @@ function createServerLog({
         return;
       }
       case AuditLogEvent.MemberRoleUpdate: {
-        if (byBot || targetSkipped) return;
+        if (targetSkipped) return;
+        // Bot gắn role ở nhiều tính năng (mốc điểm, reaction role…), chỉ ghi lần cấp role xác minh.
+        const reason = entry.reason || "";
+        if (
+          byBot &&
+          reason !== VERIFY_REASON.self &&
+          !reason.startsWith(VERIFY_REASON.web)
+        )
+          return;
         const added = change("$add")?.new || [];
         const removed = change("$remove")?.new || [];
         if (!added.length && !removed.length) return;
@@ -318,7 +327,9 @@ function createServerLog({
               executor,
               added,
               removed,
-              reason: entry.reason,
+              reason: byBot
+                ? reason.replace(/(bởi )(\d{17,20})$/, "$1<@$2>")
+                : reason,
             },
             at,
           ),

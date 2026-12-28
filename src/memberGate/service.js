@@ -86,6 +86,12 @@ function panelPayload(config) {
   };
 }
 
+// Lý do ghi vào audit log. Nhật ký role dựa vào đây để nhận ra lần cấp role xác minh.
+const VERIFY_REASON = Object.freeze({
+  self: "Đã xác minh",
+  web: "Xác minh trên admin web bởi ",
+});
+
 function createMemberGate({
   db,
   logger = null,
@@ -260,7 +266,7 @@ function createMemberGate({
     try {
       await member.roles.add(
         role.id,
-        by ? `Xác minh trên admin web bởi ${by}` : "Đã xác minh",
+        by ? VERIFY_REASON.web + by : VERIFY_REASON.self,
       );
     } catch (error) {
       warn("could not grant verify role", error, { guildId: guild.id });
@@ -813,6 +819,7 @@ function memberGate(options = {}) {
 }
 
 module.exports = {
+  VERIFY_REASON,
   createMemberGate,
   memberGate,
   panelPayload,
