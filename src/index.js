@@ -138,6 +138,7 @@ const memberGate = require("./memberGate/service").memberGate({
   memberEvents: memberEventsEnabled(),
 });
 const ticketService = require("./tickets/service").tickets({ logger });
+const tempVoiceService = require("./tempVoice/service").tempVoice({ logger });
 require("./announce/service")
   .announcements({ logger })
   .onSent(serverLog.onAnnouncement);
@@ -178,6 +179,7 @@ async function shutdown(signal, exitCode = 0) {
   automod.stop();
   giveawayService.stop();
   ticketService.stop();
+  tempVoiceService.stop();
   emojiStats.stop();
   // Gửi nốt thư cảm ơn đang chờ, tối đa 3 giây.
   await Promise.race([
@@ -296,6 +298,7 @@ client.once(Events.ClientReady, async () => {
   moderation.service.start(client);
   giveawayService.attach(client);
   ticketService.attach(client);
+  tempVoiceService.attach(client);
   emojiStats.attach(client);
   boosterService.attach(client);
   require("./reactionRoles/service").reactionRoles({ logger }).attach(client);

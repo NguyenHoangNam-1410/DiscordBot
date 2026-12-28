@@ -21,6 +21,7 @@ function withAudit(
     reactionRole,
     memberGate,
     tickets,
+    tempVoice,
   },
 ) {
   const { number } = describe;
@@ -152,6 +153,9 @@ function withAudit(
         });
       return result;
     },
+    setTempVoice: tracked("tempVoice", "setTempVoice", (guild) =>
+      describe.tempVoiceRows(guild, tempVoice().store.config(guild.id)),
+    ),
     setTickets: tracked("tickets", "setTickets", (guild) =>
       describe.ticketRows(guild, tickets().store.config(guild.id)),
     ),

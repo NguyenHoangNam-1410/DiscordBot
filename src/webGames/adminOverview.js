@@ -28,6 +28,7 @@ async function buildOverview(
     memberGate,
     roleColors,
     tickets,
+    tempVoice,
   },
   { getAutomod, getLogs, lookupUser, getHealthNow },
 ) {
@@ -225,6 +226,23 @@ async function buildOverview(
       if (!guild.channels.cache.has(id)) warn("tickets", `${name} không còn.`);
     if (config.logChannelId && !guild.channels.cache.has(config.logChannelId))
       warn("tickets", "Kênh ghi log phiếu không còn.");
+  });
+  part("Phòng thoại tạm", () => {
+    const { store } = tempVoice();
+    const config = store.config(guild.id);
+    feature(
+      "tv",
+      "Phòng thoại tạm",
+      config.enabled,
+      config.enabled
+        ? `${store.list(guild.id).length} phòng đang mở`
+        : "Vào kênh là có phòng riêng",
+    );
+    if (!config.enabled) return;
+    if (!guild.channels.cache.has(config.hubId))
+      warn("tv", "Kênh tạo phòng thoại không còn.");
+    if (config.categoryId && !guild.channels.cache.has(config.categoryId))
+      warn("tv", "Danh mục chứa phòng thoại tạm không còn.");
   });
   part("Điểm chat", () => {
     const { mode, rewards } = chatPoints().store.config(guild.id);

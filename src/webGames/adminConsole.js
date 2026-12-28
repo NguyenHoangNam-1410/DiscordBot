@@ -18,7 +18,7 @@ const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
 // Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
 const PAGE_PATH =
-  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|history|announce|newcomers|tickets|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|history|announce|newcomers|tickets|temp-voice|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
   "icons",
   "app",
@@ -32,6 +32,7 @@ const SCRIPTS = [
   "reactionrole",
   "newcomers",
   "tickets",
+  "tempvoice",
   "chatpoints",
   "chatpoints-members",
   "chatpoints-tatsu",
@@ -696,6 +697,17 @@ function createAdminConsole({
           ? await backend.getChatPoints(guildId)
           : { result: result ?? null },
       );
+      return true;
+    }
+    if (route === "/temp-voice" && ["GET", "POST"].includes(req.method)) {
+      const { guildId, userId } = await session(req, cookieValue);
+      let result;
+      if (req.method === "POST") {
+        const input = await body(req, MAX_BODY);
+        result = await backend.setTempVoice(guildId, input, userId);
+        logger?.info({ guildId, userId }, "admin updated temp voice settings");
+      } else result = backend.getTempVoice(guildId);
+      json(res, 200, result);
       return true;
     }
     if (route === "/tickets" && ["GET", "POST"].includes(req.method)) {

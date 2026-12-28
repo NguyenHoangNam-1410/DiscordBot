@@ -8,6 +8,7 @@ const { serverLogStore } = require("./store");
 const { createDispatcher } = require("./dispatcher");
 const format = require("./format");
 const { VERIFY_REASON } = require("../memberGate/service");
+const { ROOM_REASON } = require("../tempVoice/service");
 
 const PRUNE_MS = 60 * 60_000;
 // Chờ audit log xóa hàng loạt tối đa chừng này để ghi kèm người xóa.
@@ -24,6 +25,9 @@ function createServerLog({
   dispatcher = null,
   setTimer = setTimeout,
   clearTimer = clearTimeout,
+  // Phòng thoại tạm sẽ bị xóa nên ghi tên thay cho mention.
+  tempRoom = (id) =>
+    require("../tempVoice/service").tempVoice().store.get(id)?.name,
 }) {
   const out =
     dispatcher ||
@@ -246,6 +250,8 @@ function createServerLog({
   function onAuditLogEntry(entry, guild) {
     const botId = client.user?.id;
     const byBot = entry.executorId && entry.executorId === botId;
+    // Tạo, sửa, xóa phòng thoại tạm diễn ra liên tục, ghi vào sẽ ngập nhật ký.
+    if (byBot && entry.reason?.startsWith(ROOM_REASON)) return;
     const executor = userOf(entry.executorId, entry.executor);
     const targetUser = userOf(
       entry.targetId,
@@ -475,7 +481,14 @@ function createServerLog({
       guildId,
       "voice",
       format.voiceEvent(
-        { kind, user, from: before.channelId, to: after.channelId },
+        {
+          kind,
+          user,
+          from: before.channelId,
+          to: after.channelId,
+          fromName: before.channelId && tempRoom(before.channelId),
+          toName: after.channelId && tempRoom(after.channelId),
+        },
         now(),
       ),
     );
