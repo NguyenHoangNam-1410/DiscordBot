@@ -1,5 +1,16 @@
 [
   {
+    "id": "555048c2-39bf-4a13-93c2-d0ab5445eddb",
+    "updatedAt": "2026-12-28T10:13:51.891Z",
+    "auditedAt": "2026-12-28T10:13:51.891Z",
+    "title": "Đồng bộ công tắc bật/tắt",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Trang quản trị: các mục bật/tắt ở Phiếu, Thành viên mới, Booster, Màu role và Điểm chat dùng chung một kiểu công tắc thay cho ô tích."
+    ]
+  },
+  {
     "id": "e870fe8e-a5d4-4f83-8a40-ed1450ec2af3",
     "updatedAt": "2026-12-28T10:05:11.262Z",
     "auditedAt": "2026-12-28T10:05:11.262Z",

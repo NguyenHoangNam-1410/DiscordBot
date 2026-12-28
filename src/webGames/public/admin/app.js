@@ -46,6 +46,20 @@
     node.addEventListener("click", onClick);
     return node;
   }
+  // Công tắc bật/tắt kèm chữ. Ô tích chỉ dùng khi chọn nhiều mục trong danh sách.
+  function switchRow(label, checked, onChange, disabled = false) {
+    const row = el("label", "switch-row");
+    const input = el("input");
+    input.type = "checkbox";
+    input.setAttribute("role", "switch");
+    input.checked = checked;
+    input.disabled = disabled;
+    input.addEventListener("change", () => onChange(input.checked));
+    const track = el("span", "switch toggle");
+    track.append(input, el("span"));
+    row.append(track, el("span", "", label));
+    return row;
+  }
   // Hộp thoại xác nhận, trả về Promise<boolean>. title: câu hỏi; note: hệ quả (không bắt buộc);
   // ok: chữ trên nút đồng ý; danger: việc khó hoàn tác, nút màu đỏ và chọn sẵn "Hủy".
   // Esc, bấm ra ngoài, chuyển trang bằng nút lùi/tới của trình duyệt đều tính là hủy.
@@ -1651,6 +1665,7 @@
     askDiscard,
     glide,
     iconButton,
+    switchRow,
     rolePicker,
     roleChip,
     setGuild,

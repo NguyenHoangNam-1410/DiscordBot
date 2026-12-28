@@ -1449,6 +1449,16 @@ span + .ui-icon {
   font-size: var(--fs-md);
   color: var(--warn-text);
 }
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  min-height: 32px;
+  cursor: pointer;
+}
+.switch-row:has(input:disabled) {
+  cursor: not-allowed;
+}
 /* Công tắc bật/tắt thường (tab Nhật ký): tắt = xám bên trái, bật = xanh bên phải. */
 .switch.toggle span {
   background: var(--line-strong);
