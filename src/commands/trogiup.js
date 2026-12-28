@@ -240,7 +240,7 @@ const PAGES = Object.freeze({
       ["🎰 Gacha", "`themgacha` · `batgacha` · `xemgacha`"],
       [
         "🔨 Kiểm duyệt (theo phân quyền)",
-        "`!ban` · `!hardban` · `!softban` · `!unban` `<user> [lý do]` · `!kick <user> [lý do]` · `!mute` · `!hardmute` `<user> [thời gian] [lý do]` · `!unmute <user>`. Thời gian: `2h10m`, `2h 10m`, `3Y` (Y M d h m s, lớn → nhỏ). `/xoatin <soluong>`: xóa tin hàng loạt, xem trước rồi mới xóa.",
+        "`!ban` · `!hardban` · `!softban` · `!unban` `<user> [lý do]` · `!kick <user> [lý do]` · `!mute` · `!hardmute` `<user> [thời gian] [lý do]` · `!unmute <user>`. Thời gian: `2h10m`, `2h 10m`, `3Y` (Y M d h m s, lớn → nhỏ). `/xoatin <soluong>`: xóa tin hàng loạt, xem trước rồi mới xóa; tin quá 14 ngày xóa chậm hơn, tối đa 100 tin mỗi lần.",
       ],
       [
         "🎫 Phiếu (role phụ trách)",

@@ -1,5 +1,16 @@
 [
   {
+    "id": "86f8a0c3-3862-4855-b1fc-a8d078181a23",
+    "updatedAt": "2026-12-28T10:20:22.641Z",
+    "auditedAt": "2026-12-28T10:20:22.641Z",
+    "title": "/xoatin xóa được tin quá 14 ngày",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "/xoatin xóa được cả tin quá 14 ngày, tối đa 100 tin cũ mỗi lần; có báo trước thời gian, tiến độ và nút Dừng."
+    ]
+  },
+  {
     "id": "555048c2-39bf-4a13-93c2-d0ab5445eddb",
     "updatedAt": "2026-12-28T10:13:51.891Z",
     "auditedAt": "2026-12-28T10:13:51.891Z",
