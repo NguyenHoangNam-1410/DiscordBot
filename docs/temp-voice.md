@@ -4,6 +4,12 @@
 
 Bot cần quyền Quản lý kênh, Quản lý role, Di chuyển thành viên, Xem kênh, Kết nối, Nói, Gửi tin nhắn và Embed Links.
 
+## Kênh tạo phòng
+
+Thêm được tối đa 10 kênh, mỗi kênh có danh mục, tên phòng và giới hạn người riêng, ví dụ một kênh cho co-op 4 người và một kênh để tám chuyện.
+
+Tên phòng dùng được `{user}` (tên hiển thị của người tạo) và `{number}` (số thứ tự). Mỗi kênh tạo phòng đếm số riêng, lấy số nhỏ nhất chưa phòng nào đang mở dùng. Tên có từ cấm trong Automod thì phòng tên là "Phòng" kèm số.
+
 ## Quyền
 
 - **Ai tạo được phòng:** ai kết nối được vào kênh tạo phòng. Chỉnh bằng quyền của kênh đó trên Discord.
@@ -29,7 +35,7 @@ Các nút trừ **Nhận phòng** chỉ dành cho chủ phòng, nhóm admin bot 
 
 ## Khác
 
-- Mỗi người một phòng: vào lại kênh tạo phòng thì được đưa về phòng cũ. Tối đa 3 phòng mới trong 5 phút.
+- Mỗi người một phòng: vào lại kênh tạo phòng thì được đưa về phòng cũ. Phòng cũ đã trống mà vào kênh tạo phòng khác thì phòng cũ bị xóa và có phòng mới theo kênh đó. Tối đa 3 phòng mới trong 5 phút.
 - Không tạo được phòng (đang bị mute, danh mục đủ 50 kênh…) thì bot nhắn lý do trong khung chat của kênh tạo phòng, tự xóa sau 20 giây.
 - Vẫn tính điểm voice như kênh thường. Muốn không tính thì loại trừ danh mục ở trang Điểm chat.
 - Voice log ghi tên phòng; việc bot tạo, sửa, xóa phòng không vào Mod log.
