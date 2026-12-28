@@ -231,6 +231,18 @@ window.AdminTickets = (kit) => {
         "closedCategoryId",
         "Mỗi danh mục chứa tối đa 50 kênh.",
       ),
+      compose.channelField("tk-log", {
+        channels: data.channels,
+        value: draft.logChannelId,
+        disabled: busy,
+        label: "Kênh ghi log",
+        ariaLabel: "Chọn kênh ghi log",
+        hint: "Ghi mỗi lần tạo, đóng, mở lại, xóa. Nên chọn kênh chỉ quản trị xem được. Để trống = không ghi.",
+        onPick(id) {
+          draft.logChannelId = id;
+          render();
+        },
+      }),
       roleField(),
       toggle("Ping role phụ trách khi có phiếu mới", "ping"),
       numbers,

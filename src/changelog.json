@@ -1,5 +1,16 @@
 [
   {
+    "id": "e870fe8e-a5d4-4f83-8a40-ed1450ec2af3",
+    "updatedAt": "2026-12-28T10:05:11.262Z",
+    "auditedAt": "2026-12-28T10:05:11.262Z",
+    "title": "Kênh ghi log phiếu",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang Phiếu có thêm ô chọn kênh ghi log: bot ghi mỗi lần phiếu được tạo, đóng, mở lại, xóa hoặc tự xóa, kèm người thực hiện."
+    ]
+  },
+  {
     "id": "424574a4-71ee-4b1e-815d-5fe0db6c667e",
     "updatedAt": "2026-12-28T04:57:24.929Z",
     "auditedAt": "2026-12-28T04:57:24.929Z",

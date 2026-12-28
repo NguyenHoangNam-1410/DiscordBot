@@ -359,6 +359,7 @@ function ticketRows(guild, config) {
     ["open", "Danh mục phiếu", channel(config.openCategoryId)],
     ["closed", "Danh mục phiếu đã đóng", channel(config.closedCategoryId)],
     ["roles", "Role phụ trách", roles(config.roleIds)],
+    ["log", "Kênh ghi log", channel(config.logChannelId)],
     ["ping", "Ping role phụ trách", onOff(config.ping)],
     ["max", "Số phiếu mở cùng lúc", number(config.maxOpen)],
     ["delete", "Tự xóa sau khi đóng", config.deleteAfter || "Tắt"],

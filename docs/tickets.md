@@ -16,6 +16,7 @@ Lệnh và nút trong phiếu chỉ dành cho role phụ trách và nhóm admin 
 ## Cài đặt
 
 - **Tự xóa sau khi đóng:** viết như Giveaway (`7d`, `12h`, `1d12h`), từ 10 phút đến 1 năm, để trống là không tự xóa. Giờ xóa được chốt lúc đóng, đổi cài đặt chỉ áp dụng cho phiếu đóng sau đó. Xóa không được thì bot thử lại sau 1 giờ.
+- **Kênh ghi log** (không bắt buộc): bot ghi mỗi lần phiếu được tạo, đóng, mở lại, xóa tay, tự xóa, kèm người tạo và người thực hiện. Không ghi nội dung chat. Kênh phiếu bị xóa thẳng trên Discord cũng được ghi nhưng không rõ ai xóa. Nên chọn kênh chỉ quản trị xem được.
 - **Role phụ trách** (tối đa 5): đổi role chỉ áp dụng cho phiếu tạo sau đó.
 - **Số phiếu mỗi người mở cùng lúc:** 1–5, chỉ tính phiếu đang mở.
 - Mỗi danh mục chứa tối đa 50 kênh, cả server tối đa 500 kênh (giới hạn của Discord). Danh mục phiếu đầy thì không tạo được phiếu mới, danh mục đóng đầy thì chưa đóng được.

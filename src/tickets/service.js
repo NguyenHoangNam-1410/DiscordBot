@@ -42,6 +42,12 @@ const STATUS = Object.freeze({
   closed: "Đã đóng",
   deleted: "Đã xóa",
 });
+const LOG = Object.freeze({
+  created: ["Đã tạo", 0x57f287],
+  closed: ["Đã đóng", 0xfaa61a],
+  reopened: ["Đã mở lại", 0x5865f2],
+  deleted: ["Đã xóa", 0xed4245],
+});
 const GONE = [10003, 10008]; // kênh, tin không còn
 const NEEDS = [
   ["ManageChannels", "Quản lý kênh"],
@@ -222,6 +228,7 @@ function createTickets({ db, logger = null, now = Date.now }) {
           },
         })
         .catch((error) => warn("ticket welcome message", error));
+      log(guild, store.get(ticket.id), LOG.created);
       return channel;
     } catch (error) {
       // Chưa có kênh thì trả lại số; đã có kênh thì drop() không làm gì.
@@ -244,6 +251,38 @@ function createTickets({ db, logger = null, now = Date.now }) {
     } finally {
       busy.delete(ticket.id);
     }
+  }
+  // Ghi vào kênh log. Lỗi ở đây không được làm hỏng thao tác với phiếu.
+  function log(guild, ticket, [what, color], more = []) {
+    const config = store.config(guild.id);
+    const target = guild.channels.cache.get(String(config.logChannelId || ""));
+    if (!target) return;
+    const alive = guild.channels.cache.has(ticket.channel_id);
+    const lines = [
+      `**Người tạo:** <@${ticket.user_id}>`,
+      ...(alive ? [`**Kênh:** <#${ticket.channel_id}>`] : []),
+      `**Tạo lúc:** ${time(ticket.created_at, "f")}`,
+      ...more,
+    ];
+    target
+      .send({
+        embeds: [
+          new EmbedBuilder()
+            .setTitle(`${titleOf(ticket)} · ${what}`)
+            .setDescription(lines.join("\n"))
+            .setColor(color)
+            .setTimestamp(now()),
+        ],
+        allowedMentions: { parse: [] },
+      })
+      .catch((error) => warn("ticket log", error, { guildId: guild.id }));
+  }
+  const doneBy = (id) => `**Người thực hiện:** <@${id}>`;
+  // Kênh bị xóa không qua bot: Discord không báo ai xóa trong sự kiện này.
+  function lost(guild, ticket) {
+    store.remove(ticket.id, null, now());
+    if (guild)
+      log(guild, ticket, LOG.deleted, ["Kênh bị xóa thẳng trên Discord."]);
   }
   const say = (channel, payload) =>
     channel
@@ -275,6 +314,10 @@ function createTickets({ db, logger = null, now = Date.now }) {
         ? addDuration(at, parseDuration(config.deleteAfter))
         : null;
       store.close(ticket.id, byId, at, deleteAt);
+      log(guild, ticket, LOG.closed, [
+        doneBy(byId),
+        ...(deleteAt ? [`**Tự xóa:** ${time(deleteAt, "f")}`] : []),
+      ]);
       await say(channel, {
         content: `<@${byId}> đã đóng phiếu.${deleteAt ? ` Kênh tự xóa ${time(deleteAt, "R")}.` : ""}`,
         components: [
@@ -305,6 +348,7 @@ function createTickets({ db, logger = null, now = Date.now }) {
         reason: `Mở lại ${titleOf(ticket)}`,
       });
       store.reopen(ticket.id);
+      log(guild, ticket, LOG.reopened, [doneBy(byId)]);
       await say(channel, {
         content: `<@${ticket.user_id}> phiếu đã được <@${byId}> mở lại.`,
         allowedMentions: { users: [ticket.user_id] },
@@ -313,12 +357,16 @@ function createTickets({ db, logger = null, now = Date.now }) {
     });
   const remove = (channel, ticket, byId, reason) =>
     change(ticket, async () => {
+      const { guild } = channel;
       try {
         await channel.delete(reason);
       } catch (error) {
         if (!GONE.includes(error.code)) throw error;
       }
       store.remove(ticket.id, byId, now());
+      log(guild, ticket, LOG.deleted, [
+        byId ? doneBy(byId) : "Tự xóa theo thời gian đã đặt.",
+      ]);
     });
 
   // ---- Nút và lệnh -----------------------------------------------------------------
@@ -434,6 +482,7 @@ function createTickets({ db, logger = null, now = Date.now }) {
       closedCategoryId: input.closedCategoryId
         ? String(input.closedCategoryId)
         : null,
+      logChannelId: input.logChannelId ? String(input.logChannelId) : null,
       ping: input.ping === true,
       maxOpen,
       deleteAfter: durationText(input.deleteAfter),
@@ -447,6 +496,12 @@ function createTickets({ db, logger = null, now = Date.now }) {
         !guild.members.me?.permissions?.has?.(PermissionFlagsBits[flag]),
     ).map(([, label]) => label);
     if (missing.length) throw fail(`Bot thiếu quyền ${missing.join(", ")}.`);
+    if (next.logChannelId)
+      try {
+        postChannel(guild, next.logChannelId, { db, embed: true });
+      } catch (error) {
+        throw fail(`Kênh ghi log: ${error.message}`);
+      }
     if (!next.openCategoryId) throw fail("Hãy chọn danh mục phiếu.");
     if (!next.closedCategoryId) throw fail("Hãy chọn danh mục phiếu đã đóng.");
     if (next.openCategoryId === next.closedCategoryId)
@@ -530,7 +585,9 @@ function createTickets({ db, logger = null, now = Date.now }) {
   }
   function onChannelDelete(channel) {
     const ticket = store.byChannel(channel.id);
-    if (ticket) store.remove(ticket.id, null, now());
+    // Đang ở trong busy là chính bot vừa xóa, remove() tự ghi.
+    if (ticket && ticket.status !== "deleted" && !busy.has(ticket.id))
+      lost(channel.guild, ticket);
     forget(channel.guildId, (config) => config.channelId === channel.id);
   }
   // Tên phiếu cố định: ai đổi tên kênh thì bot đổi lại.
@@ -547,7 +604,7 @@ function createTickets({ db, logger = null, now = Date.now }) {
       if (guild.available === false) continue;
       for (const ticket of store.live(guild.id)) {
         const channel = guild.channels.cache.get(ticket.channel_id);
-        if (!channel) store.remove(ticket.id, null, now());
+        if (!channel) lost(guild, ticket);
         else
           await keepName(channel).catch((error) =>
             warn("ticket rename", error, { guildId: guild.id }),

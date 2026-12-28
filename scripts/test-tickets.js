@@ -25,6 +25,7 @@ const R = { staff: "400000000000000001", other: "400000000000000002" };
 const CH = {
   panel: "300000000000000001",
   panel2: "300000000000000002",
+  log: "300000000000000005",
   open: "300000000000000003",
   closed: "300000000000000004",
 };
@@ -158,6 +159,7 @@ client.users = { fetch: async () => null };
 for (const [id, name, type] of [
   [CH.panel, "ho-tro", ChannelType.GuildText],
   [CH.panel2, "ho-tro-2", ChannelType.GuildText],
+  [CH.log, "log-phieu", ChannelType.GuildText],
   [CH.open, "PHIẾU", ChannelType.GuildCategory],
   [CH.closed, "ĐÃ ĐÓNG", ChannelType.GuildCategory],
 ])
@@ -291,6 +293,20 @@ async function main() {
   await act(BINH, panel, "new");
   assert.ok(ticketChannel("phieu-0002"));
 
+  // ---- Kênh ghi log: chưa chọn thì không ghi ----
+  const logs = () =>
+    channels
+      .get(CH.log)
+      .sent.splice(0)
+      .map(({ payload }) => {
+        assert.deepEqual(payload.allowedMentions, { parse: [] });
+        const { title, description } = payload.embeds[0].data;
+        return title + " | " + description.split("\n").at(-1);
+      });
+  assert.deepEqual(logs(), []);
+  await assert.rejects(save({ logChannelId: CH.open }), /Kênh ghi log: /);
+  await save({ logChannelId: CH.log });
+
   // ---- Tên cố định ----
   await first.setName("ten-khac");
   await settle();
@@ -344,6 +360,12 @@ async function main() {
   time += 10 * DAY;
   await service.sweep();
   assert.ok(channels.has(first.id), "phiếu mở lại không bị tự xóa");
+
+  const lines = logs();
+  assert.match(lines[0], new RegExp(`#0001 · Đã đóng \\| \\*\\*Tự xóa`));
+  assert.match(lines[1], /#0003 · Đã tạo/);
+  assert.match(lines[2], new RegExp(`#0001 · Đã mở lại .*<@${ADMIN}>`));
+  assert.equal(lines.length, 3, "thao tác bị từ chối không ghi log");
 
   // ---- Xóa tay phải xác nhận; số không dùng lại ----
   const third = ticketChannel("phieu-0003");
@@ -404,11 +426,39 @@ async function main() {
   await service.reconcile();
   assert.equal(store.byChannel(fourth.id).status, "deleted");
 
+  // Mỗi lần xóa đúng một dòng log, phân biệt được cách xóa.
+  const removed = logs().filter((line) => line.includes("Đã xóa"));
+  assert.equal(removed.length, 4);
+  assert.match(removed[0], new RegExp(`#0003.*<@${STAFF}>`));
+  assert.match(removed[1], /#0001.*Tự xóa theo/);
+  assert.match(removed[2], /#0002.*thẳng trên Discord/);
+  assert.match(removed[3], /#0004.*thẳng trên Discord/);
+  // Kênh log hỏng hoặc bị xóa không chặn việc tạo phiếu.
+  for (const id of [...channels.keys()])
+    if (channels.get(id).name.startsWith("k")) channels.delete(id);
+  channels.get(CH.log).send = async () => {
+    throw err(50013);
+  };
+  assert.match(await act(BINH, panel, "new"), /Đã tạo phiếu/);
+  await ticketChannel("phieu-0005").delete();
+  channels.delete(CH.log);
+  assert.match(await act(BINH, panel, "new"), /Đã tạo phiếu/);
+  await ticketChannel("phieu-0006").delete();
+  await settle();
+  await save({ logChannelId: null });
+
   // ---- Admin web và nhóm admin bot ----
   const list = await backend.listTickets(G, { status: "deleted" });
   assert.deepEqual(
     list.rows.map((item) => item.name),
-    ["phieu-0004", "phieu-0003", "phieu-0002", "phieu-0001"],
+    [
+      "phieu-0006",
+      "phieu-0005",
+      "phieu-0004",
+      "phieu-0003",
+      "phieu-0002",
+      "phieu-0001",
+    ],
   );
   assert.equal(list.rows[0].channelId, null);
   assert.deepEqual(
