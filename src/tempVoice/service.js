@@ -24,7 +24,7 @@ const {
   hasBotPermission,
   hasStaffPermission,
 } = require("../services/roleSafety");
-const { STATE, createTempVoiceStore } = require("./store");
+const { HUB, STATE, createTempVoiceStore } = require("./store");
 
 const MINUTE = 60_000;
 const EMPTY_MS = 10_000; // chờ người bị rớt mạng vào lại
@@ -35,7 +35,7 @@ const RENAME_MS = 10 * MINUTE;
 const RENAME_MAX = 2;
 const CATEGORY_MAX = 50; // giới hạn của Discord
 const PEOPLE_MAX = 50;
-const LIMITS = Object.freeze({ name: 80, userLimit: [0, 99] });
+const LIMITS = Object.freeze({ hubs: 10, name: 80, userLimit: [0, 99] });
 // Đầu mọi lý do ghi vào audit log, để nhật ký server bỏ qua.
 const ROOM_REASON = "Phòng thoại tạm";
 const GONE = [10003, 10008]; // kênh, tin không còn
@@ -111,6 +111,7 @@ function createTempVoice({
   let client = null;
   let timer = null;
   const creating = new Set(); // guild:user
+  const numbering = new Set(); // "kênh:số" đang được tạo phòng
   const recent = new Map(); // guild:user → các lần tạo phòng gần đây
   const emptying = new Set(); // phòng đang chờ xóa
   const queues = new Map(); // phòng → việc đang làm, để không ghi đè nhau
@@ -217,9 +218,11 @@ function createTempVoice({
     ]);
     return [...rules.values()];
   }
-  const sourceOf = (guild, parentId) =>
+  const sourceOf = (guild, parentId, room) =>
     guild.channels.cache.get(String(parentId || "")) ||
-    guild.channels.cache.get(String(store.config(guild.id).hubId || ""));
+    guild.channels.cache.get(
+      String(room.hubId || store.config(guild.id).hubs[0]?.hubId || ""),
+    );
   // Người đang ở trong kênh. Thành viên chưa có trong bộ nhớ vẫn tính là người.
   const peopleIn = (channel) =>
     [...channel.guild.voiceStates.cache.values()]
@@ -240,16 +243,28 @@ function createTempVoice({
       warn("temp voice notice", error);
     }
   }
-  function roomName(guild, member, template) {
+  function roomName(guild, member, template, number) {
+    const values = { user: member.displayName, number: String(number) };
     const name = template
-      .replaceAll("{user}", () => member.displayName)
+      .replace(/\{(user|number)\}/g, (_, key) => values[key])
       .slice(0, 100)
       .trim();
-    return name && !badWord(guild.id, name) ? name : "Phòng riêng";
+    return name && !badWord(guild.id, name) ? name : `Phòng ${number}`;
   }
-  async function create(member, hub) {
+  // Số nhỏ nhất chưa phòng nào của kênh này dùng.
+  function freeNumber(guildId, hubId) {
+    const used = new Set(
+      store
+        .list(guildId)
+        .filter((room) => room.hubId === hubId)
+        .map((room) => room.number),
+    );
+    let number = 1;
+    while (used.has(number) || numbering.has(`${hubId}:${number}`)) number++;
+    return number;
+  }
+  async function create(member, hub, config) {
     const { guild } = member;
-    const config = store.config(guild.id);
     if (isMuted(guild.id, member.id))
       throw fail("bạn đang bị mute nên không tạo phòng được.");
     // Mỗi người một phòng: đang có phòng thì đưa về phòng đó.
@@ -259,7 +274,13 @@ function createTempVoice({
         (room) =>
           room.ownerId === member.id && guild.channels.cache.has(room.id),
       );
-    if (mine) return member.voice.setChannel(mine.id, reasonOf("về phòng"));
+    if (mine) {
+      const old = guild.channels.cache.get(mine.id);
+      // Sang kênh tạo phòng khác khi phòng cũ đã trống là muốn đổi kiểu phòng.
+      if (mine.hubId === hub.id || peopleIn(old).length)
+        return member.voice.setChannel(mine.id, reasonOf("về phòng"));
+      await dropRoom(old);
+    }
     const key = `${guild.id}:${member.id}`;
     const times = (recent.get(key) || []).filter(
       (at) => now() - at < RECENT_MS,
@@ -278,23 +299,25 @@ function createTempVoice({
     )
       throw fail("đã hết chỗ tạo phòng, chờ có phòng trống rồi thử lại.");
     recent.set(key, [...times, now()]);
+    const number = freeNumber(guild.id, hub.id);
     const room = {
       ...structuredClone(STATE),
       guildId: guild.id,
+      hubId: hub.id,
+      number,
       ownerId: member.id,
-      name: roomName(guild, member, config.name),
+      name: roomName(guild, member, config.name, number),
       createdAt: now(),
     };
-    const channel = await guild.channels.create({
-      name: room.name,
-      type: ChannelType.GuildVoice,
-      ...(parent && { parent: parent.id }),
-      userLimit: config.userLimit,
-      permissionOverwrites: rulesOf(guild, parent || hub, room),
-      reason: reasonOf(`${member.user.username} tạo`),
-    });
-    room.id = channel.id;
-    store.save(room);
+    // Giữ số trong lúc chờ Discord, để hai người vào cùng lúc không trùng số.
+    const held = `${hub.id}:${number}`;
+    numbering.add(held);
+    let channel;
+    try {
+      channel = await openRoom(guild, member, hub, parent, room, config);
+    } finally {
+      numbering.delete(held);
+    }
     try {
       // Đã rời kênh tạo phòng trong lúc chờ thì thôi.
       if (guild.voiceStates.cache.get(member.id)?.channelId !== hub.id)
@@ -312,6 +335,19 @@ function createTempVoice({
     } catch (error) {
       warn("temp voice panel", error, { guildId: guild.id });
     }
+  }
+  async function openRoom(guild, member, hub, parent, room, config) {
+    const channel = await guild.channels.create({
+      name: room.name,
+      type: ChannelType.GuildVoice,
+      ...(parent && { parent: parent.id }),
+      userLimit: config.userLimit,
+      permissionOverwrites: rulesOf(guild, parent || hub, room),
+      reason: reasonOf(`${member.user.username} tạo`),
+    });
+    room.id = channel.id;
+    store.save(room);
+    return channel;
   }
   async function dropRoom(channel) {
     try {
@@ -344,8 +380,9 @@ function createTempVoice({
       watchEmpty(before.channelId);
     const { guild } = after;
     if (!after.channelId) return;
-    const config = store.config(guild.id);
-    if (!config.enabled || after.channelId !== config.hubId) return;
+    const { enabled, hubs } = store.config(guild.id);
+    const config = enabled && hubs.find((h) => h.hubId === after.channelId);
+    if (!config) return;
     const member =
       after.member || (await guild.members.fetch(after.id).catch(() => null));
     if (!member || member.user.bot) return;
@@ -354,7 +391,7 @@ function createTempVoice({
     creating.add(key);
     const hub = guild.channels.cache.get(config.hubId);
     try {
-      await create(member, hub);
+      await create(member, hub, config);
     } catch (error) {
       // 40032: người đó vừa ngắt kết nối.
       if (error.code !== 40032)
@@ -391,7 +428,11 @@ function createTempVoice({
   async function apply(channel, room, patch, reason) {
     const next = { ...room, ...patch };
     await channel.permissionOverwrites.set(
-      rulesOf(channel.guild, sourceOf(channel.guild, channel.parentId), next),
+      rulesOf(
+        channel.guild,
+        sourceOf(channel.guild, channel.parentId, next),
+        next,
+      ),
       reasonOf(reason),
     );
     store.save(next);
@@ -623,52 +664,63 @@ function createTempVoice({
   }
 
   // ---- Lưu cấu hình -----------------------------------------------------------------------------
-  function save(guild, input = {}) {
-    const name = prepareText(guild, input.name);
-    if (!name) throw fail("Hãy nhập tên phòng.");
+  function hubFrom(guild, input, enabled) {
+    const id = input?.hubId ? String(input.hubId) : null;
+    const hub = guild.channels.cache.get(id || "");
+    const at = hub ? `${hub.name}: ` : "";
+    const name = prepareText(guild, input?.name);
+    if (!name) throw fail(`${at}Hãy nhập tên phòng.`);
     if (name.length > LIMITS.name)
-      throw fail(`Tên phòng tối đa ${LIMITS.name} ký tự.`);
+      throw fail(`${at}Tên phòng tối đa ${LIMITS.name} ký tự.`);
     const userLimit = Number(input.userLimit);
     const [min, max] = LIMITS.userLimit;
     if (!Number.isInteger(userLimit) || userLimit < min || userLimit > max)
-      throw fail(`Giới hạn số người phải từ ${min} đến ${max}.`);
-    const next = {
-      enabled: input.enabled === true,
-      hubId: input.hubId ? String(input.hubId) : null,
-      categoryId: input.categoryId ? String(input.categoryId) : null,
-      name,
-      userLimit,
-    };
-    if (next.enabled) {
+      throw fail(`${at}Giới hạn số người phải từ ${min} đến ${max}.`);
+    const categoryId = input.categoryId ? String(input.categoryId) : null;
+    const next = { hubId: id, categoryId, name, userLimit };
+    if (!enabled) return next;
+    if (!id) throw fail("Hãy chọn kênh tạo phòng.");
+    if (hub?.type !== ChannelType.GuildVoice)
+      throw fail(`${at}Kênh tạo phòng phải là một kênh thoại còn tồn tại.`);
+    if (store.get(id))
+      throw fail(`${at}Kênh này là phòng tạm, hãy chọn kênh thoại cố định.`);
+    const parent = categoryId
+      ? guild.channels.cache.get(categoryId)
+      : hub.parent;
+    if (categoryId && parent?.type !== ChannelType.GuildCategory)
+      throw fail(`${at}Danh mục chứa phòng không còn, hãy chọn lại.`);
+    const { me } = guild.members;
+    for (const [place, label] of [
+      [hub, "kênh tạo phòng"],
+      [parent, "danh mục chứa phòng"],
+    ])
+      if (
+        place?.permissionsFor(me)?.has([...ENTER, P.ManageChannels]) === false
+      )
+        throw fail(
+          `${at}Bot thiếu quyền Xem kênh, Kết nối hoặc Quản lý kênh ở ${label}.`,
+        );
+    return next;
+  }
+  function save(guild, input = {}) {
+    const enabled = input.enabled === true;
+    const list = Array.isArray(input.hubs) ? input.hubs : [];
+    if (list.length > LIMITS.hubs)
+      throw fail(`Tối đa ${LIMITS.hubs} kênh tạo phòng.`);
+    if (enabled) {
       const { me } = guild.members;
       const missing = NEEDS.filter(([flag]) => !me.permissions.has(P[flag]));
       if (missing.length)
         throw fail(
           `Bot thiếu quyền ${missing.map(([, label]) => label).join(", ")}.`,
         );
-      if (!next.hubId) throw fail("Hãy chọn kênh tạo phòng.");
-      const hub = guild.channels.cache.get(next.hubId);
-      if (hub?.type !== ChannelType.GuildVoice)
-        throw fail("Kênh tạo phòng phải là một kênh thoại.");
-      if (store.get(hub.id))
-        throw fail("Kênh này là phòng tạm, hãy chọn kênh thoại cố định.");
-      const parent = next.categoryId
-        ? guild.channels.cache.get(next.categoryId)
-        : hub.parent;
-      if (next.categoryId && parent?.type !== ChannelType.GuildCategory)
-        throw fail("Danh mục chứa phòng không còn, hãy chọn lại.");
-      for (const [place, label] of [
-        [hub, "kênh tạo phòng"],
-        [parent, "danh mục chứa phòng"],
-      ])
-        if (
-          place?.permissionsFor(me)?.has([...ENTER, P.ManageChannels]) === false
-        )
-          throw fail(
-            `Bot thiếu quyền Xem kênh, Kết nối hoặc Quản lý kênh ở ${label}.`,
-          );
+      if (!list.length) throw fail("Hãy thêm ít nhất một kênh tạo phòng.");
     }
-    store.setConfig(guild.id, next);
+    const hubs = list.map((item) => hubFrom(guild, item, enabled));
+    const ids = hubs.map((hub) => hub.hubId).filter(Boolean);
+    if (new Set(ids).size < ids.length)
+      throw fail("Mỗi kênh tạo phòng chỉ được thêm một lần.");
+    store.setConfig(guild.id, { enabled, hubs });
   }
 
   // ---- Việc định kỳ --------------------------------------------------------------------------------
@@ -725,4 +777,4 @@ function tempVoice(options = {}) {
   return (shared ||= createTempVoice({ db: require("../db").db, ...options }));
 }
 
-module.exports = { createTempVoice, tempVoice, ROOM_REASON, LIMITS };
+module.exports = { createTempVoice, tempVoice, ROOM_REASON, LIMITS, HUB };

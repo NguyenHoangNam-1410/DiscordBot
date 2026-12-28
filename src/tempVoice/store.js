@@ -3,12 +3,17 @@
 // Cấu hình và các phòng thoại tạm đang mở. Phòng bị xóa thì xóa luôn dòng.
 const DEFAULTS = Object.freeze({
   enabled: false,
+  hubs: [], // các kênh tạo phòng, mỗi kênh một kiểu phòng: HUB
+});
+const HUB = Object.freeze({
   hubId: null, // vào kênh này thì được tạo phòng
   categoryId: null,
   name: "Phòng của {user}",
   userLimit: 0, // 0 = không giới hạn
 });
 const STATE = Object.freeze({
+  hubId: null,
+  number: null, // số thứ tự trong các phòng cùng kênh tạo phòng
   locked: false,
   hidden: false,
   permitted: [],
@@ -63,7 +68,14 @@ function createTempVoiceStore(db) {
   return {
     config(guildId) {
       const row = sql.config.get(String(guildId));
-      return { ...DEFAULTS, ...(row ? JSON.parse(row.value) : {}) };
+      const saved = row ? JSON.parse(row.value) : {};
+      // Bản đầu chỉ có một kênh tạo phòng, lưu thẳng trong cấu hình.
+      const { enabled, hubs, ...single } = saved;
+      return {
+        ...DEFAULTS,
+        enabled: Boolean(enabled),
+        hubs: hubs || (single.hubId ? [{ ...HUB, ...single }] : []),
+      };
     },
     setConfig: (guildId, value) =>
       sql.setConfig.run(String(guildId), JSON.stringify(value)),
@@ -83,4 +95,4 @@ function createTempVoiceStore(db) {
   };
 }
 
-module.exports = { STATE, createTempVoiceStore };
+module.exports = { HUB, STATE, createTempVoiceStore };

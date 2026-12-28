@@ -1,5 +1,17 @@
 [
   {
+    "id": "b197bcfe-abfb-46d4-a607-a4efddfd449c",
+    "updatedAt": "2026-12-28T16:36:38.875Z",
+    "auditedAt": "2026-12-28T16:36:38.875Z",
+    "title": "Nhiều kênh tạo phòng thoại",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Phòng thoại tạm: thêm được tối đa 10 kênh tạo phòng, mỗi kênh có danh mục, tên phòng và giới hạn người riêng.",
+      "Tên phòng đánh số được bằng {number}, ví dụ Co-op 1, Co-op 2."
+    ]
+  },
+  {
     "id": "7b3405dd-7286-40d2-b35b-58afb4d0e5d7",
     "updatedAt": "2026-12-28T16:18:00.862Z",
     "auditedAt": "2026-12-28T16:18:00.862Z",

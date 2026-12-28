@@ -950,6 +950,7 @@ function createAdminBackend(
     return {
       guild: { id: guild.id, name: guild.name },
       limits: require("../tempVoice/service").LIMITS,
+      blank: require("../tempVoice/service").HUB,
       config: store.config(guild.id),
       open: rooms.length,
       channels: channels

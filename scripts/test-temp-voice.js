@@ -12,7 +12,7 @@ const {
   PermissionsBitField,
 } = require("discord.js");
 const { db } = require("../src/db");
-const { createTempVoice } = require("../src/tempVoice/service");
+const { createTempVoice, HUB } = require("../src/tempVoice/service");
 const { createServerLog } = require("../src/serverLog");
 const { createAdminBackend } = require("../src/webGames/adminBackend");
 const { createAdminAudit } = require("../src/adminAudit");
@@ -264,7 +264,8 @@ async function main() {
   const audit = createAdminAudit(db);
   const backend = createAdminBackend(client, { db, tempVoice: service, audit });
   const { config } = backend.getTempVoice(G);
-  const ready = { ...config, enabled: true, hubId: CH.hub };
+  const hubOf = (more) => ({ ...HUB, hubId: CH.hub, ...more });
+  const ready = { enabled: true, hubs: [hubOf()] };
   assert.equal(config.enabled, false, "mặc định tắt");
   service.attach(client);
   await go(U.an, CH.hub);
@@ -278,9 +279,16 @@ async function main() {
     [{ categoryId: CH.other }, /Danh mục/],
     [{ name: " " }, /tên phòng/],
     [{ userLimit: 100 }, /từ 0 đến 99/],
+    [[], /ít nhất một/],
+    [[{}, {}], /một lần/],
+    [Array(11).fill({}), /Tối đa 10/],
   ])
     await assert.rejects(
-      backend.setTempVoice(G, { ...ready, ...wrong }, ADMIN()),
+      backend.setTempVoice(
+        G,
+        { enabled: true, hubs: [].concat(wrong).map(hubOf) },
+        ADMIN(),
+      ),
       message,
     );
   await backend.setTempVoice(G, ready, ADMIN());
@@ -458,6 +466,68 @@ async function main() {
   await service.sweep();
   assert.ok(guild.channels.cache.has(kept.id));
 
+  // ---- Nhiều kênh tạo phòng, đánh số ----
+  guild.members._add(memberData(U.an, [R.game, R.verified]));
+  await go(U.an, null);
+  await runTimers();
+  time += 3_600_000;
+  await backend.setTempVoice(
+    G,
+    {
+      enabled: true,
+      hubs: [
+        hubOf(),
+        hubOf({ hubId: CH.other, name: "Co-op {number}", userLimit: 4 }),
+      ],
+    },
+    ADMIN(),
+  );
+  // Vào cùng lúc: không trùng số.
+  move(U.binh, CH.other);
+  move(U.mod, CH.other);
+  move(U.an, CH.hub);
+  await settle();
+  assert.deepEqual(
+    [channelOf(U.binh), channelOf(U.mod)].map((item) => item.name).sort(),
+    ["Co-op 1", "Co-op 2"],
+  );
+  assert.equal(channelOf(U.binh).userLimit, 4);
+  assert.equal(channelOf(U.an).name, "Phòng của An");
+  assert.equal(channelOf(U.an).userLimit, 0);
+  // Số được dùng lại khi phòng đã xóa.
+  const first = store
+    .list(G)
+    .find((item) => item.number === 1 && item.hubId === CH.other);
+  const freed = first.ownerId;
+  await go(freed, null);
+  await runTimers();
+  await go(freed, CH.other);
+  assert.equal(channelOf(freed).name, "Co-op 1");
+  // Phòng cũ đã trống, sang kênh khác: đổi sang kiểu phòng mới. Còn người thì về phòng cũ.
+  const oldId = channelOf(U.an).id;
+  await go(U.an, CH.other);
+  assert.equal(channelOf(U.an).name, "Co-op 3");
+  assert.ok(!guild.channels.cache.has(oldId));
+  await go(U.fresh, channelOf(U.an).id);
+  await go(U.an, CH.hub);
+  assert.equal(channelOf(U.an).name, "Co-op 3");
+  assert.equal(guild.voiceStates.cache.get(U.an).channelId, channelOf(U.an).id);
+  await runTimers();
+  // Cấu hình một kênh của bản trước vẫn dùng được.
+  const current = store.config(G);
+  store.setConfig(G, {
+    enabled: true,
+    hubId: CH.hub,
+    categoryId: null,
+    name: "Cũ",
+    userLimit: 2,
+  });
+  assert.deepEqual(store.config(G), {
+    enabled: true,
+    hubs: [{ hubId: CH.hub, categoryId: null, name: "Cũ", userLimit: 2 }],
+  });
+  store.setConfig(G, current);
+
   // ---- Nhật ký: bỏ qua việc của bot với phòng tạm, ghi tên phòng ----
   const sent = [];
   const on = { enabled: true, channelId: "1" };
@@ -479,7 +549,7 @@ async function main() {
       {
         action: AuditLogEvent.ChannelDelete,
         executorId: BOT,
-        targetId: kept.id,
+        targetId: channelOf(U.an).id,
         reason,
         changes: [],
       },
@@ -491,13 +561,13 @@ async function main() {
   assert.equal(sent.length, 1);
   log.onVoiceState(
     { channelId: CH.hub, guild, id: U.binh },
-    { channelId: kept.id, guild, id: U.binh },
+    { channelId: channelOf(U.an).id, guild, id: U.binh },
   );
-  assert.match(sent[1].description, /<#\d+> → `Phòng của An`/);
+  assert.match(sent[1].description, /<#\d+> → `Co-op 3`/);
 
   // ---- Admin web ----
   const view = backend.getTempVoice(G);
-  assert.equal(view.open, 1);
+  assert.equal(view.open, 3);
   assert.deepEqual(view.channels.map((item) => item.name).sort(), [
     "Chung",
     "Tạo phòng",

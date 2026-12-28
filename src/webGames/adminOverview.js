@@ -239,10 +239,11 @@ async function buildOverview(
         : "Vào kênh là có phòng riêng",
     );
     if (!config.enabled) return;
-    if (!guild.channels.cache.has(config.hubId))
-      warn("tv", "Kênh tạo phòng thoại không còn.");
-    if (config.categoryId && !guild.channels.cache.has(config.categoryId))
-      warn("tv", "Danh mục chứa phòng thoại tạm không còn.");
+    const gone = (id) => id && !guild.channels.cache.has(id);
+    if (config.hubs.some((hub) => gone(hub.hubId)))
+      warn("tv", "Có kênh tạo phòng thoại không còn.");
+    if (config.hubs.some((hub) => gone(hub.categoryId)))
+      warn("tv", "Có danh mục chứa phòng thoại tạm không còn.");
   });
   part("Điểm chat", () => {
     const { mode, rewards } = chatPoints().store.config(guild.id);

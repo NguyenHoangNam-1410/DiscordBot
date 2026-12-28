@@ -378,13 +378,23 @@ function tempVoiceRows(guild, config) {
   const { channel } = namesOf(guild);
   return [
     ["enabled", "Phòng thoại tạm", onOff(config.enabled)],
-    ["hub", "Kênh tạo phòng", channel(config.hubId)],
-    ["category", "Danh mục chứa phòng", channel(config.categoryId)],
-    ["name", "Tên phòng", config.name],
     [
-      "limit",
-      "Giới hạn người",
-      config.userLimit ? number(config.userLimit) : "Không",
+      "hubs",
+      "Kênh tạo phòng",
+      config.hubs
+        .map((hub) =>
+          [
+            channel(hub.hubId),
+            hub.categoryId && `danh mục ${channel(hub.categoryId)}`,
+            hub.name,
+            hub.userLimit
+              ? `tối đa ${number(hub.userLimit)} người`
+              : "không giới hạn",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        )
+        .join("\n"),
     ],
   ];
 }
