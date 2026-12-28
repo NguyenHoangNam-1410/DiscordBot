@@ -95,6 +95,12 @@ function createMemberGate({
   moderationStore = () => require("../moderation/store").moderationStore(),
   boosterRoles = (guildId) =>
     require("../booster/service").boosters().store.customRoles(guildId),
+  // Kênh phiếu chỉ mở cho người tạo và role phụ trách nên không tính khi dò quyền.
+  ticketChannels = (guildId) =>
+    require("../tickets/service")
+      .tickets()
+      .store.live(guildId)
+      .map((ticket) => ticket.channel_id),
   makeCode = captcha.newCode,
   draw = captcha.drawCaptcha,
 }) {
@@ -642,8 +648,9 @@ function createMemberGate({
           !hasBotPermission(guild, role, db),
       )
       .sort((a, b) => b.position - a.position);
+    const skip = new Set(ticketChannels(guild.id));
     const channels = [...guild.channels.cache.values()]
-      .filter(isChatChannel)
+      .filter((channel) => isChatChannel(channel) && !skip.has(channel.id))
       .sort((a, b) => a.rawPosition - b.rawPosition);
     return {
       checked: channels.length,

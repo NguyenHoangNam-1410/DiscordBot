@@ -64,6 +64,12 @@ const ROUTES = Object.freeze([
     handle: (interaction) =>
       require("./giveaway/service").giveaways().handleButton(interaction),
   },
+  {
+    kind: "button",
+    prefix: "ticket:",
+    handle: (interaction) =>
+      require("./tickets/service").tickets().handleButton(interaction),
+  },
   ...["button", "modal"].map((kind) => ({
     kind,
     prefix: "verify:",

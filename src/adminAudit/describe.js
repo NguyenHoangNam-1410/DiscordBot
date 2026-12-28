@@ -11,6 +11,7 @@ const SECTIONS = Object.freeze({
   announce: "Thông báo",
   rr: "Reaction role",
   gate: "Thành viên mới",
+  tickets: "Phiếu",
   giveaway: "Giveaway",
   points: "Điểm chat",
   booster: "Booster",
@@ -350,8 +351,28 @@ function memberGateRows(guild, { sticky, verify }) {
   ];
 }
 
+function ticketRows(guild, config) {
+  const { channel, roles } = namesOf(guild);
+  return [
+    ["enabled", "Phiếu", onOff(config.enabled)],
+    ["channel", "Kênh", channel(config.channelId)],
+    ["open", "Danh mục phiếu", channel(config.openCategoryId)],
+    ["closed", "Danh mục phiếu đã đóng", channel(config.closedCategoryId)],
+    ["roles", "Role phụ trách", roles(config.roleIds)],
+    ["ping", "Ping role phụ trách", onOff(config.ping)],
+    ["max", "Số phiếu mở cùng lúc", number(config.maxOpen)],
+    ["delete", "Tự xóa sau khi đóng", config.deleteAfter || "Tắt"],
+    ["title", "Tiêu đề", config.title],
+    ["description", "Nội dung", config.description],
+    ["button", "Chữ trên nút", config.button],
+    ["color", "Màu", "#" + Number(config.color).toString(16).padStart(6, "0")],
+    ["welcome", "Lời nhắn trong phiếu", config.welcome],
+  ];
+}
+
 module.exports = {
   SECTIONS,
+  ticketRows,
   memberGateRows,
   number,
   namesOf,

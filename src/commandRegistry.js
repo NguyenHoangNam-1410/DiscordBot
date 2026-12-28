@@ -40,6 +40,7 @@ const COMMAND_FILES = Object.freeze([
   "quantri",
   "admin",
   "xoatin",
+  "phieu",
   "giveaway",
   "thongke",
   "booster",

@@ -4632,6 +4632,20 @@ select.st-select {
   color: var(--warn);
 }
 
+/* ---- Phiếu ----------------------------------------------------------------- */
+.tk-button {
+  background: var(--dc-button);
+}
+.tk-second {
+  margin-top: var(--space-20);
+}
+.tk-open {
+  color: var(--ok);
+}
+.tk-deleted {
+  color: var(--muted);
+}
+
 /* ---- Phiên bản màu role --------------------------------------------------- */
 #role-colors {
   margin-bottom: var(--space-12);
