@@ -98,6 +98,9 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
       locked = false,
       label = "Kênh đăng",
       hint,
+      noun = "Kênh",
+      placeholder = "Tìm kênh hoặc dán <#ID>…",
+      ariaLabel = "Chọn kênh đăng",
       onPick,
     },
   ) {
@@ -106,20 +109,23 @@ window.AdminCompose = ({ el, rolePicker, roleChip }) => {
     if (chosen) {
       const chips = el("div", "chips");
       chips.append(
-        roleChip(channelItem(chosen), "kênh", !disabled && !locked, () =>
-          onPick(null),
+        roleChip(
+          channelItem(chosen),
+          noun.toLowerCase(),
+          !disabled && !locked,
+          () => onPick(null),
         ),
       );
       nodes.push(chips);
     }
     if (!locked)
       nodes.push(
-        rolePicker(key, "Kênh", {
+        rolePicker(key, noun, {
           roles: channels.filter((item) => item.postable).map(channelItem),
           taken: (item) => item.id === value,
           onChoose: (item) => onPick(item.id),
-          placeholder: chosen ? "Đổi kênh…" : "Tìm kênh hoặc dán <#ID>…",
-          ariaLabel: "Chọn kênh đăng",
+          placeholder: chosen ? `Đổi ${noun.toLowerCase()}…` : placeholder,
+          ariaLabel,
           refocus: false,
         }),
       );

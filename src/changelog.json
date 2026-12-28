@@ -1,5 +1,18 @@
 [
   {
+    "id": "424574a4-71ee-4b1e-815d-5fe0db6c667e",
+    "updatedAt": "2026-12-28T04:57:24.929Z",
+    "auditedAt": "2026-12-28T04:57:24.929Z",
+    "title": "Phiếu hỗ trợ",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Bấm nút Tạo phiếu để mở một kênh riêng với người phụ trách; mỗi phiếu có số riêng, không trùng.",
+      "Người phụ trách dùng /phieu dong, /phieu molai, /phieu xoa; phiếu đã đóng có thể tự xóa sau thời gian server đặt.",
+      "Trang quản trị có mục Phiếu để cài đặt và xem danh sách phiếu."
+    ]
+  },
+  {
     "id": "a37235ca-3b60-4fef-b193-8494cb35ce79",
     "updatedAt": "2026-12-26T16:51:59.457Z",
     "auditedAt": "2026-12-26T16:51:59.457Z",

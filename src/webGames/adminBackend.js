@@ -27,6 +27,7 @@ function createAdminBackend(
     moderation = null,
     memberGate = null,
     roleColors = null,
+    tickets = null,
   } = {},
 ) {
   const boosterService = () =>
@@ -49,6 +50,8 @@ function createAdminBackend(
     roleColors || require("../roleColors/service").roleColors();
   const memberGateService = () =>
     memberGate || require("../memberGate/service").memberGate();
+  const ticketService = () =>
+    tickets || require("../tickets/service").tickets();
   const chatbotReports = () =>
     (chatbotReport ||=
       require("../services/chatbotReportService").createChatbotReport({
@@ -934,6 +937,74 @@ function createAdminBackend(
     await reactionRoleService().remove(guildOf(guildId), id);
     return getReactionRoles(guildId);
   }
+  // ---- Phiếu --------------------------------------------------------------------------
+  function getTickets(guildId) {
+    const guild = guildOf(guildId);
+    const { store } = ticketService();
+    const { LIMITS, STATUS } = require("../tickets/service");
+    const { color, ...config } = store.config(guild.id);
+    const { categories } = blocks.listGuildChannels(guild, db);
+    return {
+      guild: { id: guild.id, name: guild.name },
+      limits: LIMITS,
+      statuses: STATUS,
+      config: { ...config, color: "#" + color.toString(16).padStart(6, "0") },
+      counts: store.counts(guild.id),
+      channels: composeChannels(guild),
+      categories: [...categories]
+        .sort((a, b) => a.position - b.position)
+        .map(({ id, name }) => ({ id, name })),
+      roles: assignableRoles(guild).map(({ id, name, color }) => ({
+        id,
+        name,
+        color,
+      })),
+      emojis: serverEmojis(guild),
+    };
+  }
+  async function setTickets(guildId, input) {
+    const { warnings } = await ticketService().save(guildOf(guildId), input);
+    return { ...getTickets(guildId), warnings };
+  }
+  async function listTickets(guildId, { status, before } = {}) {
+    const guild = guildOf(guildId);
+    const { STATUS, nameOf } = require("../tickets/service");
+    const PAGE = 20;
+    const rows = ticketService().store.list(guild.id, {
+      status: Object.hasOwn(STATUS, status || "") ? status : null,
+      before: Math.trunc(Number(before)) || null,
+      limit: PAGE + 1,
+    });
+    const shown = rows.slice(0, PAGE);
+    const ids = shown.flatMap((row) => [
+      row.user_id,
+      row.closed_by,
+      row.deleted_by,
+    ]);
+    const people = {};
+    await Promise.all(
+      [...new Set(ids)].filter(Boolean).map(async (id) => {
+        people[id] = await lookupUser(guild, id).catch(() => null);
+      }),
+    );
+    return {
+      people,
+      rows: shown.map((row) => ({
+        seq: row.seq,
+        name: nameOf(row),
+        status: row.status,
+        userId: row.user_id,
+        channelId: row.status === "deleted" ? null : row.channel_id,
+        createdAt: row.created_at,
+        closedAt: row.closed_at,
+        closedBy: row.closed_by,
+        deleteAt: row.delete_at,
+        deletedAt: row.deleted_at,
+        deletedBy: row.deleted_by,
+      })),
+      more: rows.length > PAGE,
+    };
+  }
   // ---- Thành viên mới (xác minh, trả role) ------------------------------------------
   function getNewcomers(guildId) {
     const guild = guildOf(guildId);
@@ -1616,6 +1687,7 @@ function createAdminBackend(
         reactionRoles: reactionRoleService,
         memberGate: memberGateService,
         roleColors: roleColorService,
+        tickets: ticketService,
         chatPoints: chatPointsService,
       },
       { getAutomod, getLogs, lookupUser, getHealthNow },
@@ -1653,6 +1725,9 @@ function createAdminBackend(
     listPointSnapshots,
     getPointSnapshot,
     exportPointSnapshot,
+    getTickets,
+    setTickets,
+    listTickets,
     getNewcomers,
     setNewcomers,
     listNewcomers,
@@ -1717,6 +1792,7 @@ function createAdminBackend(
     chatPoints: chatPointsService,
     reactionRole: reactionRoleService,
     memberGate: memberGateService,
+    tickets: ticketService,
   });
 }
 

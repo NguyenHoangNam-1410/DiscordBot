@@ -27,6 +27,7 @@ async function buildOverview(
     chatPoints,
     memberGate,
     roleColors,
+    tickets,
   },
   { getAutomod, getLogs, lookupUser, getHealthNow },
 ) {
@@ -201,6 +202,27 @@ async function buildOverview(
     if (problem) warn("gate", `Bot không gắn được role xác minh: ${problem}.`);
     const waiting = store.countPending(guild.id);
     if (waiting) warn("gate", `${waiting} người đang chờ duyệt xác minh.`);
+  });
+  part("Phiếu", () => {
+    const { store } = tickets();
+    const config = store.config(guild.id);
+    const { open = 0 } = store.counts(guild.id);
+    feature(
+      "tickets",
+      "Phiếu",
+      config.enabled,
+      config.enabled || open ? `${open} phiếu đang mở` : "Kênh hỗ trợ riêng",
+    );
+    if (!config.enabled) return;
+    if (!config.messageId)
+      warn("tickets", "Tin tạo phiếu đã bị xóa nên không ai tạo phiếu được.");
+    if (!config.roleIds.some((id) => guild.roles.cache.has(id)))
+      warn("tickets", "Role phụ trách phiếu không còn.");
+    for (const [id, name] of [
+      [config.openCategoryId, "Danh mục phiếu"],
+      [config.closedCategoryId, "Danh mục phiếu đã đóng"],
+    ])
+      if (!guild.channels.cache.has(id)) warn("tickets", `${name} không còn.`);
   });
   part("Điểm chat", () => {
     const { mode, rewards } = chatPoints().store.config(guild.id);

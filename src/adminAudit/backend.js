@@ -20,6 +20,7 @@ function withAudit(
     chatPoints,
     reactionRole,
     memberGate,
+    tickets,
   },
 ) {
   const { number } = describe;
@@ -151,6 +152,9 @@ function withAudit(
         });
       return result;
     },
+    setTickets: tracked("tickets", "setTickets", (guild) =>
+      describe.ticketRows(guild, tickets().store.config(guild.id)),
+    ),
     setNewcomers: tracked("gate", "setNewcomers", (guild) => {
       const { store } = memberGate();
       return describe.memberGateRows(guild, {
