@@ -40,19 +40,16 @@ window.AdminTickets = (kit) => {
   }
 
   // ---- Cài đặt -----------------------------------------------------------------
-  function toggle(label, key) {
-    const wrap = el("label", "bo-toggle");
-    const input = el("input");
-    input.type = "checkbox";
-    input.checked = draft[key];
-    input.disabled = busy;
-    input.addEventListener("change", () => {
-      draft[key] = input.checked;
-      render();
-    });
-    wrap.append(input, el("span", "", label));
-    return wrap;
-  }
+  const toggle = (label, key) =>
+    kit.switchRow(
+      label,
+      draft[key],
+      (on) => {
+        draft[key] = on;
+        render();
+      },
+      busy,
+    );
   function textField(label, tag, key) {
     const input = el(tag, tag === "input" ? "ga-input" : "am-words");
     input.setAttribute("aria-label", label);

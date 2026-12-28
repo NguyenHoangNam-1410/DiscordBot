@@ -277,15 +277,12 @@ window.AdminRoleColors = (kit) => {
           `Đang áp màu ${number(data.job.done)}/${number(data.job.total)} role…`,
         ),
       );
-    const auto = el("label", "bo-toggle");
-    const box = el("input");
-    box.type = "checkbox";
-    box.checked = data.auto;
-    box.disabled = busy;
-    box.addEventListener("change", () =>
-      send({ action: "auto", on: box.checked }, "Đã lưu thành công"),
+    const auto = kit.switchRow(
+      "Tự áp lại màu khi có lại ưu đãi",
+      data.auto,
+      (on) => send({ action: "auto", on }, "Đã lưu thành công"),
+      busy,
     );
-    auto.append(box, el("span", "", "Tự áp lại màu khi có lại ưu đãi"));
     const form = el("form", "rc-save");
     const input = el("input", "st-select rc-note");
     input.placeholder = "Ghi chú (không bắt buộc)";

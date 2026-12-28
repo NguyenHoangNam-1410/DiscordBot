@@ -859,18 +859,11 @@ window.AdminBooster = (kit) => {
     if (hint) wrap.append(el("span", "bo-hint", hint));
     return wrap;
   }
-  function toggle(label, get, setValue) {
-    const wrap = el("label", "bo-toggle");
-    const input = el("input");
-    input.type = "checkbox";
-    input.checked = get();
-    input.addEventListener("change", () => {
-      setValue(input.checked);
+  const toggle = (label, get, setValue) =>
+    kit.switchRow(label, get(), (on) => {
+      setValue(on);
       renderConfig();
     });
-    wrap.append(input, el("span", "", label));
-    return wrap;
-  }
   function channelSelect(value, onPick, empty) {
     const select = el("select", "st-select");
     const none = el("option", "", empty);

@@ -62,19 +62,16 @@ window.AdminNewcomers = (kit) => {
   }
 
   // ---- Cài đặt -----------------------------------------------------------------
-  function toggle(label, get, set) {
-    const wrap = el("label", "bo-toggle");
-    const input = el("input");
-    input.type = "checkbox";
-    input.checked = get();
-    input.disabled = busy;
-    input.addEventListener("change", () => {
-      set(input.checked);
-      render();
-    });
-    wrap.append(input, el("span", "", label));
-    return wrap;
-  }
+  const toggle = (label, get, set) =>
+    kit.switchRow(
+      label,
+      get(),
+      (on) => {
+        set(on);
+        render();
+      },
+      busy,
+    );
   function numberField(label, key, hint) {
     const input = el("input", "st-select bo-number");
     const [min, max] = data.limits[key];

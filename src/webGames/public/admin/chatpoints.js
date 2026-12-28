@@ -406,10 +406,15 @@ window.AdminChatPoints = (kit) => {
       "Cộng vào cùng tổng điểm. Chỉ tính khi kênh có từ 2 người không tắt loa; không tính bot và kênh AFK. Kênh và role loại trừ áp dụng cho cả voice.",
     );
     box.append(
-      check("Cộng điểm khi ngồi voice", voice.enabled, false, (on) => {
-        voice.enabled = on;
-        render();
-      }),
+      kit.switchRow(
+        "Cộng điểm khi ngồi voice",
+        voice.enabled,
+        (on) => {
+          voice.enabled = on;
+          render();
+        },
+        busy,
+      ),
     );
     if (voice.enabled) {
       const form = el("div", "cp-form");
@@ -441,10 +446,15 @@ window.AdminChatPoints = (kit) => {
           ),
           "Bot không biết ai đang nói nên trần này là cách chính để hạn chế treo máy. Tính lại lúc 0 giờ.",
         ),
-        check("Tính cả người tắt mic", voice.countMuted, false, (on) => {
-          voice.countMuted = on;
-          render();
-        }),
+        kit.switchRow(
+          "Tính cả người tắt mic",
+          voice.countMuted,
+          (on) => {
+            voice.countMuted = on;
+            render();
+          },
+          busy,
+        ),
       );
       box.append(form);
     }
@@ -901,10 +911,15 @@ window.AdminChatPoints = (kit) => {
       "Gửi khi thành viên vừa chat đủ điểm và nhận được role. Người đã đủ điểm từ trước chỉ nhận role, không có tin; Đồng bộ role cũng không gửi tin.",
     );
     box.append(
-      check("Gửi tin khi lên mốc", levelUp.enabled, false, (on) => {
-        levelUp.enabled = on;
-        render();
-      }),
+      kit.switchRow(
+        "Gửi tin khi lên mốc",
+        levelUp.enabled,
+        (on) => {
+          levelUp.enabled = on;
+          render();
+        },
+        busy,
+      ),
     );
     if (!levelUp.enabled) return box;
     const area = el("textarea", "am-words");
