@@ -1023,7 +1023,9 @@ function createAdminBackend(
       config: {
         verify: { ...verify, color: "#" + color.toString(16).padStart(6, "0") },
         sticky: service.store.config(guild.id, "sticky"),
+        dm: service.store.config(guild.id, "dm"),
       },
+      dmPausedUntil: service.dmPausedUntil(guild.id),
       messageId,
       saved: service.store.countSticky(guild.id),
       pending: service.store.countPending(guild.id),
@@ -1045,6 +1047,9 @@ function createAdminBackend(
       input,
     );
     return { ...getNewcomers(guildId), warnings };
+  }
+  async function testNewcomerDm(guildId, userId, message) {
+    await memberGateService().testDm(guildOf(guildId), userId, message);
   }
   async function listNewcomers(guildId, { q, offset } = {}) {
     const skip = Math.min(
@@ -1732,6 +1737,7 @@ function createAdminBackend(
     setNewcomers,
     listNewcomers,
     getNewcomerAccess,
+    testNewcomerDm,
     newcomerAction,
     getNewcomerLog,
     getReactionRoles,

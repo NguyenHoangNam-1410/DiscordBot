@@ -22,6 +22,12 @@ const DEFAULTS = Object.freeze({
     kickHours: 0,
     kickSince: null, // chỉ tính giờ auto-kick từ lúc bật, không kick ngay người đã vào trước đó
   }),
+  // DM dẫn người mới tới tin xác minh. {user}, {server} được thay lúc gửi.
+  dm: Object.freeze({
+    enabled: false,
+    message:
+      "Chào {user}, chào mừng bạn đến với **{server}**!\nĐể vào server, bạn bấm nút bên dưới để đến kênh xác minh, rồi bấm **Xác minh** và nhập mã trong ảnh.",
+  }),
 });
 
 function createMemberGateStore(db) {

@@ -768,6 +768,13 @@ function createAdminConsole({
       );
       return true;
     }
+    if (route === "/newcomers/dm-test" && req.method === "POST") {
+      const { guildId, userId } = await session(req, cookieValue);
+      const { message } = await body(req, MAX_BODY);
+      await backend.testNewcomerDm(guildId, userId, message);
+      json(res, 200, { ok: true });
+      return true;
+    }
     if (route === "/newcomers/action" && req.method === "POST") {
       const current = await session(req, cookieValue);
       const { userId, action } = await body(req, MAX_BODY);

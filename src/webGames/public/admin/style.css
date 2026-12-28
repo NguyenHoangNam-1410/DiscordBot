@@ -4589,6 +4589,9 @@ select.st-select {
   font-size: var(--fs-md);
   font-weight: 600;
 }
+.nc-link {
+  background: var(--dc-button-done);
+}
 .nc-search {
   width: 100%;
   max-width: 320px;

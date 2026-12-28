@@ -319,7 +319,7 @@ function panelRows(guild, panel) {
   ];
 }
 
-function memberGateRows(guild, { sticky, verify }) {
+function memberGateRows(guild, { sticky, verify, dm }) {
   const { channel, role, roles } = namesOf(guild);
   return [
     ["verify.enabled", "Xác minh", onOff(verify.enabled)],
@@ -345,6 +345,8 @@ function memberGateRows(guild, { sticky, verify }) {
       "Xác minh · Kick sau (giờ)",
       verify.kickHours ? number(verify.kickHours) : "Tắt",
     ],
+    ["dm.enabled", "DM người mới", onOff(dm.enabled)],
+    ["dm.message", "DM người mới · Nội dung", dm.message],
     ["sticky.enabled", "Trả role khi quay lại", onOff(sticky.enabled)],
     ["sticky.verified", "Trả cả role xác minh", onOff(sticky.keepVerified)],
     ["sticky.excluded", "Role không trả", roles(sticky.excluded)],

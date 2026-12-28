@@ -242,6 +242,105 @@ window.AdminNewcomers = (kit) => {
     group.append(grid);
     return group;
   }
+  // ---- DM dẫn tới tin xác minh ----
+  function dmPreview() {
+    const box = el("section", "ga-preview");
+    box.id = "nc-dm-preview";
+    const values = { user: "@Người mới", server: data.guild.name };
+    const message = draft.dm.message.replace(
+      /\{(user|server)\}/g,
+      (_, key) => values[key],
+    );
+    box.append(
+      el("div", "ga-preview-label", "Xem trước"),
+      compose.text(data).rich(message.trim() || "Nội dung DM"),
+      el("span", "nc-button nc-link", "Đến kênh xác minh"),
+    );
+    return box;
+  }
+  async function testDm(node) {
+    node.disabled = true;
+    try {
+      await api("/newcomers/dm-test", {
+        method: "POST",
+        body: JSON.stringify({ message: draft.dm.message }),
+      });
+      status("Đã gửi, xem DM của bạn", "ok");
+    } catch (error) {
+      status(error.message, "error");
+    }
+    node.disabled = false;
+  }
+  function dmGroup() {
+    const { dm } = draft;
+    const group = el("fieldset", "bo-group");
+    group.append(
+      el("legend", "", "DM cho người mới"),
+      el(
+        "p",
+        "muted",
+        "Khoảng 1 phút sau khi vào server, ai chưa bấm xác minh sẽ nhận DM có nút dẫn thẳng tới tin xác minh. Người chặn DM sẽ không nhận được.",
+      ),
+      toggle(
+        "Bật gửi DM",
+        () => dm.enabled,
+        (value) => (dm.enabled = value),
+      ),
+    );
+    if (!dm.enabled) return group;
+    if (!draft.verify.enabled)
+      group.append(el("p", "warn", "Chỉ gửi khi xác minh đang bật."));
+    if (data.dmPausedUntil)
+      group.append(
+        el(
+          "p",
+          "warn",
+          `Tạm ngừng gửi tới ${timeOf(data.dmPausedUntil)} vì có nhiều người vào cùng lúc hoặc Discord đang hạn chế.`,
+        ),
+      );
+    const input = el("textarea", "am-words");
+    input.setAttribute("aria-label", "Nội dung DM");
+    const tokens = el("div", "chips");
+    for (const [token, tip] of [
+      ["{user}", "Người mới"],
+      ["{server}", "Tên server"],
+    ]) {
+      const chip = button(token, "chip", () =>
+        compose.insertText(input, token),
+      );
+      chip.title = tip;
+      tokens.append(chip);
+    }
+    const form = el("div", "nc-form");
+    form.append(
+      field("Nội dung", [
+        counted(input, data.limits.message, {
+          value: dm.message,
+          disabled: busy,
+          onInput(value) {
+            dm.message = value;
+            refresh();
+          },
+        }),
+        tokens,
+        ...(data.emojis.length
+          ? [
+              compose.emojiPanel(data.emojis, (code) =>
+                compose.insertText(input, code),
+              ),
+            ]
+          : []),
+      ]),
+    );
+    const test = button("Gửi thử cho tôi", "ghost small bo-test", () =>
+      testDm(test),
+    );
+    form.append(test);
+    const grid = el("div", "ga-grid");
+    grid.append(form, dmPreview());
+    group.append(grid);
+    return group;
+  }
   function stickyGroup() {
     const { sticky } = draft;
     const group = el("fieldset", "bo-group");
@@ -324,6 +423,7 @@ window.AdminNewcomers = (kit) => {
   }
   function refresh() {
     $("nc-preview")?.replaceWith(preview());
+    $("nc-dm-preview")?.replaceWith(dmPreview());
     if (!bar) return;
     bar.box.hidden = !dirty();
     bar.undo.disabled = bar.submit.disabled = busy;
@@ -748,7 +848,7 @@ window.AdminNewcomers = (kit) => {
     if (query.view === "people") panel.append(peopleCard());
     else if (query.view === "log") panel.append(logCard());
     else if (query.view === "access") panel.append(accessCard());
-    else panel.append(verifyGroup(), stickyGroup());
+    else panel.append(verifyGroup(), dmGroup(), stickyGroup());
     body.append(tabs(), panel, saveBar());
     refresh();
     if (query.view === "people" && data.config.verify.roleId)
