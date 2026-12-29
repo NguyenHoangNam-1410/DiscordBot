@@ -1121,7 +1121,8 @@ span + .ui-icon {
     flex-direction: column;
     gap: var(--space-2);
     margin: var(--space-16) 0 var(--space-16) var(--space-16);
-    padding: var(--space-10);
+    padding: var(--space-10) var(--space-10) 0;
+    scroll-padding-bottom: calc(var(--space-28) + var(--space-32));
     max-height: calc(
       100vh - var(--header-h) - 33px
     ); /* 32px lề + 1px viền thanh trên */
@@ -1149,9 +1150,25 @@ span + .ui-icon {
   .nav-item > span {
     flex: 1;
   }
+  /* Ghim ở đáy menu: các mục cuộn phía sau, nút luôn thấy. */
   .nav-logout {
-    width: 100%;
-    margin-top: var(--space-16);
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    flex: none;
+    min-height: 48px;
+    margin: var(--space-8) calc(-1 * var(--space-10)) 0;
+    padding: 0 calc(var(--space-10) + var(--space-12));
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--panel);
+  }
+  .nav-logout:not(.soon):hover {
+    background: linear-gradient(var(--danger-soft), var(--danger-soft))
+      var(--panel);
+  }
+  .nav-logout:focus-visible {
+    outline-offset: -3px;
   }
   .nav-item.active::before {
     content: "";

@@ -1,6 +1,6 @@
 "use strict";
 
-// Trang Lịch sử chỉnh sửa (chỉ đọc). app.js gọi window.AdminAudit(kit).
+// Trang Lịch sử cấu hình (chỉ đọc). app.js gọi window.AdminAudit(kit).
 window.AdminAudit = (kit) => {
   const { $, el, api, status, ui } = kit;
   const RANGES = [
@@ -144,7 +144,7 @@ window.AdminAudit = (kit) => {
     );
     const intro = el("div", "intro");
     intro.append(
-      el("h2", "", "Lịch sử chỉnh sửa"),
+      el("h2", "", "Lịch sử cấu hình"),
       el(
         "p",
         "muted",

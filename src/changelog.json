@@ -1,5 +1,28 @@
 [
   {
+    "id": "3e1253ad-3662-45e8-b53a-a5a1863a82f8",
+    "updatedAt": "2026-12-29T10:21:03.260Z",
+    "auditedAt": "2026-12-29T10:21:03.260Z",
+    "title": "Nút Đăng xuất luôn hiện trên trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Nút Đăng xuất ghim ở đáy menu bên trái, không phải cuộn xuống cuối mới thấy."
+    ]
+  },
+  {
+    "id": "9dfbfe41-8a1b-47a0-8882-a81d6ee7dcd0",
+    "updatedAt": "2026-12-29T10:20:15.125Z",
+    "auditedAt": "2026-12-29T10:20:15.125Z",
+    "title": "Sắp lại menu trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Menu bên trái chia thành 4 nhóm: Quản lý thành viên, Cộng đồng, Cài đặt bot, Theo dõi.",
+      "Đổi tên Nhật ký thành Nhật ký server, Lịch sử chỉnh sửa thành Lịch sử cấu hình."
+    ]
+  },
+  {
     "id": "1f07026e-57dd-4652-af30-c3545f963d33",
     "updatedAt": "2026-12-29T10:09:41.213Z",
     "auditedAt": "2026-12-29T10:09:41.213Z",

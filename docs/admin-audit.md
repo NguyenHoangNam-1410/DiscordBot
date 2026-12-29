@@ -1,4 +1,4 @@
-# Lịch sử chỉnh sửa
+# Lịch sử cấu hình
 
 Trang `/admin/history` ghi ai đã đổi gì, lúc nào, từ đâu (web hay lệnh Discord), kèm giá trị trước và sau.
 

@@ -116,7 +116,7 @@ async function buildOverview(
     if (on.length && view.missing.length)
       warn("automod", `Automod thiếu quyền: ${view.missing.join(", ")}.`);
   });
-  part("Nhật ký", () => {
+  part("Nhật ký server", () => {
     const { config, channels } = getLogs(guild.id);
     const saved = require("../serverLog/store")
       .serverLogStore()
@@ -125,7 +125,7 @@ async function buildOverview(
     const on = types.filter((type) => config[type].enabled);
     feature(
       "logs",
-      "Nhật ký",
+      "Nhật ký server",
       on.length,
       on.length
         ? on.map((type) => LOG_NAMES[type]).join(", ")

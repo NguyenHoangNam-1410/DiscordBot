@@ -1542,10 +1542,10 @@
     },
     mod: { path: "moderation", label: "Kiểm duyệt", panel: "mod-panel" },
     automod: { path: "automod", label: "Automod", panel: "automod-panel" },
-    logs: { path: "logs", label: "Nhật ký", panel: "log-panel" },
+    logs: { path: "logs", label: "Nhật ký server", panel: "log-panel" },
     audit: {
       path: "history",
-      label: "Lịch sử chỉnh sửa",
+      label: "Lịch sử cấu hình",
       panel: "audit-panel",
     },
     announce: { path: "announce", label: "Thông báo", panel: "announce-panel" },
@@ -2112,6 +2112,8 @@
       // Chỉ có quyền giveaway: ẩn các mục quản trị khác.
       for (const link of document.querySelectorAll("[data-tab]"))
         link.hidden = limited && link.dataset.tab !== "giveaway";
+      for (const label of document.querySelectorAll(".nav-label"))
+        label.hidden = limited;
       if (session.guild) {
         setGuild(session.guild);
         showIcon(session.guild.icon);
