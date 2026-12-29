@@ -139,6 +139,34 @@ function createReactionRoles({
       items,
     };
   }
+  // Bản nháp được phép còn thiếu; đủ điều kiện hay chưa thì kiểm tra lúc đăng.
+  function normalizeDraft(guild, input) {
+    if (!input || typeof input !== "object" || !MODES.includes(input.mode))
+      throw fail("Dữ liệu reaction role không hợp lệ.");
+    const title = String(input.title ?? "");
+    if (title.length > LIMITS.title)
+      throw fail(`Tiêu đề tối đa ${LIMITS.title} ký tự.`);
+    const description = String(input.description ?? "");
+    if (description.length > LIMITS.description)
+      throw fail(`Mô tả tối đa ${LIMITS.description} ký tự.`);
+    const rows = Array.isArray(input.items) ? input.items : [];
+    if (rows.length > LIMITS.items)
+      throw fail(`Mỗi bảng tối đa ${LIMITS.items} emoji.`);
+    const channelId = String(input.channelId || "");
+    return {
+      title,
+      description,
+      color: parseColor(input.color, DEFAULT_COLOR),
+      mode: input.mode,
+      channelId: guild.channels.cache.has(channelId) ? channelId : "",
+      items: rows.map((row) => ({
+        emoji: String(row?.emoji ?? "")
+          .trim()
+          .slice(0, 64),
+        roleId: /^\d{17,20}$/.test(row?.roleId) ? String(row.roleId) : null,
+      })),
+    };
+  }
   async function exclusive(guild, fn) {
     if (busy.has(guild.id))
       throw fail("Đang lưu một bảng khác. Chờ vài giây rồi thử lại.", 409);
@@ -154,21 +182,43 @@ function createReactionRoles({
   const discordError = (error) =>
     fail(`Discord không nhận thao tác: ${error.message}`, 502);
 
+  // Bảng cần sửa (null = bảng mới, còn chỗ để tạo).
+  function existing(guild, id) {
+    const old = id == null ? null : store.get(guild.id, id);
+    if (id != null && !old) throw fail("Không tìm thấy bảng này.", 404);
+    if (!old && store.list(guild.id).length >= LIMITS.panels)
+      throw fail(`Mỗi server tối đa ${LIMITS.panels} bảng, tính cả nháp.`);
+    return old;
+  }
+  // Không gửi mục banner = giữ ảnh đang có; null = gỡ ảnh.
+  function nextBanner(input, old) {
+    if (input.banner !== undefined) return parseBanner(input.banner);
+    return old?.banner ? store.banner(old.id) : null;
+  }
+  // Lưu nháp: chỉ ghi database, không đụng tới Discord.
+  function saveDraft(guild, input, id = null) {
+    return exclusive(guild, async () => {
+      const old = existing(guild, id);
+      if (old?.messageId && guild.channels.cache.has(old.channelId))
+        throw fail("Bảng này đang dùng trên Discord nên không lưu nháp được.");
+      const panel = store.save({
+        ...normalizeDraft(guild, input),
+        banner: nextBanner(input, old),
+        guildId: guild.id,
+        id: old?.id,
+        messageId: null,
+        draft: true,
+      });
+      return { panel, warnings: [] };
+    });
+  }
+
   // id = null: bảng mới. Tin cũ đã bị xóa thì đăng lại vào kênh đang chọn.
   function save(guild, input, id = null) {
     return exclusive(guild, async () => {
-      const old = id == null ? null : store.get(guild.id, id);
-      if (id != null && !old) throw fail("Không tìm thấy bảng này.", 404);
-      if (!old && store.list(guild.id).length >= LIMITS.panels)
-        throw fail(`Mỗi server tối đa ${LIMITS.panels} bảng.`);
+      const old = existing(guild, id);
       const panel = { ...normalize(guild, input), guildId: guild.id };
-      // Không gửi mục banner = giữ ảnh đang có; null = gỡ ảnh.
-      panel.banner =
-        input.banner === undefined
-          ? old?.banner
-            ? store.banner(old.id)
-            : null
-          : parseBanner(input.banner);
+      panel.banner = nextBanner(input, old);
       if (
         !guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageRoles)
       )
@@ -413,7 +463,7 @@ function createReactionRoles({
     });
     safe(Events.ChannelDelete, (channel) => store.channelGone(channel.id));
   }
-  return { attach, store, save, remove, onReaction };
+  return { attach, store, save, saveDraft, remove, onReaction };
 }
 
 let shared = null;

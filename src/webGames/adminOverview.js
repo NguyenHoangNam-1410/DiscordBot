@@ -158,7 +158,10 @@ async function buildOverview(
     if (!role) warn("mod", "Chưa có role mute nên lệnh mute chưa dùng được.");
   });
   part("Reaction role", () => {
-    const panels = reactionRoles().store.list(guild.id);
+    // Bản nháp chưa đăng thì không tính là mất tin.
+    const panels = reactionRoles()
+      .store.list(guild.id)
+      .filter((panel) => !panel.draft);
     const live = panels.filter(
       (panel) => panel.messageId && guild.channels.cache.has(panel.channelId),
     ).length;

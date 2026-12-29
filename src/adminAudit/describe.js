@@ -301,7 +301,7 @@ function panelRows(guild, panel) {
   return [
     ["title", "Tiêu đề", panel.title],
     ["description", "Nội dung", panel.description],
-    ["channel", "Kênh", channel(panel.channelId)],
+    ["channel", "Kênh", panel.channelId ? channel(panel.channelId) : null],
     ["banner", "Banner", panel.banner ? `Ảnh ${panel.banner.hash}` : null],
     ["color", "Màu", "#" + Number(panel.color).toString(16).padStart(6, "0")],
     [
@@ -312,10 +312,13 @@ function panelRows(guild, panel) {
     [
       "items",
       "Role",
-      panel.items.map((item) => ({
-        id: `${item.emoji}:${item.roleId}`,
-        text: `${item.emoji} ${role(item.roleId)}`,
-      })),
+      // Bản nháp có thể còn dòng trống hoặc thiếu một nửa.
+      panel.items
+        .filter((item) => item.emoji || item.roleId)
+        .map((item) => ({
+          id: `${item.emoji}:${item.roleId}`,
+          text: `${item.emoji || "?"} ${item.roleId ? role(item.roleId) : "chưa chọn role"}`,
+        })),
     ],
   ];
 }

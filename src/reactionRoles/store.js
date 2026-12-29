@@ -1,7 +1,8 @@
 "use strict";
 
 // Bảng reaction role: mỗi bảng là một tin của bot kèm danh sách emoji → role.
-// message_id NULL = tin đã bị xóa trên Discord, có thể đăng lại từ admin web.
+// message_id NULL = tin đã bị xóa trên Discord, có thể đăng lại từ admin web; hoặc bản nháp
+// (draft = 1) chưa đăng, có thể còn thiếu tiêu đề, kênh ("") hay role.
 function createReactionRoleStore(db, { now = Date.now } = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS reaction_role_panels (
@@ -26,6 +27,15 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
       data BLOB NOT NULL
     );
   `);
+  if (
+    !db
+      .prepare("PRAGMA table_info(reaction_role_panels)")
+      .all()
+      .some((column) => column.name === "draft")
+  )
+    db.exec(
+      "ALTER TABLE reaction_role_panels ADD COLUMN draft INTEGER NOT NULL DEFAULT 0",
+    );
   // Chỉ kèm loại và mã ảnh; dữ liệu ảnh đọc riêng bằng banner() để không nằm trong bộ nhớ.
   const SELECT = `SELECT p.*, b.type AS banner_type, b.hash AS banner_hash
     FROM reaction_role_panels p LEFT JOIN reaction_role_banners b ON b.panel_id=p.id`;
@@ -40,6 +50,7 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
       color: row.color,
       mode: row.mode,
       items: JSON.parse(row.items),
+      draft: Boolean(row.draft),
       banner: row.banner_hash
         ? { type: row.banner_type, hash: row.banner_hash }
         : null,
@@ -82,6 +93,7 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
         panel.color,
         panel.mode,
         JSON.stringify(panel.items),
+        panel.draft ? 1 : 0,
         now(),
       ];
       let id = panel.id;
@@ -90,15 +102,15 @@ function createReactionRoleStore(db, { now = Date.now } = {}) {
         if (old?.messageId) byMessage.delete(old.messageId);
         db.prepare(
           `UPDATE reaction_role_panels SET channel_id=?,message_id=?,title=?,description=?,
-          color=?,mode=?,items=?,updated_at=? WHERE guild_id=? AND id=?`,
+          color=?,mode=?,items=?,draft=?,updated_at=? WHERE guild_id=? AND id=?`,
         ).run(...values, panel.guildId, id);
       } else
         id = Number(
           db
             .prepare(
               `INSERT INTO reaction_role_panels
-              (channel_id,message_id,title,description,color,mode,items,updated_at,guild_id,created_at)
-              VALUES(?,?,?,?,?,?,?,?,?,?)`,
+              (channel_id,message_id,title,description,color,mode,items,draft,updated_at,guild_id,created_at)
+              VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
             )
             .run(...values, panel.guildId, now()).lastInsertRowid,
         );

@@ -146,8 +146,18 @@ function withAudit(
         describe.panelRows(guild, before),
         describe.panelRows(guild, panel),
       );
-      if (changes.length)
-        record(guildId, userId, "rr", before ? "sửa" : "tạo bảng", {
+      const published = Boolean(before?.draft && !panel?.draft);
+      const action = panel?.draft
+        ? before?.draft
+          ? "sửa nháp"
+          : "lưu nháp"
+        : published
+          ? "đăng bảng từ nháp"
+          : before
+            ? "sửa"
+            : "tạo bảng";
+      if (changes.length || published)
+        record(guildId, userId, "rr", action, {
           target: panel?.title,
           changes,
         });
@@ -184,7 +194,7 @@ function withAudit(
         .store.list(guild.id)
         .find((item) => item.id === Number(id));
       const result = await backend.removeReactionRole(guildId, id);
-      record(guildId, userId, "rr", "xóa bảng", {
+      record(guildId, userId, "rr", panel?.draft ? "xóa nháp" : "xóa bảng", {
         target: panel?.title,
         changes: diffRows(describe.panelRows(guild, panel), []),
       });
