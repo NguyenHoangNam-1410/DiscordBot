@@ -91,7 +91,7 @@ window.AdminTickets = (kit) => {
     });
   }
   function roleField() {
-    const chips = el("div", "chips");
+    const chips = kit.chipRow("tk-roles");
     for (const id of draft.roleIds)
       chips.append(
         roleChip(

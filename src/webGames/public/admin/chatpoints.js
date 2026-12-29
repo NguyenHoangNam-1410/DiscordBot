@@ -680,7 +680,7 @@ window.AdminChatPoints = (kit) => {
       "Không tính điểm",
       "Tin nhắn và thời gian voice ở những nơi này, hoặc của người có role này, không được cộng điểm.",
     );
-    const chips = el("div", "chips");
+    const chips = kit.chipRow("cp-roles");
     for (const id of draft.noRoles)
       chips.append(
         roleChip(roleById(id), "role", !busy, () => {

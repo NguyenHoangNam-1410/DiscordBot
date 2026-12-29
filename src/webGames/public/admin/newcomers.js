@@ -370,7 +370,7 @@ window.AdminNewcomers = (kit) => {
           "Khi xác minh đang bật, các role khác cũng chờ tới lúc xác minh xong mới trả.",
         ),
       );
-    const chips = el("div", "chips");
+    const chips = kit.chipRow("nc-excluded");
     for (const id of sticky.excluded)
       chips.append(
         roleChip(roleById(id), "role", !busy, () => {

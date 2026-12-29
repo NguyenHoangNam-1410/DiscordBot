@@ -585,7 +585,7 @@ window.AdminGameConfig = (kit) => {
     scope.disabled = !embed.auto;
     box.append(line("Phạm vi", scope));
     const places = embedPlaces();
-    const chips = el("div", "chips");
+    const chips = kit.chipRow("embed-channels");
     for (const id of embed.channels) {
       const item = places.find((place) => place.id === id);
       if (item)

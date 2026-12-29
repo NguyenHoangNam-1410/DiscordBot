@@ -466,6 +466,89 @@
     }
     return chip;
   }
+  // Dòng chip của ô chọn nhiều: luôn một dòng, phần tràn gom vào nút "+n" mở danh sách đầy đủ.
+  // Dùng như một div thường: append các roleChip vào. key: tên riêng của ô trên trang.
+  const chipWidths = new ResizeObserver((entries) => {
+    for (const { target } of entries) target.fitChips();
+  });
+  let chipReopen = null; // bỏ một mục trong danh sách thì vẽ lại xong mở tiếp
+  function chipRow(key) {
+    const row = el("div", "chips chip-row");
+    const more = el("button", "role-chip plain chip-more");
+    more.type = "button";
+    const pop = el("div", "chip-pop");
+    pop.popover = "auto";
+    pop.tabIndex = -1;
+    pop.setAttribute("role", "dialog");
+    more.popoverTargetElement = pop;
+    let width = 0;
+    let chips = [];
+    row.fitChips = () => {
+      if (!row.clientWidth || row.clientWidth === width) return;
+      width = row.clientWidth;
+      if (pop.matches(":popover-open")) pop.hidePopover();
+      more.remove();
+      pop.remove();
+      chips = [...row.children];
+      for (const chip of chips) chip.hidden = false;
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      // Đo bề rộng thật, không để chip bị bóp lại.
+      row.classList.add("measuring");
+      const sizes = chips.map((chip) => chip.offsetWidth + gap);
+      more.textContent = `+${chips.length}`;
+      row.append(more);
+      const moreWidth = more.offsetWidth + gap;
+      more.remove();
+      row.classList.remove("measuring");
+      const total = sizes.reduce((sum, size) => sum + size, 0);
+      if (total <= width + gap) return;
+      let shown = 0;
+      let used = moreWidth;
+      while (used + sizes[shown] <= width + gap) used += sizes[shown++];
+      shown = Math.max(1, shown);
+      // Một mục quá dài thì tự cắt chữ, không cần danh sách.
+      if (shown >= chips.length) return;
+      chips.forEach((chip, index) => (chip.hidden = index >= shown));
+      more.textContent = `+${chips.length - shown}`;
+      more.setAttribute("aria-label", `Xem tất cả ${chips.length} mục`);
+      pop.setAttribute("aria-label", `Tất cả ${chips.length} mục`);
+      row.append(more, pop);
+      if (chipReopen === key) {
+        chipReopen = null;
+        pop.showPopover();
+        pop.focus();
+      }
+    };
+    pop.addEventListener("beforetoggle", (event) => {
+      if (event.newState !== "open") return;
+      pop.replaceChildren(
+        ...chips.map((chip) => {
+          const copy = chip.cloneNode(true);
+          copy.hidden = false;
+          copy.querySelector(".remove")?.addEventListener("click", () => {
+            chipReopen = key;
+            chip.querySelector(".remove").click();
+            // Không vẽ lại ngay thì thôi, tránh tự mở ở lần sau.
+            setTimeout(() => (chipReopen = null), 500);
+          });
+          return copy;
+        }),
+      );
+      // Mở phía dưới nút, hết chỗ thì mở lên trên.
+      const at = more.getBoundingClientRect();
+      const page = document.documentElement;
+      const wide = Math.min(320, page.clientWidth - 24);
+      const left = Math.min(at.left, page.clientWidth - wide - 12);
+      pop.style.left = `${Math.max(12, left)}px`;
+      const up = page.clientHeight - at.bottom < 300 && at.top > 300;
+      pop.style.top = up ? "auto" : `${at.bottom + scrollY + 6}px`;
+      pop.style.bottom = up
+        ? `${page.clientHeight - at.top - scrollY + 6}px`
+        : "auto";
+    });
+    chipWidths.observe(row);
+    return row;
+  }
   let pickerFocus = null;
   // options: { roles, taken(role), onChoose(role), placeholder, emptyAll, refocus }
   // refocus: false = chọn xong không tự đưa con trỏ về lại ô tìm.
@@ -613,7 +696,7 @@
     }
     card.append(head);
     if (description) card.append(el("p", "muted", description));
-    const chips = el("div", "chips");
+    const chips = chipRow("perm-" + key);
     const selected = [...permDraft[key]]
       .map((id) => roles.get(id))
       .filter(Boolean)
@@ -977,7 +1060,7 @@
     const head = el("div", "log-row");
     head.append(el("span", "", label));
     wrap.append(head);
-    const chips = el("div", "chips");
+    const chips = chipRow("am-" + label);
     for (const id of list) {
       const item = byId.get(id);
       if (item)
@@ -1301,7 +1384,7 @@
     const head = el("div", "log-row");
     head.append(el("span", "", label));
     wrap.append(head);
-    const chips = el("div", "chips");
+    const chips = chipRow("log-" + key);
     for (const id of logDraft[key]) {
       const item = byId.get(id);
       if (item)
@@ -1673,6 +1756,7 @@
     switchRow,
     rolePicker,
     roleChip,
+    chipRow,
     setGuild,
     guildButton,
     urlState,
