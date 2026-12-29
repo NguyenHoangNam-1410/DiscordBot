@@ -136,7 +136,7 @@ window.AdminAnnounce = (kit) => {
     });
     const nodes = [select];
     if (draft.ping === "roles") {
-      const chips = el("div", "chips");
+      const chips = kit.chipRow("an-ping");
       for (const id of draft.pingRoles)
         if (roleById(id))
           chips.append(

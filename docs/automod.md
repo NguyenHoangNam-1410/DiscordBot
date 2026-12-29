@@ -22,7 +22,7 @@ Mute/kick/ban đi qua service kiểm duyệt với bot là người thực hiệ
 
 Cấu hình cũ một danh sách từ cấm tự chuyển thành luật đầu tiên tên "Từ cấm".
 
-Mỗi lần xử lý ghi vào **Automod log** (mục Nhật ký): quy tắc, người, kênh, từ khớp, số kênh, hành động, kết quả, nội dung.
+Mỗi lần xử lý ghi vào **Automod log** (mục Nhật ký server): quy tắc, người, kênh, từ khớp, số kênh, hành động, kết quả, nội dung.
 
 ## Quyền bot
 

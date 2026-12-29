@@ -244,7 +244,7 @@ window.AdminGiveaway = (kit) => {
     row.append(el("span", "", `${label} (${ids.length}/${LIMITS.roles})`));
     wrap.append(row);
     if (hint) wrap.append(el("p", "muted small-note", hint));
-    const chips = el("div", "chips");
+    const chips = kit.chipRow("ga-" + label);
     for (const id of ids) {
       const role = roleById(id);
       if (role)
@@ -668,7 +668,7 @@ window.AdminGiveaway = (kit) => {
       const head = el("div", "log-row");
       head.append(el("span", "", "Role đề cập"));
       wrap.append(head);
-      const chips = el("div", "chips");
+      const chips = kit.chipRow("ga-mentions");
       for (const id of defaults) {
         const role = roleById(id);
         if (role) chips.append(roleChip(role, "mention", false));

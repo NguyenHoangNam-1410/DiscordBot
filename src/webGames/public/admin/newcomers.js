@@ -370,7 +370,7 @@ window.AdminNewcomers = (kit) => {
           "Khi xác minh đang bật, các role khác cũng chờ tới lúc xác minh xong mới trả.",
         ),
       );
-    const chips = el("div", "chips");
+    const chips = kit.chipRow("nc-excluded");
     for (const id of sticky.excluded)
       chips.append(
         roleChip(roleById(id), "role", !busy, () => {
@@ -692,21 +692,19 @@ window.AdminNewcomers = (kit) => {
     const main = el("div", "au-main");
     main.append(el("p", "au-title", row.title), el("p", "mo-note", row.fix));
     if (row.channels.length) {
-      const chips = el("div", "chips");
-      for (const channel of row.channels) {
-        const chip = el("span", "mo-kind nc-channel-name");
-        chip.append(
-          window.AdminIcon(window.AdminIcon.channel(channel.type)),
-          channel.name,
+      const chips = kit.chipRow("access-" + row.title);
+      for (const channel of row.channels)
+        chips.append(
+          roleChip(
+            {
+              name: channel.name,
+              icon: window.AdminIcon.channel(channel.type),
+            },
+            "kênh",
+            false,
+          ),
         );
-        chips.append(chip);
-      }
-      // Nhiều kênh thì gập lại.
-      if (row.channels.length > 4) {
-        const more = el("details", "au-more");
-        more.append(el("summary", "", `${row.channels.length} kênh`), chips);
-        main.append(more);
-      } else main.append(chips);
+      main.append(chips);
     }
     item.append(window.AdminIcon("triangle-alert", "nc-bad"), main);
     return item;

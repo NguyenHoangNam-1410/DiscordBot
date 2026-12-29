@@ -7,7 +7,7 @@ const SECTIONS = Object.freeze({
   commands: "Cấu hình lệnh",
   mod: "Kiểm duyệt",
   automod: "Automod",
-  logs: "Nhật ký",
+  logs: "Nhật ký server",
   announce: "Thông báo",
   rr: "Reaction role",
   gate: "Thành viên mới",
