@@ -157,8 +157,20 @@ const REPLACE = [
   [/→/g, "->"],
   [/\s+/g, " "],
 ];
-const clean = (text) =>
-  REPLACE.reduce((s, [from, to]) => s.replace(from, to), String(text)).trim();
+// "500x3", "2 X (3+4)": chữ x đứng giữa hai số là dấu nhân.
+const TIMES =
+  /(?<=(?:[\d.)%!°π]|(?<!\p{L})(?:pi|e))\s*)x(?=\s*[\d.(π]|\s+(?:pi|sqrt|cbrt)(?!\p{L}))/giu;
+// Chữ cái đứng riêng là ẩn số, trừ hằng số e, i và hàm N[…].
+const VARIABLE = /(?<!\p{L})(?![ei]|N\s*[[(])\p{L}(?!\p{L})/iu;
+function clean(text) {
+  const plain = REPLACE.reduce(
+    (s, [from, to]) => s.replace(from, to),
+    String(text),
+  ).trim();
+  // Đề còn ẩn khác thì x cũng có thể là ẩn: giữ nguyên, ví dụ 2x(x+1), 5x(y+1).
+  const product = plain.replace(TIMES, "*");
+  return VARIABLE.test(product.replace(/π/g, "")) ? plain : product;
+}
 
 const TOKEN =
   /\s*(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|(_n|[\p{L}∞]+\d*)|(->|==|<=|>=|!=|&&|[-+*/^!%°()[\]{},;=<>|_']))/uy;
