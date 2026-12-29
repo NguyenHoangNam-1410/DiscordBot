@@ -847,6 +847,7 @@ function createAdminConsole({
           userId: current.userId,
           panelId: id ?? result.savedId,
           action: removing ? "delete" : id ? "update" : "create",
+          draft: input?.asDraft === true,
         },
         "admin updated reaction roles",
       );

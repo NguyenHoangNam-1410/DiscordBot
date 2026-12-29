@@ -334,6 +334,51 @@ async function testManage(w) {
   assert.equal(service.store.list(GUILD).length, 0);
 }
 
+async function testDraft(w) {
+  const { guild, service, calls, messages } = w;
+  const before = calls.length;
+  const empty = { mode: "multi", items: [{ emoji: "", roleId: null }] };
+  let { panel } = await service.saveDraft(guild, empty);
+  assert.equal(panel.draft, true);
+  assert.equal(panel.channelId, "");
+  // Sửa tiếp nháp: giữ chữ đang gõ dở, giữ ảnh khi không gửi mục banner.
+  const half = {
+    ...base,
+    title: "Đang soạn ",
+    items: [{ emoji: ":tim:", roleId: null }],
+  };
+  await service.saveDraft(guild, { ...half, banner: PNG }, panel.id);
+  panel = (await service.saveDraft(guild, half, panel.id)).panel;
+  assert.equal(panel.title, "Đang soạn ");
+  assert.deepEqual(panel.items, [{ emoji: ":tim:", roleId: null }]);
+  assert.ok(panel.banner);
+  assert.equal(service.store.list(GUILD).length, 1);
+  assert.equal(calls.length, before, "lưu nháp không gọi Discord");
+  await assert.rejects(
+    service.saveDraft(guild, { ...base, title: "a".repeat(257) }),
+    /Tiêu đề tối đa/,
+  );
+  await assert.rejects(service.saveDraft(guild, base, 999), {
+    httpStatus: 404,
+  });
+  // Thiếu role thì không đăng được, nháp vẫn còn nguyên.
+  await assert.rejects(service.save(guild, half, panel.id), /chưa chọn role/);
+  assert.equal(service.store.get(GUILD, panel.id).draft, true);
+  // Đăng: cùng bảng, hết là nháp, không lưu nháp đè lên bảng đang dùng.
+  const live = (await service.save(guild, base, panel.id)).panel;
+  assert.equal(live.id, panel.id);
+  assert.equal(live.draft, false);
+  assert.ok(messages.has(live.messageId));
+  await assert.rejects(service.saveDraft(guild, base, live.id), /đang dùng/);
+  await service.remove(guild, live.id);
+  // Xóa nháp không gọi Discord.
+  const other = (await service.saveDraft(guild, empty)).panel;
+  const count = calls.length;
+  await service.remove(guild, other.id);
+  assert.equal(calls.length, count);
+  assert.equal(service.store.list(GUILD).length, 0);
+}
+
 async function testReactions(w) {
   const { guild, service, calls, react, roles, muted, members, denied } = w;
   const multi = (await service.save(guild, base)).panel.messageId;
@@ -439,6 +484,12 @@ async function testWeb(w) {
     assert.match(view.roles.find((r) => r.id === R.mod).problem, /quản trị/);
     assert.equal(view.roles.find((r) => r.id === R.red).problem, null);
     let status;
+    [status, view] = await post("", { ...base, title: "", asDraft: true });
+    assert.equal(status, 200);
+    assert.equal(view.panels[0].draft, true);
+    assert.equal(view.panels[0].live, false);
+    [status] = await post(`/${view.savedId}/delete`);
+    assert.equal(status, 200);
     [status, view] = await post("", base);
     assert.equal(status, 200);
     const saved = view.panels.find((panel) => panel.id === view.savedId);
@@ -462,6 +513,7 @@ async function testWeb(w) {
 
 (async () => {
   await testManage(world());
+  await testDraft(world());
   const shared = world();
   await testReactions(shared);
   await testWeb(shared);

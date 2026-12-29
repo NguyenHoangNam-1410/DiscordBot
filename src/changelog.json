@@ -1,5 +1,16 @@
 [
   {
+    "id": "4fb916c6-3c42-40c5-8ae4-b8e834e4812e",
+    "updatedAt": "2026-12-29T10:39:03.919Z",
+    "auditedAt": "2026-12-29T10:39:03.919Z",
+    "title": "Lưu nháp bảng reaction role",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang Reaction role có nút Lưu nháp: soạn dở thì lưu lại, lúc khác vào sửa tiếp rồi mới đăng lên kênh."
+    ]
+  },
+  {
     "id": "3e1253ad-3662-45e8-b53a-a5a1863a82f8",
     "updatedAt": "2026-12-29T10:21:03.260Z",
     "auditedAt": "2026-12-29T10:21:03.260Z",

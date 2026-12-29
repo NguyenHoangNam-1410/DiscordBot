@@ -917,6 +917,7 @@ function createAdminBackend(
         color: "#" + panel.color.toString(16).padStart(6, "0"),
         mode: panel.mode,
         items: panel.items,
+        draft: panel.draft,
         banner: panel.banner?.hash || null,
         live: Boolean(
           panel.messageId && guild.channels.cache.has(panel.channelId),
@@ -925,11 +926,10 @@ function createAdminBackend(
     };
   }
   async function saveReactionRole(guildId, id, input) {
-    const { panel, warnings } = await reactionRoleService().save(
-      guildOf(guildId),
-      input,
-      id,
-    );
+    const service = reactionRoleService();
+    const { panel, warnings } = await service[
+      input?.asDraft === true ? "saveDraft" : "save"
+    ](guildOf(guildId), input, id);
     return { ...getReactionRoles(guildId), savedId: panel.id, warnings };
   }
   function reactionRoleBanner(guildId, id) {

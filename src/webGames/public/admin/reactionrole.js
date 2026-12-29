@@ -30,7 +30,7 @@ window.AdminReactionRole = (kit) => {
   const dirty = () => Boolean(draft) && snapshot() !== savedJson;
   const text = () => compose.text(data);
 
-  function open(panel) {
+  function open(panel, stay = false) {
     current = panel || {};
     draft = {
       channelId: panel && channelById(panel.channelId) ? panel.channelId : null,
@@ -48,7 +48,7 @@ window.AdminReactionRole = (kit) => {
     savedJson = snapshot();
     activeRow = 0;
     render();
-    scrollTo(0, 0);
+    if (!stay) scrollTo(0, 0);
   }
   const row = () => ({ emoji: "", roleId: null });
   function close() {
@@ -87,13 +87,17 @@ window.AdminReactionRole = (kit) => {
       const info = el("span", "ga-info");
       const channel = channelById(panel.channelId);
       info.append(
-        el("span", "ga-title", panel.title),
+        el("span", "ga-title", panel.title.trim() || "Chưa có tiêu đề"),
         el(
           "span",
           "muted ga-meta",
           [
-            channel ? "#" + channel.name : "Kênh đã xóa",
-            `${panel.items.length} role`,
+            channel
+              ? "#" + channel.name
+              : panel.draft && !panel.channelId
+                ? "Chưa chọn kênh"
+                : "Kênh đã xóa",
+            `${panel.items.filter((row) => row.roleId).length} role`,
             panel.mode === "single" ? "chỉ 1 role" : "nhiều role",
           ].join(" · "),
         ),
@@ -102,7 +106,9 @@ window.AdminReactionRole = (kit) => {
         info,
         panel.live
           ? el("span", "ga-status running", "Đang dùng")
-          : el("span", "ga-status draft", "Tin đã bị xóa"),
+          : panel.draft
+            ? el("span", "ga-status", "Nháp")
+            : el("span", "ga-status draft", "Tin đã bị xóa"),
       );
       item.addEventListener("click", () => open(panel));
       items.append(item);
@@ -167,6 +173,8 @@ window.AdminReactionRole = (kit) => {
     $("rr-preview")?.replaceWith(preview());
     const save = $("rr-save");
     if (save) save.disabled = busy || !ready() || (current.live && !dirty());
+    const keep = $("rr-draft");
+    if (keep) keep.disabled = busy || !dirty();
   }
 
   // ---- Biểu mẫu ----------------------------------------------------------------
@@ -327,16 +335,32 @@ window.AdminReactionRole = (kit) => {
     const save = el(
       "button",
       "primary",
-      current.live ? "Lưu thay đổi" : current.id ? "Đăng lại" : "Đăng bảng",
+      current.live
+        ? "Lưu thay đổi"
+        : current.id && !current.draft
+          ? "Đăng lại"
+          : "Đăng bảng",
     );
     save.type = "button";
     save.id = "rr-save";
     save.disabled = busy || !ready() || (current.live && !dirty());
     if (busy) save.setAttribute("aria-busy", "true");
-    save.addEventListener("click", submit);
+    save.addEventListener("click", () => submit());
     actions.append(save);
+    if (!current.live) {
+      const keep = el("button", "ghost", "Lưu nháp");
+      keep.type = "button";
+      keep.id = "rr-draft";
+      keep.disabled = busy || !dirty();
+      keep.addEventListener("click", () => submit(true));
+      actions.append(keep);
+    }
     if (current.id) {
-      const remove = el("button", "ghost", "Xóa bảng");
+      const remove = el(
+        "button",
+        "ghost",
+        current.draft ? "Xóa nháp" : "Xóa bảng",
+      );
       remove.type = "button";
       remove.disabled = busy;
       remove.addEventListener("click", removePanel);
@@ -362,30 +386,37 @@ window.AdminReactionRole = (kit) => {
       if (data) render();
     }
   }
-  function submit() {
-    if (busy || !ready()) return;
+  function submit(asDraft = false) {
+    if (busy || (asDraft ? !dirty() : !ready())) return;
     const had = current;
-    const payload = { ...draft, banner: banner.payload() };
+    const payload = { ...draft, banner: banner.payload(), asDraft };
     run("/reaction-roles" + (had.id ? "/" + had.id : ""), payload, (view) => {
-      open(view.panels.find((panel) => panel.id === view.savedId));
-      if (view.warnings.length) status(view.warnings.join(" "), "error");
+      open(
+        view.panels.find((panel) => panel.id === view.savedId),
+        asDraft,
+      );
+      if (asDraft) status("Đã lưu nháp, chưa đăng lên Discord.", "ok");
+      else if (view.warnings.length) status(view.warnings.join(" "), "error");
       else
         status(had.live ? "Đã cập nhật bảng." : "Đã đăng bảng vào kênh.", "ok");
     });
   }
   async function removePanel() {
+    const kind = current.draft ? "nháp" : "bảng";
     if (
       busy ||
-      !(await ask(`Xóa bảng "${current.title}"?`, {
-        note: "Tin trên Discord cũng bị xóa. Role thành viên đã nhận vẫn giữ.",
-        ok: "Xóa bảng",
+      !(await ask(`Xóa ${kind} "${current.title || "Chưa có tiêu đề"}"?`, {
+        note: current.draft
+          ? "Nháp chưa đăng lên Discord nên không ảnh hưởng ai."
+          : "Tin trên Discord cũng bị xóa. Role thành viên đã nhận vẫn giữ.",
+        ok: `Xóa ${kind}`,
         danger: true,
       }))
     )
       return;
     run(`/reaction-roles/${current.id}/delete`, {}, () => {
       current = draft = null;
-      status("Đã xóa bảng.", "ok");
+      status(`Đã xóa ${kind}.`, "ok");
     });
   }
   function editor(body) {
@@ -397,7 +428,14 @@ window.AdminReactionRole = (kit) => {
       if (dirty() && !(await kit.askDiscard())) return;
       close();
     });
-    head.append(back, el("h2", "", current.id ? "Sửa bảng" : "Bảng mới"));
+    head.append(
+      back,
+      el(
+        "h2",
+        "",
+        current.draft ? "Bảng nháp" : current.id ? "Sửa bảng" : "Bảng mới",
+      ),
+    );
     if (current.live) {
       const link = el("a", "", "Mở tin trên Discord");
       link.href = `https://discord.com/channels/${data.guild.id}/${current.channelId}/${current.messageId}`;
@@ -406,7 +444,7 @@ window.AdminReactionRole = (kit) => {
       head.append(link);
     }
     body.append(head);
-    if (current.id && !current.live)
+    if (current.id && !current.live && !current.draft)
       body.append(
         el(
           "div",
