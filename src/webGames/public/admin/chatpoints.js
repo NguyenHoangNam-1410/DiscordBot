@@ -496,23 +496,21 @@ window.AdminChatPoints = (kit) => {
   }
   const isVoice = (channel) => ["voice", "stage"].includes(channel.kind);
   const placeLabel = (kind, name) => [icon(icon.channel(kind)), name];
-  // Danh sách đang loại trừ, mỗi mục một dòng, bỏ được ngay tại chỗ.
+  // Kênh và category đang loại trừ, bỏ được ngay tại chỗ.
   function excludedList() {
-    const list = el("ul", "cp-excluded");
+    const chips = kit.chipRow("cp-channels");
     const add = (id, kind, name, note) => {
-      const line = el("li");
-      const text = el("span", "cp-excluded-name");
-      text.append(
-        el("strong", "", placeLabel(kind, name)),
-        el("span", "muted", note),
+      const chip = roleChip(
+        { id, name, icon: icon.channel(kind) },
+        "kênh",
+        !busy,
+        () => {
+          draft.noChannels = draft.noChannels.filter((other) => other !== id);
+          render();
+        },
       );
-      const remove = button([icon("x")], "gc-chip-x", () => {
-        draft.noChannels = draft.noChannels.filter((other) => other !== id);
-        render();
-      });
-      remove.setAttribute("aria-label", `Tính điểm lại ở ${name}`);
-      line.append(text, remove);
-      list.append(line);
+      chip.title = note;
+      chips.append(chip);
     };
     for (const group of data.channelGroups) {
       if (group.id && draft.noChannels.includes(group.id))
@@ -526,7 +524,7 @@ window.AdminChatPoints = (kit) => {
         if (draft.noChannels.includes(channel.id))
           add(channel.id, channel.kind, channel.name, group.name);
     }
-    return list;
+    return chips;
   }
   // Hộp chọn kênh: sửa trên một bản riêng, bấm Áp dụng mới đưa vào bản nháp.
   function pickChannels() {

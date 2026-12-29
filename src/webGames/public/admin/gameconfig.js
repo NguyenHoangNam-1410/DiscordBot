@@ -650,36 +650,37 @@ window.AdminGameConfig = (kit) => {
       setValue(item, list.join(","));
       render();
     };
-    for (const id of ids) {
-      const chip = el("span", "gc-chip", channelName(id));
-      const remove = button([icon("x")], "gc-chip-x", () =>
-        commit(ids.filter((other) => other !== id)),
-      );
-      remove.setAttribute("aria-label", `Gỡ ${channelName(id)}`);
-      chip.append(remove);
-      box.append(chip);
+    const place = (id) => {
+      const channel = data.channels.find((entry) => entry.id === id);
+      return {
+        id,
+        name: channel?.name || "Kênh đã xóa",
+        icon: icon.channel(channel?.kind),
+      };
+    };
+    if (ids.length) {
+      const chips = kit.chipRow("game-" + item.key);
+      for (const id of ids)
+        chips.append(
+          roleChip(place(id), "kênh", true, () =>
+            commit(ids.filter((other) => other !== id)),
+          ),
+        );
+      box.append(chips);
     }
     if (!(row.single && ids.length))
       box.append(
-        selectBox(
-          `Thêm kênh cho ${row.label}`,
-          `add-${item.key}`,
-          [
-            [
-              "",
-              ids.length
-                ? "Thêm kênh…"
-                : row.single
-                  ? "Chọn một kênh…"
-                  : "Mọi kênh (chọn để giới hạn)",
-            ],
-            ...data.channels
-              .filter((channel) => !ids.includes(channel.id))
-              .map((channel) => [channel.id, "#" + channel.name]),
-          ],
-          "",
-          (id) => id && commit([...ids, id]),
-        ),
+        rolePicker("add-" + item.key, "Kênh", {
+          roles: data.channels.map((channel) => place(channel.id)),
+          taken: (channel) => ids.includes(channel.id),
+          onChoose: (channel) => commit([...ids, channel.id]),
+          placeholder: ids.length
+            ? "Thêm kênh…"
+            : row.single
+              ? "Chọn một kênh…"
+              : "Mọi kênh, chọn để giới hạn…",
+          ariaLabel: `Thêm kênh cho ${row.label}`,
+        }),
       );
     return box;
   }

@@ -1,5 +1,17 @@
 [
   {
+    "id": "1f07026e-57dd-4652-af30-c3545f963d33",
+    "updatedAt": "2026-12-29T10:09:41.213Z",
+    "auditedAt": "2026-12-29T10:09:41.213Z",
+    "title": "Danh sách kênh gọn hơn trên trang quản trị",
+    "type": "improvement",
+    "scope": "system",
+    "changes": [
+      "Kênh được phép chơi của từng game: tìm kênh theo tên thay vì cuộn danh sách dài.",
+      "Kênh không tính điểm chat và kênh ở mục Kiểm tra quyền cũng nằm một dòng với nút +n."
+    ]
+  },
+  {
     "id": "515f6320-ed08-413f-8c65-4440a4e1d6c3",
     "updatedAt": "2026-12-29T10:07:33.001Z",
     "auditedAt": "2026-12-29T10:07:33.001Z",

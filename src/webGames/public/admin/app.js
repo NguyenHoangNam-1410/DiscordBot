@@ -453,7 +453,10 @@
     if (editable) {
       const remove = el("button", "remove", [icon("x")]);
       remove.type = "button";
-      remove.setAttribute("aria-label", `Bỏ role ${role.name}`);
+      remove.setAttribute(
+        "aria-label",
+        `Bỏ ${role.icon ? "" : "role "}${role.name}`,
+      );
       remove.addEventListener(
         "click",
         onRemove ||
@@ -554,6 +557,7 @@
   // refocus: false = chọn xong không tự đưa con trỏ về lại ô tìm.
   function rolePicker(key, label, options = null) {
     const roles = options?.roles || perms.roles;
+    const noun = roles[0]?.icon ? "kênh" : "role";
     const taken = options?.taken || ((role) => permDraft[key].has(role.id));
     const box = el("div", "role-picker");
     const input = el("input", "picker");
@@ -603,8 +607,8 @@
             "li",
             "role-empty",
             roles.every(taken)
-              ? options?.emptyAll || "Đã thêm mọi role."
-              : "Không có role nào khớp.",
+              ? options?.emptyAll || `Đã thêm mọi ${noun}.`
+              : `Không có ${noun} nào khớp.`,
           ),
         );
       matches.forEach((role, index) => {
