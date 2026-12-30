@@ -1548,6 +1548,11 @@
       label: "Lịch sử cấu hình",
       panel: "audit-panel",
     },
+    transfer: {
+      path: "transfer",
+      label: "Xuất / nhập cấu hình",
+      panel: "transfer-panel",
+    },
     announce: { path: "announce", label: "Thông báo", panel: "announce-panel" },
     gate: { path: "newcomers", label: "Thành viên mới", panel: "gate-panel" },
     tickets: { path: "tickets", label: "Phiếu", panel: "tickets-panel" },
@@ -1781,6 +1786,10 @@
     home: [["home"], () => window.AdminHome({ ...kit, pageLink })],
     mod: [["stats-ui", "moderation"], () => window.AdminModeration(withUi())],
     audit: [["stats-ui", "audit"], () => window.AdminAudit(withUi())],
+    transfer: [
+      ["stats-ui", "transfer"],
+      () => window.AdminTransfer({ ...withUi(), unsaved, forgetPages }),
+    ],
     health: [["stats-ui", "health"], () => window.AdminHealth(withUi())],
     commands: [
       ["gameconfig"],
@@ -2243,6 +2252,15 @@
       amChangedCount() ||
       Object.values(modules).some((module) => module.dirty?.()),
     );
+  // Bỏ dữ liệu mọi trang đang giữ để lần mở sau tải lại (vừa nhập cấu hình, đăng xuất).
+  function forgetPages() {
+    data = null;
+    perms = null;
+    mod = null;
+    logs = null;
+    am = null;
+    for (const module of Object.values(modules)) module.reset?.();
+  }
   $("logout").addEventListener("click", async () => {
     if (
       unsaved() &&
@@ -2250,14 +2268,9 @@
     )
       return;
     await api("/logout", { method: "POST", body: "{}" }).catch(() => {});
-    data = null;
-    perms = null;
     for (const page of Object.values(PAGES)) $(page.panel).hidden = true;
-    for (const module of Object.values(modules)) module.reset?.();
+    forgetPages();
     statsUi?.resetRange();
-    mod = null;
-    logs = null;
-    am = null;
     $("tabs").hidden = true;
     $("savebar").hidden = true;
     $("account").hidden = true;

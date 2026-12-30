@@ -7,6 +7,7 @@ const path = require("node:path");
 const { gzipSync } = require("node:zlib");
 const { createHash, randomBytes } = require("node:crypto");
 const { MAX_BODY: BANNER_BODY, MIME } = require("../announce/banner");
+const { MAX_BODY: TRANSFER_BODY } = require("../configTransfer/service");
 const oauthApi = require("./discordOAuth");
 
 const TICKET_MS = 5 * 60_000;
@@ -18,7 +19,7 @@ const PICK_COOKIE = "web_admin_pick";
 const OAUTH_MS = 10 * 60_000;
 // Mỗi mục có URL riêng, đều trả index.html; app.js đọc URL để mở đúng mục.
 const PAGE_PATH =
-  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|history|announce|newcomers|tickets|temp-voice|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
+  /^\/admin(?:\/(?:channels|permissions|commands(?:\/(?:utilities|games|economy|gacha|chatbot))?|moderation|automod|logs|history|transfer|announce|newcomers|tickets|temp-voice|reaction-roles|chat-points(?:\/(?:overview|rules|rewards|members|tatsu))?|booster|health|giveaway(?:\/\d{1,9})?|stats(?:\/(?:activity|members|emoji|chatbot))?)?)?$/;
 const SCRIPTS = [
   "icons",
   "app",
@@ -33,6 +34,7 @@ const SCRIPTS = [
   "newcomers",
   "tickets",
   "tempvoice",
+  "transfer",
   "chatpoints",
   "chatpoints-members",
   "chatpoints-tatsu",
@@ -697,6 +699,49 @@ function createAdminConsole({
           ? await backend.getChatPoints(guildId)
           : { result: result ?? null },
       );
+      return true;
+    }
+    if (route === "/transfer" && req.method === "GET") {
+      const { guildId } = await session(req, cookieValue);
+      json(res, 200, await backend.getTransfer(guildId));
+      return true;
+    }
+    if (route === "/transfer/export" && req.method === "GET") {
+      const { guildId, userId } = await session(req, cookieValue);
+      const file = await backend.exportConfig(
+        guildId,
+        (url.searchParams.get("sections") || "").split(","),
+        userId,
+      );
+      logger?.info({ guildId, userId }, "admin exported config");
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${file.name}"`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(file.data);
+      return true;
+    }
+    const transferRoute = route.match(/^\/transfer\/(preview|apply)$/);
+    if (transferRoute && req.method === "POST") {
+      const { guildId, userId } = await session(req, cookieValue);
+      const input = await body(req, TRANSFER_BODY);
+      const applying = transferRoute[1] === "apply";
+      const result = applying
+        ? await backend.applyConfig(guildId, input, userId)
+        : await backend.previewConfig(guildId, input, userId);
+      if (applying)
+        logger?.info(
+          {
+            guildId,
+            userId,
+            sections: result.results.map((item) => item.key),
+            failed: result.results.filter((item) => item.error).length,
+          },
+          "admin imported config",
+        );
+      json(res, 200, result);
       return true;
     }
     if (route === "/temp-voice" && ["GET", "POST"].includes(req.method)) {

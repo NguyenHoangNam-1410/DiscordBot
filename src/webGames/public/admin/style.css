@@ -4550,6 +4550,111 @@ select.st-select {
   }
 }
 
+/* ---- Xuất / nhập cấu hình -------------------------------------------------- */
+#transfer-body > * + * {
+  margin-top: var(--space-12);
+}
+.tf-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-12);
+  align-items: start;
+}
+.tf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-4) var(--space-12);
+}
+.tf-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 32px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tf-check:has(input:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.tf-check input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.tf-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  text-decoration: none;
+}
+.tf-link[aria-disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.tf-refs,
+.tf-sections,
+.tf-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tf-ref {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-12);
+  align-items: center;
+  padding: var(--space-8) 0;
+}
+.tf-ref + .tf-ref,
+.tf-section + .tf-section {
+  border-top: 1px solid var(--line);
+}
+.tf-ref > .ui-icon {
+  color: var(--muted);
+}
+.tf-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  min-width: 0;
+}
+.tf-section {
+  padding: var(--space-10) 0;
+}
+.tf-section > :not(.tf-check) {
+  margin: var(--space-4) 0 0 var(--space-28);
+}
+.tf-notes {
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+.tf-notes li + li {
+  margin-top: var(--space-4);
+}
+.tf-error {
+  color: var(--warn-text);
+  font-size: var(--fs-md);
+}
+.tf-report.warn {
+  flex-direction: column;
+}
+@media (max-width: 600px) {
+  .tf-ref {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .tf-ref > .ui-icon {
+    display: none;
+  }
+  .tf-section > :not(.tf-check) {
+    margin-left: 0;
+  }
+}
+
 /* ---- Kiểm duyệt: đang bị mute, lịch sử xử lý ----------------------------- */
 .mo-heading {
   margin: var(--space-20) 0 var(--space-10);

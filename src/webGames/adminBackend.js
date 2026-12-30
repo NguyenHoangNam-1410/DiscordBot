@@ -1824,7 +1824,7 @@ function createAdminBackend(
     listPermissions,
     setPermissions,
   };
-  return require("../adminAudit/backend").withAudit(backend, {
+  const audited = require("../adminAudit/backend").withAudit(backend, {
     guildOf,
     audit: auditStore,
     db,
@@ -1837,6 +1837,35 @@ function createAdminBackend(
     tickets: ticketService,
     tempVoice: tempVoiceService,
   });
+  // Xuất/nhập cấu hình lưu qua chính các hàm ở trên nên có đủ kiểm tra và lịch sử.
+  let transfer = null;
+  const transferService = () =>
+    (transfer ||= require("../configTransfer/service").createConfigTransfer({
+      db: db || require("../db").db,
+      backend: audited,
+      guildOf,
+      audit: auditStore,
+      services: {
+        boosterConfig: (id) => boosterService().store.config(id),
+        giveawayConfig: (id) => giveawayService().store.config(id),
+      },
+    }));
+  return {
+    ...audited,
+    async getTransfer(guildId) {
+      const view = transferService().overview(guildId);
+      const people = await peopleOf(
+        guildOf(guildId),
+        view.snapshots.map((row) => row.userId),
+      );
+      for (const row of view.snapshots)
+        row.person = people.get(row.userId) || null;
+      return view;
+    },
+    exportConfig: (...input) => transferService().exportFile(...input),
+    previewConfig: (...input) => transferService().preview(...input),
+    applyConfig: (...input) => transferService().apply(...input),
+  };
 }
 
 module.exports = { createAdminBackend };

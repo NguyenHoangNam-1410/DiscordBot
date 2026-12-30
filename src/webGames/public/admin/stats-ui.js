@@ -109,6 +109,35 @@ window.AdminStatsUi = ({ $, el }) => {
     img.loading = "lazy";
     return img;
   }
+  // Emoji server lưu dạng <:ten:id>, hiện gọn thành :ten:.
+  const plain = (text) => text.replace(/<a?:(\w+):\d+>/g, ":$1:");
+  // Một dòng thay đổi cấu hình: trước/sau, hoặc mục thêm/bỏ.
+  function changeRow(change) {
+    const item = el("li", "au-change");
+    item.append(el("span", "au-label", change.label));
+    const value = el("div", "au-value");
+    const side = (text, cls, hidden) => {
+      const node = el(
+        "span",
+        "au-side " + (text === null ? "au-none" : cls),
+        text === null ? "Trống" : plain(text),
+      );
+      node.prepend(el("span", "au-sr", hidden));
+      return node;
+    };
+    if (change.added || change.removed) {
+      for (const text of change.removed || [])
+        value.append(side(text, "au-old", "Bỏ: "));
+      for (const text of change.added || [])
+        value.append(side(text, "au-new", "Thêm: "));
+    } else {
+      if (change.before !== null)
+        value.append(side(change.before, "au-old", "Trước: "));
+      value.append(side(change.after, "au-new", "Sau: "));
+    }
+    item.append(value);
+    return item;
+  }
   const empty = (text = "Chưa có dữ liệu trong khoảng này.") =>
     el("p", "st-empty", text);
 
@@ -705,6 +734,8 @@ window.AdminStatsUi = ({ $, el }) => {
       sharedRange = range;
     },
     // Khoảng nên dùng khi mở trang con: khoảng đang chia sẻ nếu trang này hỗ trợ, không thì giữ nguyên.
+    plain,
+    changeRow,
     pickRange: (options, current) =>
       options.some(([key]) => key === sharedRange && key !== "custom")
         ? sharedRange

@@ -1,5 +1,18 @@
 [
   {
+    "id": "a19135c0-c214-4d61-9130-f3170e60641e",
+    "updatedAt": "2026-12-30T08:27:50.839Z",
+    "auditedAt": "2026-12-30T08:27:50.839Z",
+    "title": "Xuất và nhập cấu hình",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang quản trị có mục Xuất / nhập cấu hình: tải cấu hình bot về một file, dùng lại cho server này hoặc server khác.",
+      "Khi nhập, bot tự ghép role và kênh theo tên, cho xem trước thay đổi rồi mới áp dụng.",
+      "Cấu hình cũ được sao lưu trước mỗi lần nhập, khôi phục lại được."
+    ]
+  },
+  {
     "id": "4fb916c6-3c42-40c5-8ae4-b8e834e4812e",
     "updatedAt": "2026-12-29T10:39:03.919Z",
     "auditedAt": "2026-12-29T10:39:03.919Z",

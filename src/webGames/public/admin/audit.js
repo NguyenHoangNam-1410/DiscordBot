@@ -39,8 +39,6 @@ window.AdminAudit = (kit) => {
     load();
   }
   const nameOf = (id) => view.people[id]?.name || "Tài khoản đã xóa";
-  // Emoji server lưu dạng <:ten:id>, hiện gọn thành :ten:.
-  const plain = (text) => text.replace(/<a?:(\w+):\d+>/g, ":$1:");
   const timeOf = (at) =>
     new Date(at).toLocaleString("vi-VN", {
       timeZone: "Asia/Ho_Chi_Minh",
@@ -51,32 +49,6 @@ window.AdminAudit = (kit) => {
       minute: "2-digit",
     });
 
-  function changeRow(change) {
-    const item = el("li", "au-change");
-    item.append(el("span", "au-label", change.label));
-    const value = el("div", "au-value");
-    const side = (text, cls, hidden) => {
-      const node = el(
-        "span",
-        "au-side " + (text === null ? "au-none" : cls),
-        text === null ? "Trống" : plain(text),
-      );
-      node.prepend(el("span", "au-sr", hidden));
-      return node;
-    };
-    if (change.added || change.removed) {
-      for (const text of change.removed || [])
-        value.append(side(text, "au-old", "Bỏ: "));
-      for (const text of change.added || [])
-        value.append(side(text, "au-new", "Thêm: "));
-    } else {
-      if (change.before !== null)
-        value.append(side(change.before, "au-old", "Trước: "));
-      value.append(side(change.after, "au-new", "Sau: "));
-    }
-    item.append(value);
-    return item;
-  }
   const isLong = (change) =>
     [
       change.before,
@@ -97,7 +69,7 @@ window.AdminAudit = (kit) => {
       ` ${row.action} · `,
       el("span", "au-section", view.sections[row.section] || row.section),
     );
-    if (row.target) text.append(" · ", plain(row.target));
+    if (row.target) text.append(" · ", ui.plain(row.target));
     head.append(
       text,
       el(
@@ -110,7 +82,7 @@ window.AdminAudit = (kit) => {
     main.append(head);
     if (row.changes.length) {
       const list = el("ul", "au-changes");
-      list.append(...row.changes.map(changeRow));
+      list.append(...row.changes.map(ui.changeRow));
       if (row.changes.length <= 2 && !row.changes.some(isLong))
         main.append(list);
       else {
