@@ -288,4 +288,17 @@ function write(guild, changes, userId, db) {
   run();
 }
 
-module.exports = { read, write, testChatbot, ALLOWED };
+// Dùng cho xuất/nhập cấu hình: giá trị đã chỉnh của từng mục, null = đang theo mặc định.
+const values = (guildId) =>
+  Object.fromEntries(
+    [...ALLOWED].map((key) => {
+      const item = view(guildId, key);
+      return [key, item.customized ? item.value : null];
+    }),
+  );
+const fallback = (key) =>
+  key === COVUA_KEY
+    ? rewards.DEFAULT_REWARDS.covua
+    : config.getGameConfigDefault(key);
+
+module.exports = { read, write, testChatbot, values, fallback, ALLOWED };

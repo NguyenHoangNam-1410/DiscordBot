@@ -16,6 +16,7 @@ const SECTIONS = Object.freeze({
   giveaway: "Giveaway",
   points: "Điểm chat",
   booster: "Booster",
+  transfer: "Xuất / nhập cấu hình",
 });
 const ACTIONS = {
   delete: "Chỉ xóa tin",
@@ -176,7 +177,8 @@ const embedRows = (guild, embed) => [
 ];
 
 // keys: khóa của gameConfigService, hoặc REWARD_<game> cho thưởng không nằm trong đó.
-function gameRows(guild, guildId, keys) {
+// valueOf: đọc giá trị từ chỗ khác (bản xem trước khi nhập); bỏ trống là giá trị đang dùng.
+function gameRows(guild, guildId, keys, valueOf = null) {
   const config = require("../services/gameConfigService");
   const { GAME_LABELS } = require("../services/gameChannelService");
   const { channels } = namesOf(guild);
@@ -187,11 +189,11 @@ function gameRows(guild, guildId, keys) {
       return [
         key,
         `Thưởng · ${GAME_LABELS[reward] || reward}`,
-        number(getGameReward(guildId, reward)),
+        number(valueOf ? valueOf(key) : getGameReward(guildId, reward)),
       ];
     }
     const spec = config.GAME_CONFIG_SPECS[key];
-    const value = config.getGameConfig(guildId, key);
+    const value = valueOf ? valueOf(key) : config.getGameConfig(guildId, key);
     const game = key.match(
       /^(?:MAINTENANCE|CHANNELS|MAX_BET|WIN_MULT)_(.+)$/,
     )?.[1];
@@ -404,6 +406,7 @@ function tempVoiceRows(guild, config) {
 
 module.exports = {
   SECTIONS,
+  LOG_LABELS,
   tempVoiceRows,
   ticketRows,
   memberGateRows,
