@@ -53,7 +53,7 @@ const BACKUP_FILE =
 // File dở dang do bot bị tắt/crash giữa lúc sao lưu (`.sqlite.partial`, `-journal`…) hoặc file nén tạm gửi Discord bị bỏ lại
 // (`.sqlite.discord-*.gz`). Không nằm trong giới hạn số bản nên trước đây tích tụ vô hạn và làm đầy ổ đĩa.
 const STALE_BACKUP_FILE =
-  /^game-bot-[\w-]+\.sqlite(?:\.partial(?:-(?:wal|shm|journal))?|\.discord-[a-f0-9]+\.gz)$/;
+  /^game-bot-[\w-]+\.sqlite(?:\.partial(?:-(?:wal|shm|journal|compact))?|\.discord-[a-f0-9]+\.gz)$/;
 const STALE_BACKUP_AGE_MS = 60 * 60_000;
 async function cleanupStaleBackupFiles({
   maxAgeMs = STALE_BACKUP_AGE_MS,
@@ -123,6 +123,36 @@ async function syncDirectory(directory) {
     await handle.close();
   }
 }
+// SQLite không thu nhỏ file sau khi xóa dữ liệu, nên bản backup mang theo cả chỗ trống đó và gửi
+// DM rất tốn mạng. Chỉ thu gọn bản sao; lỗi thì dùng bản chưa thu gọn, không làm hỏng backup.
+const COMPACT_MIN_BYTES = 1024 * 1024;
+const COMPACT_MIN_RATIO = 0.1;
+async function compactSnapshot(file) {
+  const compact = `${file}-compact`;
+  try {
+    const snapshot = new Database(file, { fileMustExist: true });
+    try {
+      const pragma = (name) => snapshot.pragma(name, { simple: true });
+      const free = pragma("freelist_count");
+      if (
+        free * pragma("page_size") < COMPACT_MIN_BYTES ||
+        free < pragma("page_count") * COMPACT_MIN_RATIO
+      )
+        return 0;
+      // VACUUM INTO ghi thẳng ra file cạnh bên, không dùng /tmp (có thể nằm trong RAM).
+      snapshot.prepare("VACUUM INTO ?").run(compact);
+    } finally {
+      snapshot.close();
+    }
+    const before = (await fs.promises.stat(file)).size;
+    const after = (await fs.promises.stat(compact)).size;
+    await fs.promises.rename(compact, file);
+    return before - after;
+  } catch {
+    await fs.promises.rm(compact, { force: true }).catch(() => {});
+    return 0;
+  }
+}
 async function performBackup(now) {
   backupStatus.running = true;
   backupStatus.lastStartedAt = new Date().toISOString();
@@ -132,6 +162,7 @@ async function performBackup(now) {
     const destination = path.join(backupDir, backupName(now));
     temporary = `${destination}.partial`;
     await db.backup(temporary);
+    const savedBytes = await compactSnapshot(temporary);
     // Finish a standalone file: restore must not depend on backup WAL sidecars.
     const snapshot = new Database(temporary, { fileMustExist: true });
     try {
@@ -157,11 +188,11 @@ async function performBackup(now) {
     backupStatus.lastSuccessAt = new Date().toISOString();
     backupStatus.lastDestination = destination;
     backupStatus.lastError = null;
-    return { destination, deleted, verified: true };
+    return { destination, deleted, savedBytes, verified: true };
   } catch (error) {
     backupStatus.lastError = error?.message || String(error);
     if (temporary) {
-      for (const suffix of ["", "-wal", "-shm", "-journal"])
+      for (const suffix of ["", "-wal", "-shm", "-journal", "-compact"])
         await fs.promises
           .rm(temporary + suffix, { force: true })
           .catch(() => {});
