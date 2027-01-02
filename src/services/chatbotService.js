@@ -2,11 +2,15 @@
 const { db } = require("../db");
 const accounting = require("./chatbotUsageService");
 const { getGameConfig } = require("./gameConfigService");
+const access = require("./chatbotAccessService");
+
+// Mục quyết định chi phí: server được dùng ké khóa của chủ bot thì theo cấu hình của server chính.
+const setting = (guildId, key) => getGameConfig(access.configGuild(guildId), key);
 
 const DEFAULT_MODEL = "gpt-4o-mini";
 const MAX_INPUT_CHARS = 500;
 // Model "suy nghĩ" (Gemini 3.x...) tính cả token suy nghĩ vào max_tokens nên 400 làm câu trả lời bị cắt giữa chừng; mặc định 1500, chỉnh bằng CHATBOT_MAX_TOKENS.
-const maxOutputTokens = guildId => getGameConfig(guildId, "CHATBOT_MAX_TOKENS");
+const maxOutputTokens = guildId => setting(guildId, "CHATBOT_MAX_TOKENS");
 const HISTORY_TURNS = 6;
 const HISTORY_TTL_MS = 30 * 60 * 1000;
 const DISCORD_LIMIT = 2000;
@@ -118,24 +122,25 @@ const PROVIDERS = Object.freeze({
   // OpenRouter: chọn model có hậu tố ":free" ở openrouter.ai/models rồi đặt OPENAI_MODEL (tên model free thay đổi thường xuyên).
   openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "", moderation: false },
 });
-const provider = guildId => PROVIDERS[getGameConfig(guildId, "CHATBOT_PROVIDER")] || PROVIDERS.openai;
+const provider = guildId => PROVIDERS[setting(guildId, "CHATBOT_PROVIDER")] || PROVIDERS.openai;
 const baseUrl = guildId => String(process.env.OPENAI_BASE_URL || provider(guildId).baseUrl).replace(/\/+$/, "");
 // OPENAI_MODEL có thể là danh sách phân tách bằng dấu phẩy: model đầu là chính, các model sau là dự phòng khi bị giới hạn/lỗi.
 const models = guildId =>
-  String(getGameConfig(guildId, "OPENAI_MODEL") || provider(guildId).model)
+  String(setting(guildId, "OPENAI_MODEL") || provider(guildId).model)
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
 const model = guildId => models(guildId)[0] || "";
 const useModeration = guildId => provider(guildId).moderation && !process.env.OPENAI_BASE_URL;
-const isConfigured = guildId => Boolean(process.env.OPENAI_API_KEY) && Boolean(model(guildId));
+const isConfigured = guildId =>
+  access.level(guildId) !== "off" && Boolean(process.env.OPENAI_API_KEY) && Boolean(model(guildId));
 // CHATBOT_GOOGLE_SEARCH=1 (chỉ với CHATBOT_PROVIDER=gemini): gọi API gốc generateContent để bật Grounding with Google Search,
 // vì endpoint tương thích OpenAI của Google không hỗ trợ tool google_search cho chat.
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta";
 const useGoogleSearch = guildId =>
   provider(guildId) === PROVIDERS.gemini &&
   !process.env.OPENAI_BASE_URL &&
-  getGameConfig(guildId, "CHATBOT_GOOGLE_SEARCH") === 1;
+  setting(guildId, "CHATBOT_GOOGLE_SEARCH") === 1;
 const MAX_SOURCES = 3;
 
 function dayKey(now = Date.now()) {
@@ -209,7 +214,7 @@ function accountingInfo(guildId, name, kind, extra = {}) {
   return {
     provider: process.env.OPENAI_BASE_URL
       ? "custom"
-      : getGameConfig(guildId, "CHATBOT_PROVIDER"),
+      : setting(guildId, "CHATBOT_PROVIDER"),
     endpoint: baseUrl(guildId),
     model: name,
     kind,
@@ -371,7 +376,7 @@ function sanitizeReply(text, allowedIds = [], names = {}) {
 }
 
 const RETRYABLE = (error) => error.status === 429 || error.status >= 500;
-const RETRY_DELAY_MS = guildId => getGameConfig(guildId, "CHATBOT_RETRY_DELAY_MS");
+const RETRY_DELAY_MS = guildId => setting(guildId, "CHATBOT_RETRY_DELAY_MS");
 const sleep = (ms, signal) =>
   new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
@@ -401,18 +406,23 @@ async function completeWithFallback(messages, signal, guildId) {
   throw lastError;
 }
 
-// Trả về { ok, text } hoặc { error } với: DISABLED | TOO_LONG | LIMIT | FLAGGED | API
+// Trả về { ok, text } hoặc { error } với: NOT_ALLOWED | GUILD_LIMIT | DISABLED | TOO_LONG | LIMIT | FLAGGED | API
 async function askInternal({ guildId, userId, channelId, text, now = Date.now(), signal = null, asker = null, people = [] }) {
+  if (access.level(guildId) === "off") return { error: "NOT_ALLOWED" };
   if (!isConfigured(guildId)) return { error: "DISABLED" };
   const input = String(text || "").trim();
   if (!input) return { error: "EMPTY" };
   if (input.length > MAX_INPUT_CHARS) return { error: "TOO_LONG", max: MAX_INPUT_CHARS };
   if (signal?.aborted) return { error: "CANCELLED" };
+  const period = access.exhausted(guildId, now);
+  if (period) return { error: "GUILD_LIMIT", period };
   if (!consumeTurn(guildId, userId, now)) return { error: "LIMIT", ...usage(guildId, userId, now) };
+  access.consume(guildId, now);
   const key = `${guildId}:${channelId}:${userId}`;
   try {
     if (await flagged(input, signal, guildId)) {
       refundTurn(guildId, userId, now);
+      access.refund(guildId, now);
       return { error: "FLAGGED" };
     }
     const messages = [{ role: "system", content: systemPrompt(guildId, { asker: asker || { id: userId }, people }) }, ...getHistory(key, now), { role: "user", content: input }];
@@ -427,6 +437,9 @@ async function askInternal({ guildId, userId, channelId, text, now = Date.now(),
     return { ok: true, text: reply + footer, ...usage(guildId, userId, now) };
   } catch (error) {
     refundTurn(guildId, userId, now);
+    // Nhà cung cấp từ chối thì chưa tốn tiền. Hết giờ chờ hay câu trả lời rỗng vẫn có thể bị tính,
+    // nên vẫn trừ vào trần của server.
+    if (error.status) access.refund(guildId, now);
     if (signal?.aborted) return { error: "CANCELLED" };
     return { error: "API", detail: error.message, status: error.status, body: error.body };
   }

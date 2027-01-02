@@ -533,7 +533,35 @@ function createAdminBackend(
     };
   }
   // Cấu hình game (bảo trì, kênh, giới hạn cược, hệ số thắng, thưởng/EXP/drop/Gacha).
-  function getGameConfigs(guildId) {
+  // Server dùng chung khóa AI của chủ bot: chỉ chủ bot xem và sửa.
+  function chatbotServers() {
+    const access = require("../services/chatbotAccessService");
+    return [...client.guilds.cache.values()]
+      .map((guild) => ({
+        id: guild.id,
+        name: guild.name,
+        home: access.level(guild.id) === "home",
+        ...access.settings(guild.id),
+        used: access.usage(guild.id),
+      }))
+      .sort((a, b) => b.home - a.home || a.name.localeCompare(b.name));
+  }
+  function setChatbotAccess(input, userId) {
+    if (!permissions.isBotOwner(userId))
+      throw Object.assign(new Error("Chỉ chủ bot mới sửa được mục này."), {
+        httpStatus: 403,
+      });
+    const guild = guildOf(input?.guildId);
+    const access = require("../services/chatbotAccessService");
+    const { chatbotAccessRows } = require("../adminAudit/describe");
+    auditStore().track(
+      { guildId: guild.id, userId: String(userId), section: "commands" },
+      () => chatbotAccessRows(access.settings(guild.id)),
+      () => access.set(guild.id, input, userId),
+    );
+    return { servers: chatbotServers() };
+  }
+  function getGameConfigs(guildId, userId = null) {
     const guild = guildOf(guildId);
     const gameConfig = require("./gameConfigAdmin");
     return {
@@ -544,6 +572,9 @@ function createAdminBackend(
         .sort((a, b) => a.position - b.position)
         .map(({ id, name }) => ({ id, name })),
       ...gameConfig.read(guild.id),
+      ...(permissions.isBotOwner(userId)
+        ? { chatbotServers: chatbotServers() }
+        : {}),
     };
   }
   const testChatbot = async (guildId) =>
@@ -1805,6 +1836,7 @@ function createAdminBackend(
     getCommands,
     setCommands,
     getGameConfigs,
+    setChatbotAccess,
     testChatbot,
     setGameConfigs,
     getAutomod,

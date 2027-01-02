@@ -1132,7 +1132,22 @@ function createAdminConsole({
           "admin updated game config",
         );
       }
-      json(res, 200, await backend.getGameConfigs(current.guildId));
+      json(
+        res,
+        200,
+        await backend.getGameConfigs(current.guildId, current.userId),
+      );
+      return true;
+    }
+    if (route === "/chatbot-access" && req.method === "POST") {
+      const current = await session(req, cookieValue);
+      const input = await body(req, MAX_BODY);
+      const result = backend.setChatbotAccess(input, current.userId);
+      logger?.info(
+        { guildId: String(input.guildId), userId: current.userId },
+        "owner updated chatbot access",
+      );
+      json(res, 200, result);
       return true;
     }
     if (route === "/game-config/test-ai" && req.method === "POST") {

@@ -1,10 +1,16 @@
 const { SlashCommandBuilder, ChannelType, EmbedBuilder, MessageFlags } = require("discord.js");
 const chatbot = require("../services/chatbotService");
 const accounting = require("../services/chatbotUsageService");
+const access = require("../services/chatbotAccessService");
 
 const busy = new Set(); // một yêu cầu một lúc cho mỗi người
 
 function errorText(result) {
+  if (result.error === "NOT_ALLOWED") return "Chatbot chưa được bật cho server này. Admin liên hệ chủ bot để được bật.";
+  if (result.error === "GUILD_LIMIT")
+    return result.period === "month"
+      ? "Server đã dùng hết lượt chatbot của tháng này. Lượt mới có lại vào ngày 1 tháng sau."
+      : "Server đã dùng hết lượt chatbot hôm nay. Lượt mới có lại lúc 00:00 giờ Việt Nam.";
   if (result.error === "DISABLED") return "Chatbot chưa được cấu hình (thiếu khóa hoặc model). Hãy nhờ admin kiểm tra.";
   if (result.error === "TOO_LONG") return `Câu hỏi quá dài (tối đa ${result.max} ký tự).`;
   if (result.error === "LIMIT")
@@ -43,6 +49,12 @@ async function ask(interaction) {
   // Mặc định dùng được ở mọi kênh; chỉ khi admin đã giới hạn bằng `/chatbot kenh` mới phải đúng kênh đó.
   if (channelId && interaction.channelId !== channelId)
     return ephemeral(`Admin đã giới hạn chatbot ở kênh <#${channelId}>. Hãy dùng \`/chatbot hoi\` ở đó.`);
+  if (access.level(interaction.guildId) === "off") return ephemeral(errorText({ error: "NOT_ALLOWED" }));
+  const period = access.exhausted(interaction.guildId);
+  if (period) {
+    await react(interaction, "⛔");
+    return ephemeral(errorText({ error: "GUILD_LIMIT", period }));
+  }
   const u = chatbot.usage(interaction.guildId, interaction.user.id);
   if (u.remaining <= 0) {
     await react(interaction, "⛔");
@@ -90,7 +102,7 @@ async function ask(interaction) {
       : errorText(result);
     await interaction.editReply({ content, allowedMentions: { parse: [], users: allowed, roles: [] } });
     await unreact(interaction, "🤔");
-    await react(interaction, result.ok ? "✅" : result.error === "LIMIT" ? "⛔" : "❌");
+    await react(interaction, result.ok ? "✅" : ["LIMIT", "GUILD_LIMIT"].includes(result.error) ? "⛔" : "❌");
   } finally {
     busy.delete(key);
   }
@@ -362,7 +374,8 @@ const command = {
           ? "✅ Đã bỏ giới hạn kênh: chatbot dùng được ở mọi kênh."
           : "Chatbot chưa bị giới hạn kênh, đang dùng được ở mọi kênh.",
       );
-    if (!chatbot.isConfigured()) return reply("Chưa đặt `OPENAI_API_KEY` hoặc model nên chưa thể bật chatbot.");
+    if (access.level(interaction.guildId) === "off") return reply(errorText({ error: "NOT_ALLOWED" }));
+    if (!chatbot.isConfigured(interaction.guildId)) return reply("Chưa đặt `OPENAI_API_KEY` hoặc model nên chưa thể bật chatbot.");
     const channel = interaction.options.getChannel("kenh");
     trackGame(interaction, ["CHATBOT_CHANNEL"], () =>
       chatbot.setChannel(interaction.guildId, channel.id, interaction.user.id),

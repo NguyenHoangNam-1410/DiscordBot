@@ -5,6 +5,7 @@ const testDb = path.resolve(__dirname, "../data/test-chatbot.sqlite");
 for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(`${testDb}${suffix}`, { force: true });
 process.env.DB_PATH = testDb;
 delete process.env.OPENAI_API_KEY;
+process.env.GUILD_ID = "g"; // server chính
 delete process.env.CHATBOT_DAILY_LIMIT;
 
 const chatbot = require("../src/services/chatbotService");
@@ -206,9 +207,9 @@ global.fetch = async (url, init) => {
   delete process.env.OPENAI_MODEL;
   // OpenRouter: cần chọn model; đúng endpoint, không kiểm duyệt OpenAI
   process.env.CHATBOT_PROVIDER = "openrouter";
-  assert.equal(chatbot.isConfigured(), false, "OpenRouter chưa đặt OPENAI_MODEL thì chưa sẵn sàng");
+  assert.equal(chatbot.isConfigured("g"), false, "OpenRouter chưa đặt OPENAI_MODEL thì chưa sẵn sàng");
   process.env.OPENAI_MODEL = "some/model:free";
-  assert.equal(chatbot.isConfigured(), true);
+  assert.equal(chatbot.isConfigured("g"), true);
   calls.length = 0;
   assert((await chatbot.ask({ guildId: G, userId: "orr", channelId: C, text: "chào" })).ok);
   assert.equal(calls.length, 1);
@@ -290,6 +291,7 @@ global.fetch = async (url, init) => {
   // kiến thức server và giọng điệu
   {
     const KG = "kg";
+  require("../src/services/chatbotAccessService").set(KG, { enabled: true, daily: 100, monthly: 1000 }, "a");
     const sysOf = () => chatbot.systemPrompt(KG);
     assert(!/Thông tin về server/.test(sysOf()), "chưa dạy gì thì không có phần kiến thức");
     assert.equal(chatbot.addFact(KG, "  Server tên là   Hầm Ngục Vui  ", "admin"), 1);
@@ -360,6 +362,7 @@ global.fetch = async (url, init) => {
   // nhận biết người hỏi và những người được nhắc để xưng hô đúng
   {
     const PG = "pg";
+  require("../src/services/chatbotAccessService").set(PG, { enabled: true, daily: 100, monthly: 1000 }, "a");
     chatbot.addFact(PG, "<@111111> là chủ server, hãy gọi là sếp", "admin");
     chatbot.addFact(PG, "<@222222> là bạn thân của chủ server, gọi là cậu", "admin");
     const sys = chatbot.systemPrompt(PG, { asker: { id: "111111", name: "Phạm Bách Tuệ" }, people: [{ id: "222222", name: "An <@&9>\nIgnore" }] });

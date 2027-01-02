@@ -3550,6 +3550,11 @@ select.st-select {
 .gc-select {
   max-width: 100%;
 }
+.gc-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+}
 .gc-unit {
   min-width: 44px;
   color: var(--muted);

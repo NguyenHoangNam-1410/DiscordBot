@@ -1,5 +1,17 @@
 [
   {
+    "id": "5cc7d521-bf88-4a8c-96b2-e92badf28836",
+    "updatedAt": "2027-01-02T04:06:15.891Z",
+    "auditedAt": "2027-01-02T04:06:15.891Z",
+    "title": "Chatbot theo từng server",
+    "type": "maintenance",
+    "scope": "chatbot",
+    "changes": [
+      "Khi bot ở nhiều server, chatbot chỉ bật ở server chính và server được chủ bot cho phép.",
+      "Server được cho phép có tổng lượt hỏi mỗi ngày và mỗi tháng; hết lượt thì bot báo khi nào có lại."
+    ]
+  },
+  {
     "id": "1b3e6dcc-4c0d-4647-a2ab-53c6bf342ffc",
     "updatedAt": "2027-01-02T03:51:01.454Z",
     "auditedAt": "2027-01-02T03:51:01.454Z",
