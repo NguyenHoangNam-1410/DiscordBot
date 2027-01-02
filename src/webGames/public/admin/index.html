@@ -40,7 +40,23 @@
         role="group"
         aria-label="Chọn server"
       ></div>
-      <div class="account" id="account" hidden></div>
+      <div class="top-end">
+        <button
+          type="button"
+          class="ghost small bot-perms"
+          id="bot-perms"
+          popovertarget="bot-perms-menu"
+          hidden
+        ></button>
+        <div
+          class="bot-perms-menu"
+          id="bot-perms-menu"
+          popover
+          role="dialog"
+          aria-label="Quyền của bot"
+        ></div>
+        <div class="account" id="account" hidden></div>
+      </div>
       <div
         class="loadbar"
         id="loadbar"

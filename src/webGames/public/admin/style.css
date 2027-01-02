@@ -252,6 +252,97 @@ button:disabled {
     animation: none;
   }
 }
+.top-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.bot-perms {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  white-space: nowrap;
+}
+.bot-perms[hidden] {
+  display: none;
+}
+.top .bot-perms.bad {
+  border-color: var(--warn);
+  color: var(--warn-text);
+}
+.bot-perms-menu {
+  position: fixed;
+  inset: calc(var(--header-h) + 4px) 12px auto auto;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(600px, 80vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-14) var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+.bp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.bp-head h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+.bot-perms-menu h4 {
+  margin: var(--space-12) 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.bp-list {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-md);
+}
+.bp-list li,
+.bp-module > summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+}
+.bp-list .ui-icon,
+.bp-module > summary .ui-icon {
+  flex: none;
+  margin-top: var(--space-2);
+}
+.bp-ok > .ui-icon {
+  color: var(--ok);
+}
+.bp-bad > .ui-icon {
+  color: var(--danger);
+}
+.bp-optional > .ui-icon {
+  color: var(--muted);
+}
+.bp-note {
+  display: block;
+  font-size: var(--fs-sm);
+}
+.bot-perms-menu .bp-foot {
+  margin: var(--space-12) 0 0;
+}
+.bp-module {
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--line);
+}
+.bp-module > summary {
+  font-weight: 600;
+  cursor: pointer;
+}
 .account {
   display: flex;
   align-items: center;
@@ -293,6 +384,9 @@ button:disabled {
 /* Màn hình hẹp: chừa chỗ cho tên server, tên tài khoản xem ở tooltip hoặc avatar. */
 @media (max-width: 600px) {
   .account-text strong {
+    display: none;
+  }
+  .bot-perms > span {
     display: none;
   }
 }

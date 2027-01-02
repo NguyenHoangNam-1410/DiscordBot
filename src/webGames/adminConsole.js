@@ -701,6 +701,17 @@ function createAdminConsole({
       );
       return true;
     }
+    if (route === "/bot-permissions" && req.method === "GET") {
+      const page = url.searchParams.get("page");
+      // Người chỉ có quyền Giveaway xem được phần của trang Giveaway.
+      const { guildId } = await session(
+        req,
+        cookieValue,
+        page === "giveaway" ? "giveaway" : "full",
+      );
+      json(res, 200, backend.getBotPermissions(guildId, page));
+      return true;
+    }
     if (route === "/transfer" && req.method === "GET") {
       const { guildId } = await session(req, cookieValue);
       json(res, 200, await backend.getTransfer(guildId));
