@@ -1,5 +1,16 @@
 [
   {
+    "id": "1b3e6dcc-4c0d-4647-a2ab-53c6bf342ffc",
+    "updatedAt": "2027-01-02T03:51:01.454Z",
+    "auditedAt": "2027-01-02T03:51:01.454Z",
+    "title": "Backup database gọn hơn",
+    "type": "maintenance",
+    "scope": "system",
+    "changes": [
+      "Bot tự bỏ phần chỗ trống trong bản backup trước khi lưu và gửi, nên backup nhẹ và nhanh hơn. Dữ liệu người chơi không đổi."
+    ]
+  },
+  {
     "id": "a19135c0-c214-4d61-9130-f3170e60641e",
     "updatedAt": "2026-12-30T08:27:50.839Z",
     "auditedAt": "2026-12-30T08:27:50.839Z",

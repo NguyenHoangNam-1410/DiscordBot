@@ -234,7 +234,7 @@ DB_BACKUP_RETENTION=14
 # DB_BACKUP_DIR=/duong-dan-luu-backup
 ```
 
-`DB_BACKUP_INTERVAL_MINUTES` (1–10080) ưu tiên hơn `DB_BACKUP_INTERVAL_HOURS`; bỏ trống sẽ dùng cấu hình giờ cũ, mặc định 24 giờ. Retention là số bản, không phải số ngày: 14 bản mỗi 15 phút giữ khoảng 3,5 giờ, và restart/shutdown tạo thêm bản làm khoảng thời gian lưu ngắn hơn. Tăng retention (2–90) nếu ổ đĩa đủ dung lượng. Theo dõi dung lượng ổ đĩa vì mỗi snapshot là toàn bộ database, không phải bản tăng dần. Không ghi live SQLite lên filesystem mạng; chỉ chuyển file backup đã hoàn tất ra ngoài.
+`DB_BACKUP_INTERVAL_MINUTES` (1–10080) ưu tiên hơn `DB_BACKUP_INTERVAL_HOURS`; bỏ trống sẽ dùng cấu hình giờ cũ, mặc định 24 giờ. Retention là số bản, không phải số ngày: 14 bản mỗi 15 phút giữ khoảng 3,5 giờ, và restart/shutdown tạo thêm bản làm khoảng thời gian lưu ngắn hơn. Tăng retention (2–90) nếu ổ đĩa đủ dung lượng. Theo dõi dung lượng ổ đĩa vì mỗi snapshot là toàn bộ database, không phải bản tăng dần. Chỗ trống do dữ liệu đã xóa để lại (từ 10% và 1 MB trở lên) được tự thu gọn trên bản sao, `savedBytes` trong log là số byte bớt được; database đang chạy không đổi. Không ghi live SQLite lên filesystem mạng; chỉ chuyển file backup đã hoàn tất ra ngoài.
 
 Với PM2, đặt `kill_timeout: 120000` trong cấu hình ứng dụng hiện có để bot có thời gian drain và backup trước khi bị kill. Mặc định PM2 chỉ đợi khoảng 1,6 giây. Nếu chạy Docker, cấp `stop_grace_period` đủ dài tương ứng. Thời gian cần thực tế phụ thuộc kích thước database/ổ đĩa; không thể cam kết backup hoàn tất trước khi supervisor cưỡng bức dừng.
 
