@@ -1235,7 +1235,118 @@ window.AdminGameConfig = (kit) => {
       { note: "Chỉ cho hỏi chatbot ở kênh này." },
     );
   }
+  // Server khác dùng chung khóa AI của chủ bot: chỉ chủ bot thấy thẻ này. Lưu ngay từng server.
+  async function saveAccess(server, patch) {
+    if (busy) return;
+    busy = true;
+    try {
+      const { servers } = await api("/chatbot-access", {
+        method: "POST",
+        body: JSON.stringify({
+          guildId: server.id,
+          enabled: server.enabled,
+          daily: server.daily,
+          monthly: server.monthly,
+          ...patch,
+        }),
+      });
+      data.chatbotServers = servers;
+      status("Đã lưu thành công", "ok");
+    } catch (error) {
+      status(error.message, "error");
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+  function serversCard() {
+    const box = card(
+      "Server dùng chung khóa AI của bạn",
+      "Chỉ chủ bot thấy mục này. Server không bật thì chatbot tắt. Server được bật dùng model của server chính, chạm trần thì nghỉ tới ngày hoặc tháng sau.",
+    );
+    const others = data.chatbotServers.filter((server) => !server.home);
+    if (others.length === data.chatbotServers.length)
+      box.append(
+        el(
+          "p",
+          "gc-error",
+          "Bot chưa nhận ra server chính. Kiểm tra GUILD_ID trong .env rồi khởi động lại bot.",
+        ),
+      );
+    if (!others.length)
+      box.append(el("p", "muted", "Bot chưa ở server nào khác."));
+    for (const server of others) {
+      const row = el("div", "gc-row");
+      const head = el("div", "gc-label");
+      head.append(el("span", "gc-name", server.name));
+      const control = el("div", "gc-control");
+      control.append(
+        toggle(
+          `Cho ${server.name} dùng chatbot`,
+          server.enabled,
+          `access-${server.id}`,
+          (enabled) => saveAccess(server, { enabled }),
+        ),
+      );
+      if (server.enabled)
+        for (const [key, unit, used] of [
+          ["daily", "ngày", server.used.day],
+          ["monthly", "tháng", server.used.month],
+        ]) {
+          const input = el("input", "st-select gc-input");
+          input.type = "text";
+          input.inputMode = "numeric";
+          input.autocomplete = "off";
+          input.value = number(server[key]);
+          input.dataset.fid = `access-${key}-${server.id}`;
+          input.setAttribute(
+            "aria-label",
+            `Trần lượt mỗi ${unit} của ${server.name}`,
+          );
+          input.addEventListener("change", () =>
+            saveAccess(server, {
+              [key]: Number(input.value.replace(/[.\s]/g, "")),
+            }),
+          );
+          const cap = el("span", "gc-cap");
+          cap.append(
+            input,
+            el("span", "gc-unit", `lượt/${unit}, đã dùng ${number(used)}`),
+          );
+          control.append(cap);
+        }
+      row.append(head, control);
+      box.append(row);
+    }
+    return box;
+  }
+  // Server không phải server chính: chưa bật thì chỉ có thông báo, đã bật thì xem được trần.
+  function sharedView({ level, daily, monthly, used }) {
+    if (level === "off")
+      return card(
+        "Chatbot chưa được bật",
+        "Server này chưa được phép dùng khóa AI của bot. Liên hệ chủ bot để được bật.",
+      );
+    const box = card(
+      "Lượt của server",
+      "Server đang dùng khóa AI của chủ bot, nên model và các trần này do chủ bot đặt.",
+    );
+    const list = el("ul", "gc-status");
+    for (const [label, count, max] of [
+      ["Hôm nay", used.day, daily],
+      ["Tháng này", used.month, monthly],
+    ])
+      list.append(
+        el("li", "", `${label}: ${number(count)}/${number(max)} lượt`),
+      );
+    box.append(list);
+    return box;
+  }
   function chatbotView() {
+    const owner = data.chatbotServers ? [serversCard()] : [];
+    const { access } = data.chatbot;
+    if (access.level === "off") return [sharedView(access), ...owner];
+    const shared = access.level === "shared";
     const limits = card(
       "Giới hạn sử dụng",
       "Kiểm soát chi phí và độ dài câu trả lời.",
@@ -1245,13 +1356,27 @@ window.AdminGameConfig = (kit) => {
       "CHATBOT_MAX_TOKENS",
       "CHATBOT_RETRY_DELAY_MS",
     ])
-      limits.append(numberRow(chatbotItem(key)));
+      if (chatbotItem(key))
+        limits.append(
+          numberRow(
+            chatbotItem(key),
+            key === "CHATBOT_DAILY_LIMIT"
+              ? { label: "Lượt mỗi người mỗi ngày" }
+              : {},
+          ),
+        );
     const features = card(
       "Tính năng",
       "Phong cách trả lời và kiến thức về server chỉnh bằng lệnh /chatbot.",
     );
-    features.append(searchRow(), chatChannelRow());
-    return [connectionCard(), limits, features];
+    if (!shared) features.append(searchRow());
+    features.append(chatChannelRow());
+    return [
+      shared ? sharedView(access) : connectionCard(),
+      limits,
+      features,
+      ...owner,
+    ];
   }
 
   // ---- Tìm cấu hình --------------------------------------------------------------

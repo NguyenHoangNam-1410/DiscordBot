@@ -1051,6 +1051,12 @@ ${health.backup.discord?.lastError ? "⚠️ " + health.backup.discord.lastError
             "Để khôi phục, nhập đúng MACDINH; để trống nếu chỉ sửa giá trị.",
           flags: MessageFlags.Ephemeral,
         });
+      const access = require("../services/chatbotAccessService");
+      if (access.isLocked(interaction.guildId, key))
+        return interaction.reply({
+          content: access.LOCKED_TEXT,
+          flags: MessageFlags.Ephemeral,
+        });
       const value = interaction.fields.getTextInputValue("value");
       const spec = GAME_CONFIG_SPECS[key];
       if (

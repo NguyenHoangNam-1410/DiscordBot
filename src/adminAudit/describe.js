@@ -215,6 +215,12 @@ function gameRows(guild, guildId, keys, valueOf = null) {
   });
 }
 
+const chatbotAccessRows = (row) => [
+  ["chatbot", "Chatbot · dùng khóa của chủ bot", onOff(row.enabled)],
+  ["chatbot.daily", "Chatbot · trần lượt mỗi ngày", number(row.daily)],
+  ["chatbot.monthly", "Chatbot · trần lượt mỗi tháng", number(row.monthly)],
+];
+
 const MODES = { off: "Tắt", trial: "Chạy thử", live: "Mở" };
 function pointRows(guild, config) {
   const { channel, role, channels, roles } = namesOf(guild);
@@ -407,6 +413,7 @@ function tempVoiceRows(guild, config) {
 module.exports = {
   SECTIONS,
   LOG_LABELS,
+  chatbotAccessRows,
   tempVoiceRows,
   ticketRows,
   memberGateRows,

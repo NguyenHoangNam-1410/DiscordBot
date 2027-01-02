@@ -8,6 +8,7 @@ const { GAMES, GAME_LABELS } = require("../services/gameChannelService");
 const { BET_GAMES } = require("../services/gameBetLimitService");
 const { WIN_MULTIPLIER_GAMES } = require("../services/winMultiplierService");
 const rewards = require("../services/gameRewardService");
+const access = require("../services/chatbotAccessService");
 
 const SINGLE_CHANNEL = new Set(["vuatiengviet"]);
 const COVUA_KEY = "REWARD_COVUA";
@@ -122,7 +123,14 @@ function channelIds(item) {
 
 function chatbotView(guildId) {
   const chatbot = require("../services/chatbotService");
+  const level = access.level(guildId);
   return {
+    access: {
+      level,
+      ...(level === "shared"
+        ? { ...access.settings(guildId), used: access.usage(guildId) }
+        : {}),
+    },
     // Không bao giờ gửi khóa API; chỉ cho biết đã có hay chưa.
     status: {
       keyConfigured: Boolean(process.env.OPENAI_API_KEY),
@@ -137,7 +145,9 @@ function chatbotView(guildId) {
         ]),
       ),
     },
-    items: CHATBOT_KEYS.map((key) => view(guildId, key)),
+    items: CHATBOT_KEYS.filter((key) => !access.isLocked(guildId, key)).map(
+      (key) => view(guildId, key),
+    ),
   };
 }
 
@@ -180,6 +190,8 @@ const TEST_COOLDOWN_MS = 10_000;
 const lastTests = new Map();
 async function testChatbot(guildId, now = Date.now()) {
   const chatbot = require("../services/chatbotService");
+  if (access.level(guildId) !== "home")
+    throw fail("Chỉ kiểm tra được ở server chính của bot.", 403);
   if (!chatbot.isConfigured(guildId))
     throw fail("Chưa kiểm tra được: cần khóa API trong .env và một model.");
   if (now - (lastTests.get(guildId) ?? -Infinity) < TEST_COOLDOWN_MS)
@@ -220,6 +232,7 @@ function write(guild, changes, userId, db) {
     const key = String(raw?.key || "");
     if (!ALLOWED.has(key))
       throw fail("Có mục cấu hình không được phép chỉnh ở đây.");
+    if (access.isLocked(guild.id, key)) throw fail(access.LOCKED_TEXT, 403);
     if (seen.has(key)) throw fail("Một mục cấu hình bị gửi hai lần.");
     seen.add(key);
     clean.push(
@@ -291,10 +304,12 @@ function write(guild, changes, userId, db) {
 // Dùng cho xuất/nhập cấu hình: giá trị đã chỉnh của từng mục, null = đang theo mặc định.
 const values = (guildId) =>
   Object.fromEntries(
-    [...ALLOWED].map((key) => {
-      const item = view(guildId, key);
-      return [key, item.customized ? item.value : null];
-    }),
+    [...ALLOWED]
+      .filter((key) => !access.isLocked(guildId, key))
+      .map((key) => {
+        const item = view(guildId, key);
+        return [key, item.customized ? item.value : null];
+      }),
   );
 const fallback = (key) =>
   key === COVUA_KEY

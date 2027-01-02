@@ -1,6 +1,7 @@
 "use strict";
 
 process.env.DB_PATH = ":memory:";
+process.env.GUILD_ID = "100000000000000001"; // server chính
 const assert = require("node:assert/strict");
 const { ChannelType } = require("discord.js");
 const { db } = require("../src/db");
