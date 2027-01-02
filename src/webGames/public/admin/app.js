@@ -1937,6 +1937,7 @@
     if (name === "stats") markStatsView();
     statsUi?.hideTip();
     updateBars();
+    loadBotPerms();
     const here = () => tab === name && (name !== "stats" || statsView === sub);
     try {
       const jobs = [];
@@ -1983,6 +1984,128 @@
       : "Phiên đã hết hạn";
     left.classList.toggle("low", minutes <= 5);
   }
+  // ---- Quyền của bot cho trang đang mở -------------------------------------------
+  const PERMISSION_PAGES = new Set(
+    "home gate mod automod tickets logs announce giveaway points rr booster tv commands stats".split(
+      " ",
+    ),
+  );
+  let permTicket = 0;
+  async function loadBotPerms() {
+    const mine = ++permTicket;
+    const page = tab;
+    const button = $("bot-perms");
+    if (!PERMISSION_PAGES.has(page)) {
+      button.hidden = true;
+      $("bot-perms-menu").hidePopover?.();
+      return;
+    }
+    try {
+      const view = await request("/bot-permissions?page=" + page);
+      if (mine === permTicket) drawBotPerms(view, page);
+    } catch {
+      // Phần phụ: lỗi thì ẩn nút, không che thông báo của trang.
+      if (mine === permTicket) button.hidden = true;
+    }
+  }
+  function drawBotPerms({ bot, modules }, page) {
+    const button = $("bot-perms");
+    const all = page === "home";
+    const bad = modules.filter((item) => item.missing);
+    const count = all ? bad.length : modules[0].missing;
+    const text = count ? `Bot thiếu quyền (${count})` : "Bot đủ quyền";
+    button.replaceChildren(
+      icon(count ? "triangle-alert" : "shield-check"),
+      el("span", "", text),
+    );
+    button.classList.toggle("bad", count > 0);
+    button.setAttribute("aria-label", `${text}, xem danh sách quyền`);
+    button.hidden = false;
+
+    const line = (ok, label, note, optional = false) => {
+      const row = el("li", ok ? "bp-ok" : optional ? "bp-optional" : "bp-bad", [
+        icon(ok ? "check" : "x"),
+      ]);
+      const body = el("span", "", label);
+      if (note) body.append(el("span", "muted bp-note", note));
+      body.append(el("span", "au-sr", ok ? " (đã có)" : " (chưa có)"));
+      row.append(body);
+      return row;
+    };
+    const section = (title, rows) => {
+      if (!rows.length) return [];
+      const list = el("ul", "bp-list");
+      list.append(...rows);
+      return [el("h4", "", title), list];
+    };
+    const details = (item) => [
+      ...section(
+        "Cần có",
+        item.needs.map((row) => line(row.ok, row.label)),
+      ),
+      ...section(
+        "Chỉ cần khi dùng",
+        item.extras.map((row) =>
+          line(row.ok, row.label, `Để ${row.why}`, true),
+        ),
+      ),
+      ...section(
+        "Kênh đang thiếu quyền",
+        item.channels.map((row) =>
+          line(false, row.name, row.missing.join(", ")),
+        ),
+      ),
+      ...section(
+        "Role nằm ngang hoặc cao hơn role của bot",
+        item.roles.map((name) =>
+          line(false, name, "Kéo role của bot lên trên role này"),
+        ),
+      ),
+    ];
+    const menu = $("bot-perms-menu");
+    const head = el("div", "bp-head");
+    const again = iconButton("refresh-cw", "Kiểm tra lại", loadBotPerms);
+    head.append(
+      el("h3", "", all ? "Quyền của bot" : `Quyền cho ${modules[0].label}`),
+      again,
+    );
+    const nodes = [head];
+    if (all)
+      for (const item of [...bad, ...modules.filter((row) => !row.missing)]) {
+        const box = el("details", "bp-module");
+        box.append(
+          el("summary", item.missing ? "bp-bad" : "bp-ok", [
+            icon(item.missing ? "x" : "check"),
+            item.label,
+          ]),
+          ...details(item),
+        );
+        nodes.push(box);
+      }
+    else nodes.push(...details(modules[0]));
+    nodes.push(
+      el(
+        "p",
+        "muted bp-note bp-foot",
+        `Cấp quyền ở Cài đặt máy chủ → Vai trò${bot.role ? ` → ${bot.role}` : ""}. Quyền của một kênh thì sửa trong cài đặt kênh đó.`,
+      ),
+    );
+    if (
+      modules.some((item) => item.extras.some((row) => row.intent && !row.ok))
+    )
+      nodes.push(
+        el(
+          "p",
+          "muted bp-note",
+          "Server Members Intent do chủ bot bật ở Discord Developer Portal, kèm MODERATION_MEMBER_EVENTS=true trong .env.",
+        ),
+      );
+    menu.replaceChildren(...nodes);
+  }
+  // Mở ra thì đọc lại, vì có thể vừa cấp quyền bên Discord.
+  $("bot-perms-menu").addEventListener("toggle", (event) => {
+    if (event.newState === "open") loadBotPerms();
+  });
   // Tài khoản đang đăng nhập và thời gian còn lại của phiên, ở góc phải thanh trên cùng.
   function showAccount(session) {
     const { name, username, avatar } = session.user || {
@@ -2274,6 +2397,8 @@
     $("tabs").hidden = true;
     $("savebar").hidden = true;
     $("account").hidden = true;
+    permTicket++;
+    $("bot-perms").hidden = true;
     $("guild-switch").hidden = true;
     guildId = null;
     $("session-info").textContent = "Đã đăng xuất";

@@ -888,6 +888,25 @@ function createAdminBackend(
         animated: Boolean(emoji.animated),
       }));
   }
+  // Quyền bot cần cho trang đang mở, đọc thẳng từ Discord mỗi lần hỏi.
+  function getBotPermissions(guildId, page) {
+    return require("../services/botPermissionService").botPermissions(
+      guildOf(guildId),
+      String(page || ""),
+      {
+        memberGate: memberGateService,
+        tickets: ticketService,
+        tempVoice: tempVoiceService,
+        chatPoints: chatPointsService,
+        reactionRoles: reactionRoleService,
+        booster: boosterService,
+        moderation: () => require("../moderation/store").moderationStore(),
+        automod: () => require("../automod/config").automodConfig(),
+        serverLog: () => require("../serverLog/store").serverLogStore(),
+        memberEvents: () => require("../moderation").memberEventsEnabled(),
+      },
+    );
+  }
   // ---- Thông báo ------------------------------------------------------------------
   function composeChannels(guild) {
     return blocks
@@ -1770,6 +1789,7 @@ function createAdminBackend(
     return { name: guild.name, icon: guildIcon(guild) };
   }
   const backend = {
+    getBotPermissions,
     getOverview,
     getHealth,
     guildInfo,

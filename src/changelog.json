@@ -1,5 +1,16 @@
 [
   {
+    "id": "3a5eb8e3-881d-43f7-a04d-542532d4f71a",
+    "updatedAt": "2027-01-02T04:13:11.162Z",
+    "auditedAt": "2027-01-02T04:13:11.162Z",
+    "title": "Kiểm tra quyền của bot theo từng tính năng",
+    "type": "feature",
+    "scope": "system",
+    "changes": [
+      "Trang quản trị có nút ở góc trên cho biết bot đã đủ quyền cho tính năng đang mở chưa, kèm danh sách quyền, kênh và role còn vướng."
+    ]
+  },
+  {
     "id": "5cc7d521-bf88-4a8c-96b2-e92badf28836",
     "updatedAt": "2027-01-02T04:06:15.891Z",
     "auditedAt": "2027-01-02T04:06:15.891Z",
